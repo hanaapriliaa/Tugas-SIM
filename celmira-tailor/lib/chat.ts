@@ -46,7 +46,6 @@ const VALID_TEMPLATES = new Set<MeasurementTemplateId>([
   "atasan",
   "gamis",
   "busana-formal",
-  "bawahan",
 ]);
 
 export function createDefaultAdminChatConfig(now: Date = new Date()): AdminChatConfig {

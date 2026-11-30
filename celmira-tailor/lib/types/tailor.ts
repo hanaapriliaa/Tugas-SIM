@@ -96,8 +96,7 @@ export type MeasurementTemplateId =
   | "hijab"
   | "atasan"
   | "gamis"
-  | "busana-formal"
-  | "bawahan";
+  | "busana-formal";
 
 export type MeasurementMannequinAnchor =
   | "face"
@@ -108,9 +107,7 @@ export type MeasurementMannequinAnchor =
   | "hip"
   | "sleeve"
   | "length"
-  | "back-length"
-  | "thigh"
-  | "hem";
+  | "back-length";
 
 export type MeasurementTemplateField = {
   key: string;

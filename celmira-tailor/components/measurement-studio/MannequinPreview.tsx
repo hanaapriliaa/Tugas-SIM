@@ -85,16 +85,14 @@ export function MannequinPreview({
 
   // Koordinat dasar tubuh yang responsif terhadap proporsi ukuran
   const neckHalf = round(11 * p.neckScale);
-  const shoulderY = type === "bawahan" ? 84 : 88;
+  const shoulderY = 88;
   const shoulderHalf = round((type === "busana-formal" ? 46 : 41) * p.shoulderScale);
   const bustY = 128;
   const bustHalf = round((type === "busana-formal" ? 43 : 40) * p.bustScale);
-  const waistY = type === "bawahan" ? 132 : 168;
+  const waistY = 168;
   const waistHalf = round(31 * p.waistScale);
-  const hipY = type === "bawahan" ? 186 : 210;
+  const hipY = 210;
   const hipHalf = round(46 * p.hipScale);
-  const thighY = type === "bawahan" ? 236 : 244;
-  const thighHalf = round(20 * p.thighScale);
 
   const sleeveEndY = round(shoulderY + 24 + p.sleeveRatio * 108);
   const sleeveOuterX = round(shoulderHalf + (type === "busana-formal" ? 17 : 15));
@@ -107,9 +105,7 @@ export function MannequinPreview({
         ? round(192 + p.lengthRatio * 74)
         : type === "busana-formal"
           ? round(205 + p.lengthRatio * 84)
-          : type === "bawahan"
-            ? round(234 + p.lengthRatio * 124)
-            : round(256 + p.lengthRatio * 108);
+          : round(256 + p.lengthRatio * 108);
 
   const backHemY = round(182 + p.backDropRatio * 145);
 
@@ -118,11 +114,9 @@ export function MannequinPreview({
       ? round(52 + p.shoulderScale * 18)
       : type === "gamis"
         ? round(Math.max(hipHalf + 12, 54 * p.hipScale + 14))
-        : type === "bawahan"
-          ? round(Math.max(30, 56 * p.hemScale))
-          : type === "busana-formal"
-            ? round(Math.max(waistHalf + 8, hipHalf * 0.94))
-            : round(Math.max(waistHalf + 8, hipHalf * 0.96));
+        : type === "busana-formal"
+          ? round(Math.max(waistHalf + 8, hipHalf * 0.94))
+          : round(Math.max(waistHalf + 8, hipHalf * 0.96));
 
   const fieldValueLabel = (field: MeasurementTemplateField) => {
     const raw = getTemplateFieldValue({ values, extraValues }, field).trim();
@@ -319,55 +313,6 @@ export function MannequinPreview({
         );
       }
 
-      case "thigh": {
-        const y = thighY;
-        const leftX = CX - thighHalf - 10;
-        const rightX = CX - 6;
-        return (
-          <g key={field.key} {...interactiveProps}>
-            <path
-              d={`M ${leftX} ${y} Q ${(leftX + rightX) / 2} ${y + 6} ${rightX} ${y}`}
-              fill="none"
-              stroke={strokeColor}
-              strokeDasharray={dash}
-              strokeOpacity={strokeOpacity}
-              strokeWidth={strokeWidth}
-            />
-            <line
-              stroke={strokeColor}
-              strokeOpacity={strokeOpacity}
-              strokeWidth={1}
-              x1={leftX}
-              x2={56}
-              y1={y}
-              y2={y}
-            />
-            <PillTag active={active} text={valueText} x={42} y={y} />
-          </g>
-        );
-      }
-
-      case "hem": {
-        const y = hemY + 12;
-        return (
-          <g key={field.key} {...interactiveProps}>
-            <line
-              stroke={strokeColor}
-              strokeDasharray={dash}
-              strokeOpacity={strokeOpacity}
-              strokeWidth={strokeWidth}
-              x1={CX - hemHalf}
-              x2={CX + hemHalf}
-              y1={y}
-              y2={y}
-            />
-            <circle cx={CX - hemHalf} cy={y} fill={strokeColor} fillOpacity={strokeOpacity} r={active ? 3 : 2} />
-            <circle cx={CX + hemHalf} cy={y} fill={strokeColor} fillOpacity={strokeOpacity} r={active ? 3 : 2} />
-            <PillTag active={active} text={valueText} x={CX} y={Math.min(386, y + 14)} />
-          </g>
-        );
-      }
-
       case "back-length": {
         const x = 44;
         const topY = 34;
@@ -393,7 +338,7 @@ export function MannequinPreview({
       case "length":
       default: {
         const x = 256;
-        const topY = type === "bawahan" ? waistY : type === "hijab" ? 76 : shoulderY;
+        const topY = type === "hijab" ? 76 : shoulderY;
         return (
           <g key={field.key} {...interactiveProps}>
             <line
@@ -443,7 +388,7 @@ export function MannequinPreview({
 
       {type === "hijab" ? (
         <g>
-          {/* Lapisan belakang hijab/mukena */}
+          {/* Lapisan belakang mukena */}
           <path
             d={`M ${CX - 34} 66
                 Q ${CX - 38} 20 ${CX} 18
@@ -457,7 +402,7 @@ export function MannequinPreview({
             strokeWidth="1.2"
           />
 
-          {/* Lapisan depan hijab/mukena */}
+          {/* Lapisan depan mukena */}
           <path
             d={`M ${CX - 28} 68
                 Q ${CX - 30} 26 ${CX} 24
@@ -496,95 +441,6 @@ export function MannequinPreview({
             stroke={ESPRESSO}
             strokeOpacity="0.32"
             strokeWidth="1.2"
-          />
-        </g>
-      ) : null}
-
-      {type === "bawahan" ? (
-        <g>
-          {/* Referensi torso atas redup agar posisi pinggang jelas */}
-          <path
-            d={`M ${CX - 32} 70
-                L ${CX + 32} 70
-                C ${CX + 34} 96 ${CX + waistHalf + 2} 116 ${CX + waistHalf} ${waistY}
-                L ${CX - waistHalf} ${waistY}
-                C ${CX - waistHalf - 2} 116 ${CX - 34} 96 ${CX - 32} 70 Z`}
-            fill={CREAM}
-            stroke={COCOA}
-            strokeDasharray="3 4"
-            strokeOpacity="0.3"
-            strokeWidth="1.1"
-          />
-          <rect
-            fill={MANNEQUIN_SKIN}
-            fillOpacity="0.65"
-            height="14"
-            rx="5"
-            width="16"
-            x={CX - 8}
-            y="56"
-          />
-          <ellipse
-            cx={CX}
-            cy="42"
-            fill={MANNEQUIN_SKIN}
-            fillOpacity="0.65"
-            rx="14"
-            ry="17"
-            stroke={COCOA}
-            strokeOpacity="0.2"
-            strokeWidth="1"
-          />
-
-          {/* Siluet bawahan (rok / celana) */}
-          <path
-            d={`M ${CX - waistHalf} ${waistY}
-                L ${CX + waistHalf} ${waistY}
-                C ${CX + waistHalf + 4} ${waistY + 22} ${CX + hipHalf} ${hipY - 16} ${CX + hipHalf} ${hipY}
-                L ${CX + hemHalf} ${hemY}
-                Q ${CX} ${hemY + 10} ${CX - hemHalf} ${hemY}
-                L ${CX - hipHalf} ${hipY}
-                C ${CX - hipHalf} ${hipY - 16} ${CX - waistHalf - 4} ${waistY + 22} ${CX - waistHalf} ${waistY} Z`}
-            fill={BLUSH}
-            fillOpacity="0.62"
-            stroke={ESPRESSO}
-            strokeOpacity="0.45"
-            strokeWidth="1.5"
-          />
-
-          {/* Ban pinggang */}
-          <rect
-            fill={ROSE}
-            fillOpacity="0.55"
-            height="10"
-            rx="3"
-            stroke={ESPRESSO}
-            strokeOpacity="0.38"
-            strokeWidth="1.1"
-            width={round(waistHalf * 2)}
-            x={round(CX - waistHalf)}
-            y={waistY - 5}
-          />
-
-          {/* Garis lipit / acuan kaki tengah halus */}
-          <path
-            d={`M ${CX} ${hipY + 14} L ${CX} ${hemY - 8}`}
-            stroke={ESPRESSO}
-            strokeDasharray="4 4"
-            strokeOpacity="0.2"
-            strokeWidth="1.1"
-          />
-          <path
-            d={`M ${CX - waistHalf * 0.45} ${waistY + 10} Q ${CX - hipHalf * 0.45} ${hipY + 24} ${CX - hemHalf * 0.45} ${hemY - 10}`}
-            stroke={IVORY}
-            strokeOpacity="0.4"
-            strokeWidth="1.1"
-          />
-          <path
-            d={`M ${CX + waistHalf * 0.45} ${waistY + 10} Q ${CX + hipHalf * 0.45} ${hipY + 24} ${CX + hemHalf * 0.45} ${hemY - 10}`}
-            stroke={IVORY}
-            strokeOpacity="0.4"
-            strokeWidth="1.1"
           />
         </g>
       ) : null}

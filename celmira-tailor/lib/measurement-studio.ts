@@ -19,11 +19,11 @@ const DEFAULT_TEMPLATE_UPDATED_AT = "2026-11-25T00:00:00.000Z";
 export const DEFAULT_MEASUREMENT_TEMPLATES: MeasurementTemplateConfig[] = [
   {
     id: "hijab",
-    name: "Hijab & Mukena",
-    shortLabel: "Hijab",
+    name: "Mukena",
+    shortLabel: "Mukena",
     tagline: "Lingkar wajah nyaman & jatuhan depan-belakang presisi",
     description:
-      "Dirancang untuk mukena, khimar, dan hijab custom agar lingkar wajah tidak menekan serta panjang depan dan belakang menutup sesuai kebutuhan.",
+      "Dirancang untuk mukena custom agar lingkar wajah tidak menekan serta panjang depan dan belakang menutup sesuai kebutuhan.",
     mannequinType: "hijab",
     defaultCategoryId: "mukena",
     supportedCategories: ["mukena", "custom-lainnya"],
@@ -46,7 +46,7 @@ export const DEFAULT_MEASUREMENT_TEMPLATES: MeasurementTemplateConfig[] = [
         guideTitle: "Cara mengukur lingkar wajah",
         guideSteps: [
           "Tempelkan pita ukur dari bagian bawah dagu naik melewati pipi dan dahi.",
-          "Pastikan posisi pita berada di garis tepi hijab atau mukena yang biasa terasa nyaman.",
+          "Pastikan posisi pita berada di garis tepi mukena yang biasa terasa nyaman.",
           "Sisakan ruang 1 jari agar tidak terlalu ketat saat dikenakan beribadah.",
         ],
         tip: "Ukuran 27–29 cm umum untuk dewasa; tambahkan 1 cm jika ingin lebih longgar di dagu.",
@@ -69,14 +69,14 @@ export const DEFAULT_MEASUREMENT_TEMPLATES: MeasurementTemplateConfig[] = [
           "Berdiri santai dengan posisi bahu rileks.",
           "Ukur mendatar dari ujung tulang bahu kiri ke ujung tulang bahu kanan melalui belakang leher.",
         ],
-        tip: "Membantu tim Celmira mengatur potongan pundak mukena atau khimar agar jatuh rapi.",
+        tip: "Membantu tim Celmira mengatur potongan pundak mukena agar jatuh rapi.",
         mannequinAnchor: "shoulder",
       },
       {
         key: "garmentLength",
         storageTarget: "standard",
         standardKey: "garmentLength",
-        label: "Panjang depan hijab / mukena",
+        label: "Panjang depan mukena",
         shortLabel: "Panjang depan",
         required: true,
         unit: "cm",
@@ -89,13 +89,13 @@ export const DEFAULT_MEASUREMENT_TEMPLATES: MeasurementTemplateConfig[] = [
           "Mulai pita ukur tepat di bawah dagu (atau puncak kepala untuk mukena penuh).",
           "Tarik lurus ke bawah melewati dada hingga batas panjang depan yang diinginkan.",
         ],
-        tip: "Untuk khimar harian biasanya 75–95 cm; untuk atasan mukena dewasa umumnya 115–130 cm.",
+        tip: "Untuk mukena harian biasanya 95–115 cm; untuk atasan mukena dewasa umumnya 115–130 cm.",
         mannequinAnchor: "length",
       },
       {
         key: "backLength",
         storageTarget: "extra",
-        label: "Panjang belakang hijab / mukena",
+        label: "Panjang belakang mukena",
         shortLabel: "Panjang belakang",
         required: true,
         unit: "cm",
@@ -116,7 +116,7 @@ export const DEFAULT_MEASUREMENT_TEMPLATES: MeasurementTemplateConfig[] = [
       {
         id: "hijab-standar",
         label: "Standar",
-        summary: "Khimar / hijab harian",
+        summary: "Mukena standar harian",
         values: { neckCircumference: 27.5, shoulderWidth: 37, garmentLength: 85 },
         extraValues: { backLength: 108 },
       },
@@ -779,150 +779,6 @@ export const DEFAULT_MEASUREMENT_TEMPLATES: MeasurementTemplateConfig[] = [
       },
     ],
   },
-  {
-    id: "bawahan",
-    name: "Bawahan (Rok, Kain Lilit, Celana)",
-    shortLabel: "Bawahan",
-    tagline: "Fokus pinggang, panggul, panjang rok/celana, dan bukaan bawah",
-    description:
-      "Dirancang khusus untuk rok batik kebaya, rok A-line/span, kain lilit instan, maupun celana bahan agar jatuh rapi dan nyaman dipakai bergerak.",
-    mannequinType: "bawahan",
-    defaultCategoryId: "custom-lainnya",
-    supportedCategories: ["custom-lainnya", "kebaya", "busana-wisuda", "busana-pernikahan"],
-    active: true,
-    sortOrder: 5,
-    updatedAt: DEFAULT_TEMPLATE_UPDATED_AT,
-    fields: [
-      {
-        key: "waist",
-        storageTarget: "standard",
-        standardKey: "waist",
-        label: "Lingkar pinggang",
-        shortLabel: "Lingkar pinggang",
-        required: true,
-        unit: "cm",
-        min: 54,
-        max: 145,
-        step: 0.5,
-        defaultValue: 74,
-        guideTitle: "Cara mengukur lingkar pinggang bawahan",
-        guideSteps: [
-          "Tentukan tinggi ban pinggang yang biasa Anda pakai (high-waist atau tepat di lekuk pinggang).",
-          "Lingkarkan pita sejajar lantai dengan ruang 1 jari agar tetap nyaman saat duduk.",
-        ],
-        tip: "Sebutkan di catatan jika menginginkan tambahan karet tersembunyi di sisi kanan-kiri pinggang.",
-        mannequinAnchor: "waist",
-      },
-      {
-        key: "hip",
-        storageTarget: "standard",
-        standardKey: "hip",
-        label: "Lingkar panggul",
-        shortLabel: "Lingkar panggul",
-        required: true,
-        unit: "cm",
-        min: 76,
-        max: 170,
-        step: 0.5,
-        defaultValue: 98,
-        guideTitle: "Cara mengukur lingkar panggul",
-        guideSteps: [
-          "Berdiri tegak dengan kedua kaki dirapatkan.",
-          "Lingkarkan pita di bagian panggul paling lebar (sekitar 18–20 cm di bawah pinggang).",
-        ],
-        tip: "Kunci kenyamanan rok span dan celana bahan agar jahitan samping tidak tertarik.",
-        mannequinAnchor: "hip",
-      },
-      {
-        key: "garmentLength",
-        storageTarget: "standard",
-        standardKey: "garmentLength",
-        label: "Panjang rok / bawahan",
-        shortLabel: "Panjang bawahan",
-        required: true,
-        unit: "cm",
-        min: 45,
-        max: 120,
-        step: 1,
-        defaultValue: 96,
-        guideTitle: "Cara mengukur panjang bawahan",
-        guideSteps: [
-          "Ukur dari garis pinggang sisi samping turun lurus ke bawah hingga batas panjang yang diinginkan.",
-          "Pertimbangkan tinggi sepatu atau sandal yang akan dikenakan bersama bawahan ini.",
-        ],
-        tip: "Rok midi umumnya 70–82 cm; rok panjang mata kaki berkisar 94–104 cm.",
-        mannequinAnchor: "length",
-      },
-      {
-        key: "thighCircumference",
-        storageTarget: "extra",
-        label: "Lingkar paha (opsional — celana)",
-        shortLabel: "Lingkar paha",
-        required: false,
-        unit: "cm",
-        min: 40,
-        max: 95,
-        step: 0.5,
-        defaultValue: 58,
-        guideTitle: "Cara mengukur lingkar paha",
-        guideSteps: [
-          "Berdiri santai dengan beban tubuh merata di kedua kaki.",
-          "Lingkarkan pita di bagian paha atas yang terlebar, sejajar lantai.",
-        ],
-        tip: "Isi bila memesan celana bahan atau kulot; boleh dibiarkan default atau dikosongkan untuk rok.",
-        mannequinAnchor: "thigh",
-      },
-      {
-        key: "hemWidth",
-        storageTarget: "extra",
-        label: "Lingkar bawah / bukaan rok",
-        shortLabel: "Bukaan bawah",
-        required: false,
-        unit: "cm",
-        min: 40,
-        max: 220,
-        step: 2,
-        defaultValue: 128,
-        guideTitle: "Cara menentukan bukaan bawah rok",
-        guideSteps: [
-          "Tentukan seberapa lebar jatuhan ujung bawah rok yang diinginkan.",
-          "Untuk rok span berkisar 92–106 cm (dengan belahan/wiru), sedangkan A-line 125–180 cm.",
-        ],
-        tip: "Ubah angka ini untuk melihat langsung perubahan siluet span, lurus, atau A-line pada mannequin.",
-        mannequinAnchor: "hem",
-      },
-    ],
-    sizePresets: [
-      {
-        id: "bawahan-s",
-        label: "S",
-        summary: "LP 68 · Panggul 92",
-        values: { waist: 68, hip: 92, garmentLength: 94 },
-        extraValues: { thighCircumference: 54, hemWidth: 120 },
-      },
-      {
-        id: "bawahan-m",
-        label: "M",
-        summary: "LP 74 · Panggul 98",
-        values: { waist: 74, hip: 98, garmentLength: 96 },
-        extraValues: { thighCircumference: 58, hemWidth: 128 },
-      },
-      {
-        id: "bawahan-l",
-        label: "L",
-        summary: "LP 82 · Panggul 106",
-        values: { waist: 82, hip: 106, garmentLength: 98 },
-        extraValues: { thighCircumference: 63, hemWidth: 138 },
-      },
-      {
-        id: "bawahan-xl",
-        label: "XL",
-        summary: "LP 90 · Panggul 114",
-        values: { waist: 90, hip: 114, garmentLength: 100 },
-        extraValues: { thighCircumference: 68, hemWidth: 148 },
-      },
-    ],
-  },
 ];
 
 export type MeasurementGarmentTypeId =
@@ -931,8 +787,6 @@ export type MeasurementGarmentTypeId =
   | "kemeja-pria"
   | "blazer"
   | "mukena"
-  | "hijab"
-  | "rok-celana"
   | "busana-wisuda"
   | "busana-pernikahan"
   | "custom-lainnya";
@@ -994,24 +848,8 @@ export const MEASUREMENT_GARMENT_TYPES: MeasurementGarmentTypeOption[] = [
     templateId: "hijab",
   },
   {
-    id: "hijab",
-    index: "06",
-    name: "Hijab",
-    description: "Khimar & hijab custom depan-belakang presisi",
-    categoryId: "mukena",
-    templateId: "hijab",
-  },
-  {
-    id: "rok-celana",
-    index: "07",
-    name: "Rok / Celana",
-    description: "Rok batik, A-line, kain lilit, atau celana bahan",
-    categoryId: "custom-lainnya",
-    templateId: "bawahan",
-  },
-  {
     id: "busana-wisuda",
-    index: "08",
+    index: "06",
     name: "Busana Wisuda",
     description: "Busana wisudawan dan pendamping serasi",
     categoryId: "busana-wisuda",
@@ -1019,7 +857,7 @@ export const MEASUREMENT_GARMENT_TYPES: MeasurementGarmentTypeOption[] = [
   },
   {
     id: "busana-pernikahan",
-    index: "09",
+    index: "07",
     name: "Busana Pernikahan",
     description: "Kebaya akad, resepsi, dan busana keluarga",
     categoryId: "busana-pernikahan",
@@ -1027,7 +865,7 @@ export const MEASUREMENT_GARMENT_TYPES: MeasurementGarmentTypeOption[] = [
   },
   {
     id: "custom-lainnya",
-    index: "10",
+    index: "08",
     name: "Custom Lainnya",
     description: "Tunik, seragam keluarga, atau model khusus",
     categoryId: "custom-lainnya",
@@ -1061,8 +899,6 @@ export type MannequinProportions = {
   sleeveRatio: number;
   lengthRatio: number;
   backDropRatio: number;
-  hemScale: number;
-  thighScale: number;
 };
 
 export function createEmptyMeasurementValues(): MeasurementValues {
@@ -1165,6 +1001,13 @@ export function getMeasurementTemplateById(
     DEFAULT_MEASUREMENT_TEMPLATES.find((template) => template.id === templateId) ??
     DEFAULT_MEASUREMENT_TEMPLATES[0]
   );
+}
+
+export function isMeasurementStudioCategory(
+  categoryId: string | null | undefined
+): categoryId is GarmentCategoryId {
+  if (!categoryId) return false;
+  return MEASUREMENT_GARMENT_TYPES.some((item) => item.categoryId === categoryId);
 }
 
 export function getDefaultTemplateForCategory(
@@ -1476,7 +1319,7 @@ export function validateMeasurementDraft(
 
     if (template.id === "hijab" && front > 0 && back > 0 && back < front) {
       warnings.push(
-        "Panjang belakang hijab/mukena lebih pendek dari panjang depan. Pastikan sudah sesuai model yang diinginkan."
+        "Panjang belakang mukena lebih pendek dari panjang depan. Pastikan sudah sesuai model yang diinginkan."
       );
     }
   }
@@ -1627,8 +1470,6 @@ export function computeMannequinProportions(
   const sleeveR = ratioFromField(values.sleeveLength, findField("sleeveLength"), 0.65);
   const lengthR = ratioFromField(values.garmentLength, findField("garmentLength"), 0.55);
   const backR = ratioFromField(extraValues.backLength, findField("backLength"), 0.58);
-  const hemR = ratioFromField(extraValues.hemWidth, findField("hemWidth"), 0.48);
-  const thighR = ratioFromField(extraValues.thighCircumference, findField("thighCircumference"), 0.42);
 
   return {
     neckScale: 0.84 + neckR * 0.34,
@@ -1639,7 +1480,5 @@ export function computeMannequinProportions(
     sleeveRatio: 0.35 + sleeveR * 0.65,
     lengthRatio: 0.38 + lengthR * 0.62,
     backDropRatio: 0.42 + backR * 0.58,
-    hemScale: 0.68 + hemR * 0.68,
-    thighScale: 0.82 + thighR * 0.36,
   };
 }

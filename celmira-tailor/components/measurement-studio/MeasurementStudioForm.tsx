@@ -160,14 +160,17 @@ export function MeasurementStudioForm({
           <h2 className="font-[family-name:var(--font-display)] text-xl text-espresso">
             Atur ukuran tubuh dalam sentimeter (cm)
           </h2>
-          <p className="text-xs leading-relaxed text-muted">{activeTemplate.description}</p>
+          <p className="text-xs leading-relaxed text-muted">
+            Ingin busana sedikit lebih longgar dan tidak terlalu pas di badan? Tambahkan 2–3 cm
+            sesuai kenyamanan Anda.
+          </p>
         </div>
         <span className="rounded-full border border-cocoa/20 bg-ivory px-3 py-1 text-[0.625rem] font-medium uppercase tracking-[0.16em] text-cocoa">
           Satuan: cm
         </span>
       </div>
 
-      {/* Acuan Cepat S/M/L/XL atau Standar/Syar'i */}
+      {/* Acuan Cepat S/M/L/XL */}
       {activeTemplate.sizePresets.length > 0 ? (
         <div className="mt-4 rounded-2xl border border-cocoa/12 bg-ivory/75 p-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">

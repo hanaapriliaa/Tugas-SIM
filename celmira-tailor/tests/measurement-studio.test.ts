@@ -16,9 +16,10 @@ import {
   getDefaultTemplateForCategory,
   getMeasurementGarmentTypeById,
   getMeasurementTemplateById,
+  isMeasurementStudioCategory,
+  isMeasurementTemplateId,
   normalizeMeasurementTemplates,
   removeMeasurementProfile,
-  setTemplateFieldValue,
   stepMeasurementValue,
   summarizeMeasurementProfile,
   switchDraftTemplate,
@@ -29,9 +30,11 @@ import {
 
 const FIXED_DATE = new Date("2026-11-25T14:00:00.000Z");
 
-test("tersedia 5 template kategori lengkap dengan field berbeda dan satuan cm", () => {
+test("tersedia 4 template kategori aktif (Mukena, Atasan, Gamis, Busana Formal — tanpa bawahan) dengan satuan cm", () => {
   const ids = DEFAULT_MEASUREMENT_TEMPLATES.map((template) => template.id);
-  assert.deepEqual(ids, ["hijab", "atasan", "gamis", "busana-formal", "bawahan"]);
+  assert.deepEqual(ids, ["hijab", "atasan", "gamis", "busana-formal"]);
+  assert.equal(isMeasurementTemplateId("hijab"), true);
+  assert.equal(isMeasurementTemplateId("bawahan"), false);
 
   for (const template of DEFAULT_MEASUREMENT_TEMPLATES) {
     assert.equal(template.mannequinType, template.id);
@@ -45,17 +48,15 @@ test("tersedia 5 template kategori lengkap dengan field berbeda dan satuan cm", 
     }
   }
 
-  const hijabKeys = getMeasurementTemplateById("hijab").fields.map((f) => f.key);
-  const bawahanKeys = getMeasurementTemplateById("bawahan").fields.map((f) => f.key);
-  assert.ok(hijabKeys.includes("neckCircumference"));
-  assert.ok(hijabKeys.includes("backLength"));
-  assert.ok(!hijabKeys.includes("bust"));
+  const mukenaKeys = getMeasurementTemplateById("hijab").fields.map((f) => f.key);
+  assert.ok(mukenaKeys.includes("neckCircumference"));
+  assert.ok(mukenaKeys.includes("backLength"));
+  assert.ok(!mukenaKeys.includes("bust"));
 
-  assert.ok(bawahanKeys.includes("waist"));
-  assert.ok(bawahanKeys.includes("hip"));
-  assert.ok(bawahanKeys.includes("hemWidth"));
-  assert.ok(!bawahanKeys.includes("bust"));
-  assert.ok(!bawahanKeys.includes("sleeveLength"));
+  const atasanKeys = getMeasurementTemplateById("atasan").fields.map((f) => f.key);
+  assert.ok(atasanKeys.includes("bust"));
+  assert.ok(atasanKeys.includes("waist"));
+  assert.ok(atasanKeys.includes("sleeveLength"));
 });
 
 test("stepMeasurementValue menambah/mengurangi secara presisi dan mematuhi batas min/max", () => {
@@ -91,10 +92,10 @@ test("switchDraftTemplate mengganti template sambil mempertahankan nilai yang ko
   assert.equal(switched.values.bust, "102");
   assert.equal(switched.values.garmentLength, "138");
 
-  const switchedToHijab = switchDraftTemplate(switched, "hijab");
-  assert.equal(switchedToHijab.values.garmentLength, "95");
-  assert.equal(switchedToHijab.values.neckCircumference, "28");
-  assert.equal(validateMeasurementDraft(switchedToHijab).warnings.length, 0);
+  const switchedToMukena = switchDraftTemplate(switched, "hijab");
+  assert.equal(switchedToMukena.values.garmentLength, "95");
+  assert.equal(switchedToMukena.values.neckCircumference, "28");
+  assert.equal(validateMeasurementDraft(switchedToMukena).warnings.length, 0);
 });
 
 test("validateMeasurementDraft menolak label kosong / ukuran di luar rentang dan memberi peringatan proporsi", () => {
@@ -140,16 +141,27 @@ test("computeMannequinProportions merespons perubahan ukuran secara langsung", (
   assert.ok(largerProps.waistScale > baseProps.waistScale);
   assert.ok(largerProps.lengthRatio > baseProps.lengthRatio);
 
-  const skirtBase = createMeasurementDraftForTemplate("bawahan");
-  const skirtWide = setTemplateFieldValue(
-    skirtBase,
-    getMeasurementTemplateById("bawahan").fields.find((f) => f.key === "hemWidth")!,
-    "200"
+  const formalBase = createMeasurementDraftForTemplate("busana-formal");
+  const formalWide = {
+    ...formalBase,
+    values: {
+      ...formalBase.values,
+      shoulderWidth: "52",
+      sleeveLength: "68",
+    },
+  };
+  const formalWideProps = computeMannequinProportions(
+    "busana-formal",
+    formalWide.values,
+    formalWide.extraValues
   );
-  assert.ok(
-    computeMannequinProportions("bawahan", skirtWide.values, skirtWide.extraValues).hemScale >
-      computeMannequinProportions("bawahan", skirtBase.values, skirtBase.extraValues).hemScale
+  const formalBaseProps = computeMannequinProportions(
+    "busana-formal",
+    formalBase.values,
+    formalBase.extraValues
   );
+  assert.ok(formalWideProps.shoulderScale > formalBaseProps.shoulderScale);
+  assert.ok(formalWideProps.sleeveRatio > formalBaseProps.sleeveRatio);
 });
 
 test("profil ukuran mendukung simpan, round-trip, upsert batas maksimum, dan hapus", () => {
@@ -214,10 +226,10 @@ test("profil tersimpan kompatibel langsung dengan validasi Langkah 3 alur pemesa
   };
   assert.equal(validateStep3(orderDraft).valid, true);
 
-  const hijabDraft = createMeasurementDraftForTemplate("hijab");
-  hijabDraft.label = "Mukena Harian";
-  const hijabProfile = createSavedMeasurementProfile(
-    hijabDraft,
+  const mukenaDraft = createMeasurementDraftForTemplate("hijab");
+  mukenaDraft.label = "Mukena Harian";
+  const mukenaProfile = createSavedMeasurementProfile(
+    mukenaDraft,
     DEFAULT_MEASUREMENT_TEMPLATES,
     FIXED_DATE
   );
@@ -225,16 +237,16 @@ test("profil tersimpan kompatibel langsung dengan validasi Langkah 3 alur pemesa
   mukenaOrder.categoryId = "mukena";
   mukenaOrder.measurements = {
     mode: "profile",
-    profileId: hijabProfile.id,
-    profileName: hijabProfile.label,
-    templateId: hijabProfile.templateId,
-    values: { ...hijabProfile.values },
-    extraValues: hijabProfile.extraValues,
+    profileId: mukenaProfile.id,
+    profileName: mukenaProfile.label,
+    templateId: mukenaProfile.templateId,
+    values: { ...mukenaProfile.values },
+    extraValues: mukenaProfile.extraValues,
     sampleGarmentNote: "",
     fitPreferenceNote: "",
   };
   assert.equal(validateStep3(mukenaOrder).valid, true);
-  assert.ok(summarizeMeasurementProfile(hijabProfile).some((row) => row.key === "backLength"));
+  assert.ok(summarizeMeasurementProfile(mukenaProfile).some((row) => row.key === "backLength"));
 });
 
 test("struktur template siap dikelola admin melalui normalize & upsert", () => {
@@ -256,10 +268,25 @@ test("struktur template siap dikelola admin melalui normalize & upsert", () => {
     loadedGamis.fields.find((field) => field.key === "garmentLength")?.max,
     175
   );
-  assert.equal(normalized.length, 5);
+  assert.equal(normalized.length, 4);
 });
 
-test("pemetaan jenis pakaian, kategori, dan tautan query URL berfungsi dengan benar", () => {
+test("pemetaan 8 jenis pakaian aktif (termasuk Mukena, tanpa Hijab & Rok/Celana), kategori, dan tautan query URL berfungsi dengan benar", () => {
+  const garmentIds = MEASUREMENT_GARMENT_TYPES.map((item) => item.id);
+  assert.deepEqual(garmentIds, [
+    "kebaya",
+    "gamis",
+    "kemeja-pria",
+    "blazer",
+    "mukena",
+    "busana-wisuda",
+    "busana-pernikahan",
+    "custom-lainnya",
+  ]);
+  assert.equal(isMeasurementStudioCategory("mukena"), true);
+  assert.equal(isMeasurementStudioCategory("kebaya"), true);
+  assert.equal(isMeasurementStudioCategory("gamis"), true);
+
   assert.equal(getDefaultTemplateForCategory("mukena"), "hijab");
   assert.equal(getDefaultTemplateForCategory("kebaya"), "busana-formal");
   assert.equal(getDefaultTemplateForCategory("gamis"), "gamis");
@@ -271,11 +298,12 @@ test("pemetaan jenis pakaian, kategori, dan tautan query URL berfungsi dengan be
   assert.equal(getMeasurementGarmentTypeById("gamis").templateId, "gamis");
   assert.equal(getMeasurementGarmentTypeById("kemeja-pria").templateId, "atasan");
   assert.equal(getMeasurementGarmentTypeById("blazer").templateId, "busana-formal");
-  assert.equal(getMeasurementGarmentTypeById("rok-celana").templateId, "bawahan");
-  assert.equal(getMeasurementGarmentTypeById("hijab").templateId, "hijab");
   assert.equal(getMeasurementGarmentTypeById("mukena").templateId, "hijab");
+  assert.equal(getMeasurementGarmentTypeById("busana-wisuda").templateId, "busana-formal");
+  assert.equal(getMeasurementGarmentTypeById("busana-pernikahan").templateId, "busana-formal");
+  assert.equal(getMeasurementGarmentTypeById("custom-lainnya").templateId, "atasan");
 
-  // Seluruh 5 template harus tercakup oleh daftar Jenis Pakaian
+  // Seluruh 4 template harus tercakup oleh daftar Jenis Pakaian
   const coveredTemplates = new Set(MEASUREMENT_GARMENT_TYPES.map((item) => item.templateId));
   for (const template of DEFAULT_MEASUREMENT_TEMPLATES) {
     assert.ok(coveredTemplates.has(template.id));
@@ -287,8 +315,8 @@ test("pemetaan jenis pakaian, kategori, dan tautan query URL berfungsi dengan be
     "/measurement-studio?profile=measure-1"
   );
   assert.equal(
-    buildMeasurementStudioHref({ templateId: "bawahan" }),
-    "/measurement-studio?template=bawahan"
+    buildMeasurementStudioHref({ templateId: "busana-formal" }),
+    "/measurement-studio?template=busana-formal"
   );
   assert.equal(
     buildMeasurementStudioHref({ categoryId: "kebaya" }),

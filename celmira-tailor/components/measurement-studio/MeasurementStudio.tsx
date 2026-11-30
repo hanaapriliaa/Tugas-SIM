@@ -11,7 +11,6 @@ import {
 import { SavedProfileView } from "@/components/measurement-studio/SavedProfileView";
 import { buttonClass } from "@/components/ui/ButtonLink";
 import { ArrowLeft, ArrowRight, ChatIcon, CheckIcon } from "@/components/ui/icons";
-import { garmentCategories } from "@/lib/booking-options";
 import { buildChatHref } from "@/lib/chat";
 import {
   DEFAULT_MEASUREMENT_TEMPLATES,
@@ -22,6 +21,7 @@ import {
   getMeasurementGarmentTypeById,
   getMeasurementTemplateById,
   getTemplateFieldValue,
+  isMeasurementStudioCategory,
   isMeasurementTemplateId,
   removeMeasurementProfile,
   resolveMeasurementGarmentType,
@@ -315,20 +315,13 @@ export function MeasurementStudio() {
         initialStep = 2;
       }
 
-      if (
-        !nextDraft &&
-        categoryParam &&
-        garmentCategories.some((category) => category.id === categoryParam)
-      ) {
-        const mappedTemplate = getDefaultTemplateForCategory(categoryParam as GarmentCategoryId);
-        const resolvedType = resolveMeasurementGarmentType(
-          mappedTemplate,
-          categoryParam as GarmentCategoryId
-        );
+      if (!nextDraft && isMeasurementStudioCategory(categoryParam)) {
+        const mappedTemplate = getDefaultTemplateForCategory(categoryParam);
+        const resolvedType = resolveMeasurementGarmentType(mappedTemplate, categoryParam);
         nextDraft = {
           ...createMeasurementDraftForTemplate(mappedTemplate, loadedTemplates),
           garmentTypeId: resolvedType.id,
-          categoryHint: categoryParam as GarmentCategoryId,
+          categoryHint: categoryParam,
         };
         initialStep = 2;
       }
@@ -724,138 +717,140 @@ export function MeasurementStudio() {
 
         {/* TAHAP 02 — PILIH & ISI UKURAN */}
         {currentStep === 2 ? (
-          <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_23rem] lg:gap-10">
-            <div className="order-1">
-              <MeasurementStudioForm
-                activeFieldKey={activeField?.key ?? null}
-                activeTemplate={activeTemplate}
-                currentStep={2}
-                draft={draft}
-                errors={errors}
-                onApplyPreset={handleApplyPreset}
-                onChangeFieldValue={handleChangeFieldValue}
-                onFocusField={setActiveFieldKey}
-                onSelectGarmentType={handleSelectGarmentType}
-              />
+          <div>
+            <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_23rem] lg:gap-10">
+              <div className="order-1">
+                <MeasurementStudioForm
+                  activeFieldKey={activeField?.key ?? null}
+                  activeTemplate={activeTemplate}
+                  currentStep={2}
+                  draft={draft}
+                  errors={errors}
+                  onApplyPreset={handleApplyPreset}
+                  onChangeFieldValue={handleChangeFieldValue}
+                  onFocusField={setActiveFieldKey}
+                  onSelectGarmentType={handleSelectGarmentType}
+                />
 
-              {liveValidation.warnings.length > 0 ? (
-                <div
-                  className="mt-5 rounded-2xl border border-rose/35 bg-cream/70 p-4 text-xs leading-relaxed text-espresso"
-                  role="note"
-                >
-                  <p className="font-semibold uppercase tracking-[0.14em] text-cocoa">
-                    Cek Proporsi Ukuran
-                  </p>
-                  <ul className="mt-1.5 flex list-disc flex-col gap-1 pl-4 text-muted">
-                    {liveValidation.warnings.map((warning) => (
-                      <li key={warning}>{warning}</li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
-
-              <div className="mt-6 flex flex-col-reverse gap-3 rounded-[1.5rem] border border-cocoa/15 bg-cream/45 p-5 sm:flex-row sm:items-center sm:justify-between">
-                <button
-                  className={buttonClass("outline", "w-full cursor-pointer sm:w-fit")}
-                  onClick={handlePrevStep}
-                  type="button"
-                >
-                  <ArrowLeft className="h-4 w-4" />
-                  Langkah Sebelumnya
-                </button>
-                <button
-                  className={buttonClass("solid", "w-full cursor-pointer sm:w-fit")}
-                  onClick={handleNextStep}
-                  type="button"
-                >
-                  Lanjut ke Gunakan Mannequin
-                  <ArrowRight className="h-4 w-4 transition-transform duration-500 group-hover:translate-x-1" />
-                </button>
-              </div>
-
-              {status ? (
-                <p
-                  className={`mt-4 rounded-xl border px-4 py-3 text-xs leading-relaxed ${statusClass(status.tone)}`}
-                  role="status"
-                >
-                  {status.message}
-                </p>
-              ) : null}
-            </div>
-
-            <aside className="order-2 flex flex-col gap-4 lg:sticky lg:top-28 lg:self-start">
-              <div className="rounded-[1.75rem] border border-cocoa/15 bg-cream/65 p-5 sm:p-6">
-                <div className="flex items-start justify-between gap-3 border-b border-cocoa/12 pb-4">
-                  <div className="min-w-0">
-                    <p className="text-[0.625rem] font-semibold uppercase tracking-[0.22em] text-cocoa">
-                      Visualisasi Mannequin 2D
+                {liveValidation.warnings.length > 0 ? (
+                  <div
+                    className="mt-5 rounded-2xl border border-rose/35 bg-cream/70 p-4 text-xs leading-relaxed text-espresso"
+                    role="note"
+                  >
+                    <p className="font-semibold uppercase tracking-[0.14em] text-cocoa">
+                      Cek Proporsi Ukuran
                     </p>
-                    <h2 className="mt-1 font-[family-name:var(--font-display)] text-xl leading-snug text-espresso">
-                      {selectedGarmentType.name}
-                    </h2>
-                    <p className="mt-0.5 text-[0.6875rem] uppercase tracking-[0.14em] text-muted">
-                      Format {activeTemplate.shortLabel}
-                    </p>
-                  </div>
-                  <span className="shrink-0 rounded-full border border-cocoa/20 bg-ivory px-2.5 py-1 text-[0.5625rem] font-medium uppercase tracking-[0.16em] text-cocoa">
-                    Interaktif
-                  </span>
-                </div>
-
-                <div className="mt-4 aspect-[3/4] w-full rounded-2xl border border-cocoa/10 bg-ivory p-2.5">
-                  <MannequinPreview
-                    activeFieldKey={activeField?.key ?? null}
-                    extraValues={draft.extraValues}
-                    onSelectField={setActiveFieldKey}
-                    template={activeTemplate}
-                    values={draft.values}
-                  />
-                </div>
-
-                {activeField ? (
-                  <div className="mt-4 rounded-2xl border border-cocoa/12 bg-ivory/90 p-3.5 text-xs">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[0.625rem] font-semibold uppercase tracking-[0.16em] text-cocoa">
-                        Titik Ukuran {activeFieldIndex + 1}/{activeTemplate.fields.length}
-                      </span>
-                      <span className="font-semibold text-espresso">{activeField.shortLabel}</span>
-                    </div>
-                    <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-cocoa/10 pt-2.5">
-                      <button
-                        className="inline-flex cursor-pointer items-center gap-1 text-[0.6875rem] font-medium text-cocoa transition-colors hover:text-espresso"
-                        onClick={() => handleStepField(-1)}
-                        type="button"
-                      >
-                        <ArrowLeft className="h-3.5 w-3.5" />
-                        Sebelumnya
-                      </button>
-                      <button
-                        className="inline-flex cursor-pointer items-center gap-1 text-[0.6875rem] font-medium text-cocoa transition-colors hover:text-espresso"
-                        onClick={() => handleStepField(1)}
-                        type="button"
-                      >
-                        Berikutnya
-                        <ArrowRight className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
+                    <ul className="mt-1.5 flex list-disc flex-col gap-1 pl-4 text-muted">
+                      {liveValidation.warnings.map((warning) => (
+                        <li key={warning}>{warning}</li>
+                      ))}
+                    </ul>
                   </div>
                 ) : null}
-
-                <div className="mt-4 border-t border-cocoa/10 pt-3.5 text-center">
-                  <Link
-                    className="inline-flex items-center justify-center gap-1.5 text-xs font-medium text-cocoa underline underline-offset-4 transition-colors hover:text-espresso"
-                    href={buildChatHref({
-                      source: "measurement-studio",
-                      category: draft.categoryHint,
-                      template: draft.templateId,
-                    })}
-                  >
-                    <ChatIcon className="h-3.5 w-3.5" />
-                    Tanya Soal Ukuran di Chat
-                  </Link>
-                </div>
               </div>
-            </aside>
+
+              <aside className="order-2 flex flex-col gap-4 lg:sticky lg:top-28 lg:self-start">
+                <div className="rounded-[1.75rem] border border-cocoa/15 bg-cream/65 p-5 sm:p-6">
+                  <div className="flex items-start justify-between gap-3 border-b border-cocoa/12 pb-4">
+                    <div className="min-w-0">
+                      <p className="text-[0.625rem] font-semibold uppercase tracking-[0.22em] text-cocoa">
+                        Visualisasi Mannequin 2D
+                      </p>
+                      <h2 className="mt-1 font-[family-name:var(--font-display)] text-xl leading-snug text-espresso">
+                        {selectedGarmentType.name}
+                      </h2>
+                      <p className="mt-0.5 text-[0.6875rem] uppercase tracking-[0.14em] text-muted">
+                        Format {activeTemplate.shortLabel}
+                      </p>
+                    </div>
+                    <span className="shrink-0 rounded-full border border-cocoa/20 bg-ivory px-2.5 py-1 text-[0.5625rem] font-medium uppercase tracking-[0.16em] text-cocoa">
+                      Interaktif
+                    </span>
+                  </div>
+
+                  <div className="mt-4 aspect-[3/4] w-full rounded-2xl border border-cocoa/10 bg-ivory p-2.5">
+                    <MannequinPreview
+                      activeFieldKey={activeField?.key ?? null}
+                      extraValues={draft.extraValues}
+                      onSelectField={setActiveFieldKey}
+                      template={activeTemplate}
+                      values={draft.values}
+                    />
+                  </div>
+
+                  {activeField ? (
+                    <div className="mt-4 rounded-2xl border border-cocoa/12 bg-ivory/90 p-3.5 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[0.625rem] font-semibold uppercase tracking-[0.16em] text-cocoa">
+                          Titik Ukuran {activeFieldIndex + 1}/{activeTemplate.fields.length}
+                        </span>
+                        <span className="font-semibold text-espresso">{activeField.shortLabel}</span>
+                      </div>
+                      <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-cocoa/10 pt-2.5">
+                        <button
+                          className="inline-flex cursor-pointer items-center gap-1 text-[0.6875rem] font-medium text-cocoa transition-colors hover:text-espresso"
+                          onClick={() => handleStepField(-1)}
+                          type="button"
+                        >
+                          <ArrowLeft className="h-3.5 w-3.5" />
+                          Sebelumnya
+                        </button>
+                        <button
+                          className="inline-flex cursor-pointer items-center gap-1 text-[0.6875rem] font-medium text-cocoa transition-colors hover:text-espresso"
+                          onClick={() => handleStepField(1)}
+                          type="button"
+                        >
+                          Berikutnya
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
+
+                  <div className="mt-4 border-t border-cocoa/10 pt-3.5 text-center">
+                    <Link
+                      className="inline-flex items-center justify-center gap-1.5 text-xs font-medium text-cocoa underline underline-offset-4 transition-colors hover:text-espresso"
+                      href={buildChatHref({
+                        source: "measurement-studio",
+                        category: draft.categoryHint,
+                        template: draft.templateId,
+                      })}
+                    >
+                      <ChatIcon className="h-3.5 w-3.5" />
+                      Tanya Soal Ukuran di Chat
+                    </Link>
+                  </div>
+                </div>
+              </aside>
+            </div>
+
+            <div className="mt-6 flex flex-col-reverse gap-3 rounded-[1.5rem] border border-cocoa/15 bg-cream/45 p-5 sm:flex-row sm:items-center sm:justify-between">
+              <button
+                className={buttonClass("outline", "w-full cursor-pointer sm:w-fit")}
+                onClick={handlePrevStep}
+                type="button"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                Langkah Sebelumnya
+              </button>
+              <button
+                className={buttonClass("solid", "w-full cursor-pointer sm:w-fit")}
+                onClick={handleNextStep}
+                type="button"
+              >
+                Lanjut ke Gunakan Mannequin
+                <ArrowRight className="h-4 w-4 transition-transform duration-500 group-hover:translate-x-1" />
+              </button>
+            </div>
+
+            {status ? (
+              <p
+                className={`mt-4 rounded-xl border px-4 py-3 text-xs leading-relaxed ${statusClass(status.tone)}`}
+                role="status"
+              >
+                {status.message}
+              </p>
+            ) : null}
           </div>
         ) : null}
 

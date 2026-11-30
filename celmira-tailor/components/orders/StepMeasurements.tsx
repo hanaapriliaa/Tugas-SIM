@@ -5,6 +5,7 @@ import { getRequiredMeasurementKeys } from "@/lib/booking-validation";
 import {
   buildMeasurementStudioHref,
   getMeasurementTemplateById,
+  isMeasurementStudioCategory,
   summarizeMeasurementProfile,
 } from "@/lib/measurement-studio";
 import type {
@@ -180,7 +181,9 @@ export function StepMeasurements({
                 </p>
                 <Link
                   className="text-xs font-medium text-cocoa underline underline-offset-4 hover:text-espresso"
-                  href={buildMeasurementStudioHref({ categoryId })}
+                  href={buildMeasurementStudioHref({
+                    categoryId: isMeasurementStudioCategory(categoryId) ? categoryId : "",
+                  })}
                 >
                   Kelola / Buat di Measurement Studio
                 </Link>

@@ -6,7 +6,10 @@ import { ArrowRight, CheckIcon } from "@/components/ui/icons";
 import { advantages } from "@/lib/advantages";
 import { garmentCategories } from "@/lib/booking-options";
 import { buildDesignStudioHref } from "@/lib/design-studio";
-import { buildMeasurementStudioHref } from "@/lib/measurement-studio";
+import {
+  buildMeasurementStudioHref,
+  isMeasurementStudioCategory,
+} from "@/lib/measurement-studio";
 import { site } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -76,12 +79,14 @@ export default function LayananPage() {
                   >
                     Design Studio
                   </Link>
-                  <Link
-                    className="rounded-full border border-cocoa/20 px-3 py-1.5 text-muted transition-colors hover:border-espresso hover:text-espresso"
-                    href={buildMeasurementStudioHref({ categoryId: category.id })}
-                  >
-                    Ukur
-                  </Link>
+                  {isMeasurementStudioCategory(category.id) ? (
+                    <Link
+                      className="rounded-full border border-cocoa/20 px-3 py-1.5 text-muted transition-colors hover:border-espresso hover:text-espresso"
+                      href={buildMeasurementStudioHref({ categoryId: category.id })}
+                    >
+                      Ukur
+                    </Link>
+                  ) : null}
                 </div>
               </article>
             ))}
