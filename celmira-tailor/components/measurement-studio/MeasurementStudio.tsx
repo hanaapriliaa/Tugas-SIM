@@ -816,12 +816,11 @@ export function MeasurementStudio() {
                   <div className="mt-4 rounded-2xl border border-cocoa/12 bg-ivory/90 p-3.5 text-xs">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[0.625rem] font-semibold uppercase tracking-[0.16em] text-cocoa">
-                        Panduan Titik {activeFieldIndex + 1}/{activeTemplate.fields.length}
+                        Titik Ukuran {activeFieldIndex + 1}/{activeTemplate.fields.length}
                       </span>
                       <span className="font-semibold text-espresso">{activeField.shortLabel}</span>
                     </div>
-                    <p className="mt-1.5 leading-relaxed text-muted">{activeField.guideSteps[0]}</p>
-                    <div className="mt-3 flex items-center justify-between gap-2 border-t border-cocoa/10 pt-2.5">
+                    <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-cocoa/10 pt-2.5">
                       <button
                         className="inline-flex cursor-pointer items-center gap-1 text-[0.6875rem] font-medium text-cocoa transition-colors hover:text-espresso"
                         onClick={() => handleStepField(-1)}

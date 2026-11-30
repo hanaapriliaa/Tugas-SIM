@@ -209,7 +209,7 @@ export function MeasurementStudioForm({
       ) : null}
 
       {/* Daftar Input Ukuran */}
-      <div className="mt-5 flex flex-col gap-4">
+      <div className="mt-5 flex flex-col gap-3.5">
         {activeTemplate.fields.map((field) => {
           const raw = getTemplateFieldValue(draft, field);
           const numeric = parseMeasurementNumeric(raw, field.defaultValue);
@@ -221,7 +221,7 @@ export function MeasurementStudioForm({
 
           return (
             <div
-              className={`rounded-2xl border p-4 transition-all sm:p-5 ${
+              className={`rounded-2xl border p-4 transition-all sm:px-5 sm:py-4 ${
                 error
                   ? "border-rose bg-ivory ring-1 ring-rose/40"
                   : isActive
@@ -232,7 +232,7 @@ export function MeasurementStudioForm({
               key={field.key}
               onClick={() => onFocusField(field.key)}
             >
-              <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <label
@@ -309,7 +309,7 @@ export function MeasurementStudioForm({
               </div>
 
               {/* Slider Interaktif Tersinkronisasi */}
-              <div className="mt-3.5">
+              <div className="mt-3">
                 <input
                   aria-label={`Slider ${field.label} dalam cm`}
                   className="h-2.5 w-full cursor-pointer rounded-full accent-espresso"
@@ -339,27 +339,6 @@ export function MeasurementStudioForm({
                   {error}
                 </p>
               ) : null}
-
-              {/* Petunjuk Cara Mengukur */}
-              {isActive ? (
-                <div className="mt-3.5 rounded-xl border border-cocoa/12 bg-cream/55 p-3.5 text-xs">
-                  <p className="font-semibold uppercase tracking-[0.14em] text-cocoa">
-                    {field.guideTitle}
-                  </p>
-                  <ol className="mt-2 flex list-decimal flex-col gap-1 pl-4 leading-relaxed text-espresso/85">
-                    {field.guideSteps.map((step) => (
-                      <li key={step}>{step}</li>
-                    ))}
-                  </ol>
-                  <p className="mt-2 border-t border-cocoa/10 pt-2 text-[0.6875rem] leading-relaxed text-muted">
-                    <strong className="font-semibold text-cocoa">Tips:</strong> {field.tip}
-                  </p>
-                </div>
-              ) : (
-                <p className="mt-2 text-[0.6875rem] leading-relaxed text-muted">
-                  {field.guideSteps[0]}
-                </p>
-              )}
             </div>
           );
         })}
