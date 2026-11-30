@@ -665,26 +665,6 @@ export function OrderTrackingWorkspace() {
           <OrderHistoryLog history={activeOrder.history} />
         </div>
       ) : null}
-
-      {/* Status integrasi backend server */}
-      <div className="mt-12 flex flex-col gap-4 rounded-[1.5rem] border border-cocoa/16 bg-cream/40 p-5 text-xs leading-relaxed text-muted sm:flex-row sm:items-center sm:justify-between">
-        <p className="max-w-3xl">
-          <strong className="font-semibold text-espresso">Sinkronisasi Server Aktif:</strong>{" "}
-          Data pesanan, penawaran harga, invoice DP/pelunasan, bukti pembayaran (R2 privat), dan
-          progres 10 tahap produksi tersimpan langsung di server Celmira Tailor (Cloudflare D1)
-          dengan pembaruan real-time antar-perangkat.
-        </p>
-        <div className="flex shrink-0 flex-wrap gap-3">
-          <Link className="link-underline" href="/orders">
-            Buat Pesanan
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
-          <Link className="link-underline" href="/admin">
-            Panel Admin
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
-        </div>
-      </div>
     </div>
   );
 }
