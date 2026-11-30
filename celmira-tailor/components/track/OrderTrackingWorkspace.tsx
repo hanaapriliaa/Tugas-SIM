@@ -242,12 +242,11 @@ export function OrderTrackingWorkspace() {
       <div className="max-w-3xl">
         <p className="eyebrow">Lacak Pesanan & Invoice</p>
         <h1 className="mt-4 text-balance text-[2.2rem] leading-[1.1] text-espresso sm:text-[3rem]">
-          Pantau progres jahit dan tagihan Anda dengan transparan.
+          Pantau pesanan dan tagihan Anda.
         </h1>
         <p className="mt-4 text-pretty text-[0.9875rem] leading-[1.85] text-muted">
-          Masukkan nomor pesanan beserta verifikasi identitas (nomor WhatsApp terdaftar atau Kode
-          Akses Tracking) untuk meninjau penawaran harga, mengunduh rincian invoice DP &amp;
-          pelunasan, serta memantau setiap tahap pengerjaan busana Anda.
+          Masukkan nomor pesanan dan verifikasi identitas untuk melihat invoice serta progres
+          jahitan Anda.
         </p>
       </div>
 
@@ -261,8 +260,7 @@ export function OrderTrackingWorkspace() {
             </h2>
           </div>
           <p className="mt-1.5 text-xs leading-relaxed text-muted">
-            Untuk menjaga privasi detail ukuran, alamat, dan invoice, nomor pesanan saja tidak
-            cukup untuk membuka tracking. Lengkapi kedua kolom berikut.
+            Masukkan nomor pesanan dan nomor WhatsApp atau Kode Akses Tracking untuk melanjutkan.
           </p>
 
           <form className="mt-5 space-y-4" onSubmit={handleVerifyLookup}>
