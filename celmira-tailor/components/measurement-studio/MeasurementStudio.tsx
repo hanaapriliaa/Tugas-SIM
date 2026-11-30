@@ -605,11 +605,10 @@ export function MeasurementStudio() {
               </span>
             </div>
             <h1 className="text-balance text-[2.2rem] leading-[1.1] text-espresso sm:text-[2.9rem]">
-              Ukur dengan teliti, simpan untuk pesanan berikutnya.
+              Studio Pengukuran
             </h1>
             <p className="max-w-xl text-pretty text-sm leading-relaxed text-muted sm:text-[0.95rem]">
-              Ikuti 3 langkah ringkas: pilih kategori pakaian, atur ukuran tubuh dalam sentimeter
-              (cm), lalu tinjau pada mannequin. Perubahan profil ukuran tersimpan otomatis.
+              Setiap detail ukuran dirancang untuk menghadirkan busana yang pas dan nyaman.
             </p>
           </div>
 
