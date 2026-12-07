@@ -184,6 +184,7 @@ export function AdminOrderManagement({
       onEvent: (event) => {
         if (event.type === "order:updated") {
           void refreshFromServer(false);
+          window.dispatchEvent(new CustomEvent("celmira:order-updated"));
         }
       },
       onSyncNeeded: () => refreshFromServer(false),
@@ -1313,7 +1314,7 @@ export function AdminOrderManagement({
                                 : []),
                             ] as Array<[string, string]>
                           )
-                            .filter(([, val]) => val.trim().length > 0)
+                            .filter(([, val]) => typeof val === "string" && val.trim().length > 0)
                             .map(([label, val]) => (
                               <div
                                 className="rounded-xl border border-cocoa/10 bg-cream/45 px-2.5 py-2"

@@ -21,22 +21,34 @@ export const site = {
   since: 2018,
 } as const;
 
-export const navigation = [
-  { label: "Beranda", href: "/" },
-  { label: "Layanan", href: "/layanan" },
-  { label: "Katalog Jahit", href: "/catalog" },
-  { label: "Cara Pemesanan", href: "/cara-pemesanan" },
-  { label: "Lacak Pesanan", href: "/track" },
-  { label: "Tentang Kami", href: "/tentang-kami" },
-  { label: "Kontak", href: "/kontak" },
-] as const;
+export type NavIconKey =
+  | "home"
+  | "services"
+  | "catalog"
+  | "steps"
+  | "track"
+  | "about"
+  | "contact"
+  | "design"
+  | "measure"
+  | "chat";
 
-export const studioNavigation = [
-  { label: "Design Studio", href: "/design-studio" },
-  { label: "Measurement Studio", href: "/measurement-studio" },
-  { label: "Lacak Pesanan", href: "/track" },
-  { label: "Chat", href: "/chat" },
-] as const;
+export const navigation: ReadonlyArray<{ label: string; href: string; icon: NavIconKey }> = [
+  { label: "Beranda", href: "/", icon: "home" },
+  { label: "Layanan", href: "/layanan", icon: "services" },
+  { label: "Katalog Jahit", href: "/catalog", icon: "catalog" },
+  { label: "Cara Pemesanan", href: "/cara-pemesanan", icon: "steps" },
+  { label: "Lacak Pesanan", href: "/track", icon: "track" },
+  { label: "Tentang Kami", href: "/tentang-kami", icon: "about" },
+  { label: "Kontak", href: "/kontak", icon: "contact" },
+];
+
+export const studioNavigation: ReadonlyArray<{ label: string; href: string; icon: NavIconKey }> = [
+  { label: "Design Studio", href: "/design-studio", icon: "design" },
+  { label: "Measurement Studio", href: "/measurement-studio", icon: "measure" },
+  { label: "Lacak Pesanan", href: "/track", icon: "track" },
+  { label: "Chat", href: "/chat", icon: "chat" },
+];
 
 export const infoNavigation = [
   { label: "Tentang Kami", href: "/tentang-kami" },

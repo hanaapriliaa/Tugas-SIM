@@ -2,6 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { AdminAnalyticsDashboard } from "@/components/admin/AdminAnalyticsDashboard";
 import { AdminAuthGate } from "@/components/admin/AdminAuthGate";
 import { AdminChatInbox } from "@/components/admin/AdminChatInbox";
 import { AdminCustomerManagement } from "@/components/admin/AdminCustomerManagement";
@@ -9,6 +10,7 @@ import { AdminOrderManagement } from "@/components/admin/AdminOrderManagement";
 import { AdminProductionSchedule } from "@/components/admin/AdminProductionSchedule";
 import { AdminTemplateManager } from "@/components/admin/AdminTemplateManager";
 import {
+  BarChartIcon,
   CalendarIcon,
   ChatIcon,
   ReceiptIcon,
@@ -18,7 +20,7 @@ import {
 import { sanitizeOrderCodeParam } from "@/lib/chat";
 import { fetchAdminThreads, type AdminIdentity } from "@/lib/chat-client";
 
-type AdminTab = "orders" | "chat" | "schedule" | "customers" | "templates";
+type AdminTab = "orders" | "chat" | "schedule" | "customers" | "templates" | "analytics";
 
 function parseAdminTabParam(raw: string | null): AdminTab | null {
   if (
@@ -26,7 +28,8 @@ function parseAdminTabParam(raw: string | null): AdminTab | null {
     raw === "chat" ||
     raw === "schedule" ||
     raw === "customers" ||
-    raw === "templates"
+    raw === "templates" ||
+    raw === "analytics"
   ) {
     return raw;
   }
@@ -87,10 +90,21 @@ function AdminDashboardContent({
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
+  function handleNavigateFromAnalytics(
+    tab: "orders" | "schedule" | "templates",
+    orderCode?: string
+  ) {
+    if (tab === "orders" && orderCode) {
+      setFocusedManageOrderCode(orderCode);
+    }
+    setActiveTab(tab);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
   const navItems: Array<{
     id: AdminTab;
     label: string;
-    icon: "orders" | "chat" | "schedule" | "customers" | "templates";
+    icon: "orders" | "chat" | "schedule" | "customers" | "templates" | "analytics";
     badge?: number;
   }> = [
     { id: "orders", label: "Pesanan & Invoice", icon: "orders" },
@@ -98,6 +112,7 @@ function AdminDashboardContent({
     { id: "schedule", label: "Jadwal & Kapasitas", icon: "schedule" },
     { id: "customers", label: "Pelanggan", icon: "customers" },
     { id: "templates", label: "Template & Kategori", icon: "templates" },
+    { id: "analytics", label: "Analitik & Keputusan", icon: "analytics" },
   ];
 
   function renderIcon(kind: (typeof navItems)[number]["icon"]) {
@@ -112,6 +127,8 @@ function AdminDashboardContent({
         return <UsersIcon className="h-4 w-4" />;
       case "templates":
         return <SlidersIcon className="h-4 w-4" />;
+      case "analytics":
+        return <BarChartIcon className="h-4 w-4" />;
     }
   }
 
@@ -193,6 +210,13 @@ function AdminDashboardContent({
       ) : null}
 
       {activeTab === "templates" ? <AdminTemplateManager /> : null}
+
+      {activeTab === "analytics" ? (
+        <AdminAnalyticsDashboard
+          onNavigateTab={handleNavigateFromAnalytics}
+          onOpenOrderDetail={handleOpenOrderDetail}
+        />
+      ) : null}
     </div>
   );
 }

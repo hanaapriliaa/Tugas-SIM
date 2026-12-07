@@ -1,3 +1,4 @@
+import type { AdminAnalyticsPayload, AnalyticsRange } from "@/lib/admin-analytics";
 import type {
   AdminCustomerDetail,
   AdminCustomerRecord,
@@ -145,6 +146,19 @@ export async function saveAdminCustomerNoteApi(
     credentials: "same-origin",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ internalNote }),
+  });
+  return parseJson(res);
+}
+
+// ── Analitik & Pengambilan Keputusan ────────────────────────────────────────
+
+export async function fetchAdminAnalyticsApi(
+  range: AnalyticsRange = "90d"
+): Promise<AdminAnalyticsPayload> {
+  const res = await fetch(`/api/admin/analytics?range=${encodeURIComponent(range)}`, {
+    method: "GET",
+    credentials: "same-origin",
+    cache: "no-store",
   });
   return parseJson(res);
 }

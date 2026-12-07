@@ -482,3 +482,23 @@ export function SlidersIcon({ className = "h-4 w-4" }: IconProps) {
     </svg>
   );
 }
+
+export function BarChartIcon({ className = "h-4 w-4" }: IconProps) {
+  return (
+    <svg
+      aria-hidden="true"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.4}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      viewBox="0 0 24 24"
+    >
+      <path d="M4 20h16" />
+      <rect x="6" y="12" width="3" height="8" rx="0.75" />
+      <rect x="11" y="7" width="3" height="13" rx="0.75" />
+      <rect x="16" y="4" width="3" height="16" rx="0.75" />
+    </svg>
+  );
+}

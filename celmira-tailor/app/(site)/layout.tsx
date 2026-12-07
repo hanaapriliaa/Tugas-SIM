@@ -1,21 +1,30 @@
-import { Header } from "@/components/layout/Header";
-import { Footer } from "@/components/layout/Footer";
+import { DesktopSidebar } from "@/components/layout/DesktopSidebar";
 import { FloatingChatButton } from "@/components/layout/FloatingChatButton";
+import { Footer } from "@/components/layout/Footer";
+import { Header } from "@/components/layout/Header";
 
 export default function SiteLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="min-h-screen lg:flex">
       <a
-        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-espresso focus:px-5 focus:py-3 focus:text-sm focus:text-ivory"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-espresso focus:px-5 focus:py-3 focus:text-sm focus:text-ivory"
         href="#main-content"
       >
         Lompat ke konten utama
       </a>
-      <Header />
-      <main className="flex-1" id="main-content">
-        {children}
-      </main>
-      <Footer />
+
+      {/* Sidebar vertikal kiri khusus desktop (>= lg) */}
+      <DesktopSidebar />
+
+      {/* Kolom konten kanan (header mobile < lg + halaman utama + footer) */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <Header />
+        <main className="flex-1" id="main-content">
+          {children}
+        </main>
+        <Footer />
+      </div>
+
       <FloatingChatButton />
     </div>
   );
