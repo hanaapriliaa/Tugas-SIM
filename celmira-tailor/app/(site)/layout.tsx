@@ -2,6 +2,7 @@ import { DesktopSidebar } from "@/components/layout/DesktopSidebar";
 import { FloatingChatButton } from "@/components/layout/FloatingChatButton";
 import { Footer } from "@/components/layout/Footer";
 import { Header } from "@/components/layout/Header";
+import { CustomerDesktopBackBar } from "@/components/ui/BackButton";
 
 export default function SiteLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
@@ -16,9 +17,10 @@ export default function SiteLayout({ children }: Readonly<{ children: React.Reac
       {/* Sidebar vertikal kiri khusus desktop (>= lg) */}
       <DesktopSidebar />
 
-      {/* Kolom konten kanan (header mobile < lg + halaman utama + footer) */}
+      {/* Kolom konten kanan (header mobile < lg + back bar desktop + halaman utama + footer) */}
       <div className="flex min-w-0 flex-1 flex-col">
         <Header />
+        <CustomerDesktopBackBar />
         <main className="flex-1" id="main-content">
           {children}
         </main>

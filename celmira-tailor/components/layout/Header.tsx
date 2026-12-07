@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MobileNavigation } from "@/components/layout/MobileNavigation";
+import { CustomerBackButton } from "@/components/ui/BackButton";
 import { MenuIcon } from "@/components/ui/icons";
 import { site } from "@/lib/site";
 
@@ -36,26 +37,29 @@ export function Header() {
             : "border-cocoa/8 bg-ivory/85 backdrop-blur-sm"
         }`}
       >
-        <div className="shell flex h-16 items-center justify-between gap-4">
-          <Link
-            aria-label={`${site.name} — beranda`}
-            className="flex shrink-0 items-center gap-2.5"
-            href="/"
-          >
-            <Image
-              alt="Celmira Boutique"
-              className="h-8 w-auto"
-              height={533}
-              priority
-              src="/images/logo.png"
-              width={1600}
-            />
-            <span className="hidden border-l border-cocoa/20 pl-2.5 text-[0.5625rem] font-medium uppercase leading-[1.45] tracking-[0.22em] text-muted sm:block">
-              Tailor
-              <br />
-              Atelier
-            </span>
-          </Link>
+        <div className="shell flex h-16 items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <CustomerBackButton />
+            <Link
+              aria-label={`${site.name} — beranda`}
+              className="flex shrink-0 items-center gap-2.5"
+              href="/"
+            >
+              <Image
+                alt="Celmira Boutique"
+                className="h-8 w-auto"
+                height={533}
+                priority
+                src="/images/logo.png"
+                width={1600}
+              />
+              <span className="hidden border-l border-cocoa/20 pl-2.5 text-[0.5625rem] font-medium uppercase leading-[1.45] tracking-[0.22em] text-muted sm:block">
+                Tailor
+                <br />
+                Atelier
+              </span>
+            </Link>
+          </div>
 
           <button
             aria-controls="mobile-navigation"
