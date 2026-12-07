@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { CheckIcon } from "@/components/ui/icons";
+import { GarmentMannequinSvg } from "@/components/orders/OrderMannequinPreview";
+import { CheckIcon, FileTextIcon } from "@/components/ui/icons";
 import {
   buildPreliminaryCostEstimate,
   celmiraDesignReferences,
@@ -37,14 +38,19 @@ export function StepOrderReview({
       ? celmiraRef?.title ?? "-"
       : draft.designSource === "design-studio"
         ? studioRef?.title ?? "-"
-        : draft.customDesignTitle.trim() || "Upload desain custom";
+        : draft.customDesignTitle.trim() || "-";
 
   const sourceLabel =
     draft.designSource === "celmira"
-      ? "Koleksi Desain Celmira"
+      ? "Desain Koleksi (Katalog)"
       : draft.designSource === "design-studio"
         ? "Rancangan Design Studio"
-        : "Upload Desain Sendiri";
+        : "Desain Sendiri";
+
+  const uploadedImageAttachment = draft.attachments.find(
+    (item) => item.kind === "image" && (item.url || item.previewDataUrl)
+  );
+  const firstAttachment = draft.attachments[0];
 
   const categoryConfig = getCategorySpecificationConfig(draft.categoryId);
   const { details } = categoryConfig;
@@ -61,260 +67,328 @@ export function StepOrderReview({
 
   const costEstimate = buildPreliminaryCostEstimate(draft);
 
+  const finishingItems = [
+    details.supportsLace && draft.specifications.laceDetail
+      ? draft.specifications.laceDetail
+      : "",
+    details.supportsEmbroidery && draft.specifications.embroideryDetail
+      ? draft.specifications.embroideryDetail
+      : "",
+    details.supportsButtons && draft.specifications.buttonStyle
+      ? draft.specifications.buttonStyle
+      : "",
+    details.supportsZipper && draft.specifications.zipperStyle
+      ? draft.specifications.zipperStyle
+      : "",
+  ].filter(Boolean);
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1.5">
-        <p className="eyebrow">Tahap 05 · Ringkasan</p>
         <h2 className="text-2xl text-espresso sm:text-[1.75rem]">
           Periksa Ringkasan Pesanan
         </h2>
         <p className="text-sm leading-relaxed text-muted">
-          Periksa kembali seluruh ringkasan pesanan di bawah ini bersama visualisasi akhir busana di
-          sebelah kanan sebelum mengajukan pesanan ke Celmira.
+          Periksa kembali seluruh detail pesanan pada lembar konfirmasi di bawah ini sebelum
+          mengajukan pesanan ke Celmira Tailor.
         </p>
       </div>
 
-      {/* A. Ringkasan Pesanan Terstruktur */}
-      <section className="rounded-2xl border border-cocoa/15 bg-ivory p-5">
-        <div className="flex items-center justify-between gap-4 border-b border-cocoa/10 pb-3">
-          <h3 className="font-[family-name:var(--font-display)] text-lg text-espresso">
-            1. Kategori &amp; Desain Pilihan
-          </h3>
-          <button
-            className="cursor-pointer text-xs font-medium text-cocoa underline underline-offset-4 hover:text-espresso"
-            onClick={() => onJumpToStep(1)}
-            type="button"
-          >
-            Ubah
-          </button>
-        </div>
-        <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
+      {/* A. Lembar Pesanan (Paper Sheet) */}
+      <article className="overflow-hidden rounded-[1.5rem] border border-cocoa/25 bg-[#fffdf9] shadow-sm">
+        {/* Header Lembar Pesanan */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-cocoa/15 bg-cream/65 px-6 py-4">
           <div>
-            <dt className="text-[0.6875rem] uppercase tracking-[0.12em] text-muted">Kategori</dt>
-            <dd className="font-medium text-espresso">{category?.name ?? "-"}</dd>
+            <p className="text-[0.625rem] font-semibold uppercase tracking-[0.2em] text-cocoa">
+              Catatan Pesanan
+            </p>
+            <h3 className="mt-0.5 font-[family-name:var(--font-display)] text-xl text-espresso">
+              Ringkasan
+            </h3>
           </div>
-          <div>
-            <dt className="text-[0.6875rem] uppercase tracking-[0.12em] text-muted">
-              Sumber Desain
-            </dt>
-            <dd className="font-medium text-espresso">{sourceLabel}</dd>
-          </div>
-          <div>
-            <dt className="text-[0.6875rem] uppercase tracking-[0.12em] text-muted">
-              Desain Dipilih
-            </dt>
-            <dd className="font-medium text-espresso">{designTitle}</dd>
-          </div>
-          <div>
-            <dt className="text-[0.6875rem] uppercase tracking-[0.12em] text-muted">
-              File Referensi
-            </dt>
-            <dd className="text-espresso">
-              {draft.attachments.length === 0
-                ? "Tidak ada file tambahan"
-                : draft.attachments.map((f) => f.name).join(", ")}
-            </dd>
-          </div>
-        </dl>
-      </section>
-
-      <section className="rounded-2xl border border-cocoa/15 bg-ivory p-5">
-        <div className="flex items-center justify-between gap-4 border-b border-cocoa/10 pb-3">
-          <h3 className="font-[family-name:var(--font-display)] text-lg text-espresso">
-            2. Detail Kain, Warna, Motif &amp; Model
-          </h3>
-          <button
-            className="cursor-pointer text-xs font-medium text-cocoa underline underline-offset-4 hover:text-espresso"
-            onClick={() => onJumpToStep(2)}
-            type="button"
-          >
-            Ubah
-          </button>
-        </div>
-        <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
-          <div>
-            <dt className="text-[0.6875rem] uppercase tracking-[0.12em] text-muted">Kain</dt>
-            <dd className="font-medium text-espresso">
-              {draft.specifications.fabric}
-              {draft.specifications.customFabricNote
-                ? ` (${draft.specifications.customFabricNote})`
-                : ""}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-[0.6875rem] uppercase tracking-[0.12em] text-muted">Warna</dt>
-            <dd className="flex items-center gap-2 font-medium text-espresso">
-              <span
-                className="inline-block h-4 w-4 rounded-full border border-cocoa/25"
-                style={{ backgroundColor: draft.specifications.colorHex }}
-              />
-              {draft.specifications.colorName}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-[0.6875rem] uppercase tracking-[0.12em] text-muted">
-              Motif &amp; Aksen
-            </dt>
-            <dd className="text-espresso">
-              {draft.specifications.motif || details.motifs[0]?.label || "Polos"}
-              {details.supportsLace ? ` · ${draft.specifications.laceDetail}` : ""}
-              {details.supportsEmbroidery ? ` · ${draft.specifications.embroideryDetail}` : ""}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-[0.6875rem] uppercase tracking-[0.12em] text-muted">
-              {details.sleeveSectionLabel}, {details.supportsCollar ? "Kerah & " : ""}Panjang
-            </dt>
-            <dd className="text-espresso">
-              {draft.specifications.sleeveStyle}
-              {details.supportsCollar ? ` · ${draft.specifications.collarStyle}` : ""} ·{" "}
-              {draft.specifications.lengthOption}
-            </dd>
-          </div>
-          <div className="sm:col-span-2">
-            <dt className="text-[0.6875rem] uppercase tracking-[0.12em] text-muted">
-              Finishing &amp; Pelengkap
-            </dt>
-            <dd className="text-espresso">
-              {[
-                details.supportsButtons ? draft.specifications.buttonStyle : null,
-                details.supportsZipper ? draft.specifications.zipperStyle : null,
-              ]
-                .filter(Boolean)
-                .join(" · ") || "Standar rapi Celmira"}
-            </dd>
-          </div>
-          {draft.specifications.notes ? (
-            <div className="sm:col-span-2">
-              <dt className="text-[0.6875rem] uppercase tracking-[0.12em] text-muted">
-                Catatan Khusus Penjahit
-              </dt>
-              <dd className="text-espresso">{draft.specifications.notes}</dd>
-            </div>
-          ) : null}
-        </dl>
-      </section>
-
-      <section className="rounded-2xl border border-cocoa/15 bg-ivory p-5">
-        <div className="flex items-center justify-between gap-4 border-b border-cocoa/10 pb-3">
-          <h3 className="font-[family-name:var(--font-display)] text-lg text-espresso">
-            3. Ukuran Pelanggan
-          </h3>
-          <button
-            className="cursor-pointer text-xs font-medium text-cocoa underline underline-offset-4 hover:text-espresso"
-            onClick={() => onJumpToStep(3)}
-            type="button"
-          >
-            Ubah
-          </button>
+          <span className="rounded-full border border-cocoa/20 bg-ivory px-3 py-1 text-[0.6875rem] font-medium text-cocoa">
+            Draft Konfirmasi
+          </span>
         </div>
 
-        {draft.measurements.mode === "sample_garment" ? (
-          <div className="mt-3 text-sm">
-            <p className="font-medium text-espresso">Metode: Replikasi Baju Contoh</p>
-            <p className="mt-1 text-muted">{draft.measurements.sampleGarmentNote}</p>
+        {/* Daftar Informasi Terstruktur: Label Kiri & Detail Kanan */}
+        <dl className="divide-y divide-cocoa/12 px-6">
+          {/* 1. Kategori */}
+          <div className="flex flex-col gap-1.5 py-4 sm:flex-row sm:items-baseline sm:gap-6">
+            <dt className="w-40 shrink-0 text-xs font-semibold uppercase tracking-[0.12em] text-cocoa">
+              Kategori
+            </dt>
+            <dd className="flex flex-1 items-center justify-between gap-3 text-sm font-medium text-espresso">
+              <span>{category?.name ?? "-"}</span>
+              <button
+                className="cursor-pointer text-xs font-normal text-cocoa underline underline-offset-4 hover:text-espresso"
+                onClick={() => onJumpToStep(1)}
+                type="button"
+              >
+                Ubah
+              </button>
+            </dd>
           </div>
-        ) : (
-          <div className="mt-3">
-            {draft.measurements.mode === "profile" && draft.measurements.profileName ? (
-              <p className="mb-3 text-xs text-muted">
-                Profil ukuran:{" "}
-                <strong className="font-semibold text-espresso">
-                  {draft.measurements.profileName}
-                </strong>
-              </p>
-            ) : null}
-            <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
-              {measurementEntries.map(([label, val]) => (
-                <div key={label}>
-                  <dt className="text-[0.6875rem] uppercase tracking-[0.12em] text-muted">
-                    {label}
-                  </dt>
-                  <dd className="font-medium text-espresso">{val} cm</dd>
+
+          {/* 2. Desain (Sumber + Nama + Referensi Gambar) */}
+          <div className="flex flex-col gap-2 py-4 sm:flex-row sm:items-start sm:gap-6">
+            <dt className="w-40 shrink-0 pt-1 text-xs font-semibold uppercase tracking-[0.12em] text-cocoa">
+              Desain
+            </dt>
+            <dd className="flex flex-1 flex-col gap-3">
+              <div>
+                <p className="text-xs text-muted">{sourceLabel}</p>
+                <p className="mt-0.5 text-sm font-medium text-espresso">
+                  {draft.designSource === "custom-upload" && !draft.customDesignTitle.trim()
+                    ? "Desain sesuai referensi pelanggan."
+                    : designTitle}
+                </p>
+              </div>
+              <div className="flex items-center gap-4">
+                {draft.designSource === "custom-upload" ? (
+                  uploadedImageAttachment ? (
+                    <>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        alt={uploadedImageAttachment.name}
+                        className="h-24 w-20 shrink-0 rounded-xl border border-cocoa/15 object-cover"
+                        src={uploadedImageAttachment.url ?? uploadedImageAttachment.previewDataUrl}
+                      />
+                      <span className="text-xs text-muted">{uploadedImageAttachment.name}</span>
+                    </>
+                  ) : firstAttachment ? (
+                    <div className="flex items-center gap-3 text-xs text-espresso">
+                      <div className="flex h-16 w-14 shrink-0 items-center justify-center rounded-xl border border-cocoa/15 bg-cream text-cocoa">
+                        <FileTextIcon className="h-5 w-5" />
+                      </div>
+                      <span>{firstAttachment.name}</span>
+                    </div>
+                  ) : null
+                ) : (
+                  <div className="h-28 w-24 shrink-0 rounded-xl border border-cocoa/15 bg-cream/65 p-1.5">
+                    <GarmentMannequinSvg
+                      categoryId={draft.categoryId}
+                      measurements={draft.measurements}
+                      proportionMode="measurement"
+                      specifications={draft.specifications}
+                    />
+                  </div>
+                )}
+              </div>
+            </dd>
+          </div>
+
+          {/* 5. Detail Desain */}
+          <div className="flex flex-col gap-2 py-4 sm:flex-row sm:items-start sm:gap-6">
+            <dt className="w-40 shrink-0 pt-0.5 text-xs font-semibold uppercase tracking-[0.12em] text-cocoa">
+              Detail Desain
+            </dt>
+            <dd className="flex-1 text-sm text-espresso">
+              <div className="flex items-start justify-between gap-3">
+                <ul className="space-y-1 text-xs leading-relaxed sm:text-sm">
+                  <li>
+                    <span className="text-muted">Kain:</span>{" "}
+                    <span className="font-medium">{draft.specifications.fabric || "-"}</span>
+                    {draft.specifications.customFabricNote
+                      ? ` (${draft.specifications.customFabricNote})`
+                      : ""}
+                  </li>
+                  <li className="flex items-center gap-1.5">
+                    <span className="text-muted">Warna:</span>
+                    <span
+                      className="inline-block h-3 w-3 rounded-full border border-cocoa/25"
+                      style={{ backgroundColor: draft.specifications.colorHex }}
+                    />
+                    <span className="font-medium">{draft.specifications.colorName || "-"}</span>
+                  </li>
+                  <li>
+                    <span className="text-muted">Motif:</span>{" "}
+                    <span className="font-medium">
+                      {draft.specifications.motif || details.motifs[0]?.label || "Polos"}
+                    </span>
+                  </li>
+                  <li>
+                    <span className="text-muted">Lengan:</span>{" "}
+                    <span className="font-medium">{draft.specifications.sleeveStyle || "-"}</span>
+                  </li>
+                  {details.supportsCollar ? (
+                    <li>
+                      <span className="text-muted">Kerah:</span>{" "}
+                      <span className="font-medium">{draft.specifications.collarStyle || "-"}</span>
+                    </li>
+                  ) : null}
+                  <li>
+                    <span className="text-muted">Panjang:</span>{" "}
+                    <span className="font-medium">{draft.specifications.lengthOption || "-"}</span>
+                  </li>
+                  {finishingItems.length > 0 ? (
+                    <li>
+                      <span className="text-muted">Finishing:</span>{" "}
+                      <span>{finishingItems.join(" · ")}</span>
+                    </li>
+                  ) : null}
+                  {draft.specifications.notes ? (
+                    <li>
+                      <span className="text-muted">Catatan:</span>{" "}
+                      <span>{draft.specifications.notes}</span>
+                    </li>
+                  ) : null}
+                </ul>
+                <button
+                  className="shrink-0 cursor-pointer text-xs font-normal text-cocoa underline underline-offset-4 hover:text-espresso"
+                  onClick={() => onJumpToStep(2)}
+                  type="button"
+                >
+                  Ubah
+                </button>
+              </div>
+            </dd>
+          </div>
+
+          {/* 6. Ukuran */}
+          <div className="flex flex-col gap-2 py-4 sm:flex-row sm:items-start sm:gap-6">
+            <dt className="w-40 shrink-0 pt-0.5 text-xs font-semibold uppercase tracking-[0.12em] text-cocoa">
+              Ukuran
+            </dt>
+            <dd className="flex-1 text-sm text-espresso">
+              <div className="flex items-start justify-between gap-3">
+                <div className="space-y-2">
+                  <p className="text-xs font-medium text-espresso sm:text-sm">
+                    {draft.measurements.mode === "sample_garment"
+                      ? "Menggunakan baju contoh"
+                      : draft.measurements.mode === "profile"
+                        ? `Profil: ${draft.measurements.profileName || "-"}`
+                        : "Isi Ukuran (cm)"}
+                  </p>
+                  {draft.measurements.mode === "sample_garment" ? (
+                    <p className="text-xs text-muted">
+                      {draft.measurements.sampleGarmentNote || "-"}
+                    </p>
+                  ) : measurementEntries.length > 0 ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      {measurementEntries.map(([label, val]) => (
+                        <span
+                          className="rounded-full border border-cocoa/15 bg-cream/55 px-2.5 py-0.5 text-xs text-espresso"
+                          key={label}
+                        >
+                          {label}: <strong className="font-semibold">{val} cm</strong>
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-muted">Belum ada angka ukuran yang diisi</p>
+                  )}
+                  {draft.measurements.heightCm || draft.measurements.weightKg ? (
+                    <p className="text-xs text-muted">
+                      {[
+                        draft.measurements.heightCm
+                          ? `Tinggi: ${draft.measurements.heightCm} cm`
+                          : "",
+                        draft.measurements.weightKg
+                          ? `Berat: ${draft.measurements.weightKg} kg`
+                          : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                  ) : null}
+                  {draft.measurements.fitPreferenceOption ? (
+                    <p className="text-xs text-muted">
+                      Preferensi Ukuran: {draft.measurements.fitPreferenceOption}
+                      {draft.measurements.fitPreferenceOption === "Lainnya" &&
+                      draft.measurements.fitPreferenceNote
+                        ? ` (${draft.measurements.fitPreferenceNote})`
+                        : ""}
+                    </p>
+                  ) : draft.measurements.fitPreferenceNote ? (
+                    <p className="text-xs text-muted">
+                      Preferensi: {draft.measurements.fitPreferenceNote}
+                    </p>
+                  ) : null}
                 </div>
-              ))}
-            </dl>
-          </div>
-        )}
-
-        {draft.measurements.fitPreferenceNote ? (
-          <p className="mt-3 border-t border-cocoa/10 pt-2.5 text-xs text-muted">
-            Preferensi kelonggaran: {draft.measurements.fitPreferenceNote}
-          </p>
-        ) : null}
-      </section>
-
-      <section className="rounded-2xl border border-cocoa/15 bg-ivory p-5">
-        <div className="flex items-center justify-between gap-4 border-b border-cocoa/10 pb-3">
-          <h3 className="font-[family-name:var(--font-display)] text-lg text-espresso">
-            4. Identitas, Jadwal &amp; Penyerahan
-          </h3>
-          <button
-            className="cursor-pointer text-xs font-medium text-cocoa underline underline-offset-4 hover:text-espresso"
-            onClick={() => onJumpToStep(4)}
-            type="button"
-          >
-            Ubah
-          </button>
-        </div>
-        <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
-          <div>
-            <dt className="text-[0.6875rem] uppercase tracking-[0.12em] text-muted">
-              Nama Lengkap
-            </dt>
-            <dd className="font-medium text-espresso">{draft.customer.fullName}</dd>
-          </div>
-          <div>
-            <dt className="text-[0.6875rem] uppercase tracking-[0.12em] text-muted">
-              WhatsApp Aktif
-            </dt>
-            <dd className="font-medium text-espresso">{draft.customer.whatsapp}</dd>
-          </div>
-          {draft.customer.alternativeContact ? (
-            <div>
-              <dt className="text-[0.6875rem] uppercase tracking-[0.12em] text-muted">
-                Kontak Alternatif
-              </dt>
-              <dd className="text-espresso">{draft.customer.alternativeContact}</dd>
-            </div>
-          ) : null}
-          <div>
-            <dt className="text-[0.6875rem] uppercase tracking-[0.12em] text-muted">
-              Target Tanggal Selesai
-            </dt>
-            <dd className="font-medium text-espresso">
-              {draft.targetDate ? formatDateOnlyId(draft.targetDate) : "-"}
+                <button
+                  className="shrink-0 cursor-pointer text-xs font-normal text-cocoa underline underline-offset-4 hover:text-espresso"
+                  onClick={() => onJumpToStep(3)}
+                  type="button"
+                >
+                  Ubah
+                </button>
+              </div>
             </dd>
           </div>
-          <div className="sm:col-span-2">
-            <dt className="text-[0.6875rem] uppercase tracking-[0.12em] text-muted">
-              Metode Penyerahan &amp; Alamat
+
+          {/* 7. Identitas */}
+          <div className="flex flex-col gap-2 py-4 sm:flex-row sm:items-start sm:gap-6">
+            <dt className="w-40 shrink-0 pt-0.5 text-xs font-semibold uppercase tracking-[0.12em] text-cocoa">
+              Identitas
             </dt>
-            <dd className="text-espresso">
-              {draft.delivery.method === "pickup"
-                ? "Ambil langsung di Butik Celmira (Bayen RT 2, Purwomartani, Kalasan, Sleman)"
-                : `Kirim ke ${draft.delivery.addressLine}, ${draft.delivery.city}${
-                    draft.delivery.postalCode ? ` ${draft.delivery.postalCode}` : ""
-                  }`}
+            <dd className="flex-1 text-sm text-espresso">
+              <div className="flex items-start justify-between gap-3">
+                <ul className="space-y-1 text-xs leading-relaxed sm:text-sm">
+                  <li>
+                    <span className="text-muted">Nama:</span>{" "}
+                    <span className="font-medium">{draft.customer.fullName || "-"}</span>
+                  </li>
+                  <li>
+                    <span className="text-muted">WhatsApp:</span>{" "}
+                    <span className="font-medium">{draft.customer.whatsapp || "-"}</span>
+                  </li>
+                  {draft.customer.email ? (
+                    <li>
+                      <span className="text-muted">Email:</span>{" "}
+                      <span>{draft.customer.email}</span>
+                    </li>
+                  ) : null}
+                  {draft.customer.alternativeContact ? (
+                    <li>
+                      <span className="text-muted">Kontak Alternatif:</span>{" "}
+                      <span>{draft.customer.alternativeContact}</span>
+                    </li>
+                  ) : null}
+                  <li>
+                    <span className="text-muted">Target Selesai:</span>{" "}
+                    <span className="font-medium">
+                      {draft.targetDate ? formatDateOnlyId(draft.targetDate) : "-"}
+                    </span>
+                  </li>
+                  <li>
+                    <span className="text-muted">Penyerahan:</span>{" "}
+                    <span>
+                      {draft.delivery.method === "pickup"
+                        ? "Ambil langsung di Butik Celmira (Yogyakarta)"
+                        : `Kirim ke ${draft.delivery.addressLine}, ${draft.delivery.city}${
+                            draft.delivery.postalCode ? ` ${draft.delivery.postalCode}` : ""
+                          }`}
+                    </span>
+                  </li>
+                </ul>
+                <button
+                  className="shrink-0 cursor-pointer text-xs font-normal text-cocoa underline underline-offset-4 hover:text-espresso"
+                  onClick={() => onJumpToStep(4)}
+                  type="button"
+                >
+                  Ubah
+                </button>
+              </div>
             </dd>
           </div>
         </dl>
 
-        {/* Rincian Estimasi Biaya */}
-        <div className="mt-4 rounded-xl border border-cocoa/12 bg-cream/45 p-4">
+        {/* Footer Lembar: Estimasi Biaya */}
+        <div className="border-t border-cocoa/15 bg-cream/45 px-6 py-4">
           <p className="text-[0.625rem] font-semibold uppercase tracking-[0.16em] text-cocoa">
             Rincian Estimasi Biaya Sementara
           </p>
-          <dl className="mt-2.5 divide-y divide-cocoa/10 text-xs">
-            <div className="flex flex-wrap items-baseline justify-between gap-2 py-2">
+          <dl className="mt-2 divide-y divide-cocoa/10 text-xs">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 py-1.5">
               <dt className="text-muted">Biaya pembuatan busana</dt>
               <dd className="font-medium text-espresso">{costEstimate.tailoringFeeLabel}</dd>
             </div>
-            <div className="flex flex-wrap items-baseline justify-between gap-2 py-2">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 py-1.5">
               <dt className="text-muted">Biaya tambahan / pelengkap</dt>
               <dd className="font-medium text-espresso">{costEstimate.addOnFeeLabel}</dd>
             </div>
-            <div className="flex flex-wrap items-baseline justify-between gap-2 py-2">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 py-1.5">
               <dt className="text-muted">Ongkos kirim</dt>
               <dd className="font-medium text-espresso">{costEstimate.shippingFeeLabel}</dd>
             </div>
@@ -324,13 +398,13 @@ export function StepOrderReview({
             </div>
           </dl>
         </div>
-      </section>
+      </article>
 
       {/* B. Ketentuan Penawaran dan Pembayaran */}
       <section className="grid gap-3 rounded-2xl border border-cocoa/15 bg-cream/55 p-5 sm:grid-cols-3">
         <div className="rounded-xl border border-cocoa/10 bg-ivory/85 p-3.5">
           <p className="text-[0.625rem] font-semibold uppercase tracking-[0.16em] text-cocoa">
-            Pemesanan Custom
+            Pesanan (Custom)
           </p>
           <p className="mt-1.5 text-xs leading-relaxed text-muted">
             Tim Celmira memeriksa kesesuaian desain, ketersediaan kain, serta jadwal produksi
@@ -388,15 +462,9 @@ export function StepOrderReview({
             <Link className="underline underline-offset-4 hover:text-cocoa" href="/syarat-ketentuan">
               Syarat &amp; Ketentuan
             </Link>{" "}
-            serta{" "}
-            <Link className="underline underline-offset-4 hover:text-cocoa" href="/kebijakan-privasi">
-              Kebijakan Privasi
-            </Link>{" "}
-            Celmira Tailor (pemeriksaan admin, konfirmasi penawaran harga, DP 50% QRIS, dan
-            pelunasan terpisah dengan ongkos kirim).
+            serta alur penawaran harga sebelum pembayaran DP.
           </span>
         </label>
-
         {errors.agreedToTerms ? (
           <p className="mt-2 text-xs font-medium text-espresso" role="alert">
             {errors.agreedToTerms}

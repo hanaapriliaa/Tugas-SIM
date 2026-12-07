@@ -56,36 +56,34 @@ const CONSULT_OPTION: CategoryOptionChoice = {
 };
 
 const OWN_FABRIC_OPTION: CategoryOptionChoice = {
-  value: "Bahan dari pelanggan sendiri",
-  label: "Bahan dari pelanggan sendiri",
-  description: "Gunakan kain pribadi yang akan diantar atau dikirim ke atelier.",
+  value: "Kain dari Pelanggan",
+  label: "Kain dari Pelanggan",
+  description: "Material kain disediakan oleh pelanggan.",
+};
+
+const OTHER_FABRIC_OPTION: CategoryOptionChoice = {
+  value: "Lainnya",
+  label: "Lainnya",
+  description: "Tuliskan jenis kain atau material yang diinginkan.",
 };
 
 const KEBAYA_DETAILS: CategoryDetailSpecificationConfig = {
   fabrics: [
-    {
-      value: "Brokat & Lace + Furing",
-      label: "Brokat & Lace + Furing",
-      description: "Bertekstur floral lace khas kebaya dengan lapisan furing nyaman.",
-    },
-    {
-      value: "Tulle / Organza + Furing",
-      label: "Tulle / Organza + Furing",
-      description: "Tampilan ringan menerawang lembut yang dipadukan furing adem.",
-    },
-    {
-      value: "Satin / Silk",
-      label: "Satin / Silk",
-      description: "Siluet jatuh halus dengan kilau elegan untuk kebaya modern.",
-    },
+    { value: "Brokat", label: "Brokat", description: "Kain brokat bertekstur khas kebaya." },
+    { value: "Lace", label: "Lace", description: "Renda halus dengan motif elegan." },
+    { value: "Tulle", label: "Tulle", description: "Jaring ringan lembut untuk aksen transparan." },
+    { value: "Organza", label: "Organza", description: "Berstruktur ringan dengan kilau halus." },
+    { value: "Furing", label: "Furing", description: "Lapisan dalam agar nyaman dan tidak menerawang." },
     OWN_FABRIC_OPTION,
-    CONSULT_OPTION,
+    OTHER_FABRIC_OPTION,
   ],
   motifs: [
-    { value: "Motif brokat floral", label: "Motif brokat floral", visualKey: "floral" },
-    { value: "Bordir halus klasik", label: "Bordir halus klasik", visualKey: "brokat" },
-    { value: "Motif brokat penuh", label: "Motif brokat penuh", visualKey: "brokat" },
-    { value: "Polos elegan", label: "Polos elegan", visualKey: "polos" },
+    { value: "Brokat Penuh", label: "Brokat Penuh", visualKey: "brokat" },
+    { value: "Bordir", label: "Bordir", visualKey: "brokat" },
+    { value: "Floral", label: "Floral", visualKey: "floral" },
+    { value: "Polos", label: "Polos", visualKey: "polos" },
+    { value: "Sesuai Referensi", label: "Sesuai Referensi", visualKey: "polos" },
+    { value: "Lainnya", label: "Lainnya", visualKey: "polos" },
   ],
   sleeveSectionLabel: "Model Lengan",
   sleeveSectionDescription: "Pilih potongan lengan yang nyaman dan serasi dengan kebaya.",
@@ -95,27 +93,28 @@ const KEBAYA_DETAILS: CategoryDetailSpecificationConfig = {
     { value: "Lengan Puff", label: "Lengan Puff", visualKey: "puff" },
     { value: "Lengan 3/4", label: "Lengan 3/4", visualKey: "three-quarter" },
     { value: "Lengan Pendek", label: "Lengan Pendek", visualKey: "short" },
-    { value: "Sesuai Referensi Foto", label: "Sesuai Referensi Foto", visualKey: "long" },
+    { value: "Sesuai Referensi", label: "Sesuai Referensi", visualKey: "long" },
+    { value: "Lainnya", label: "Lainnya", visualKey: "long" },
   ],
   supportsCollar: true,
   collars: [
     { value: "Kerah Shanghai", label: "Kerah Shanghai", description: "Kerah tegak rapi membingkai leher." },
     { value: "Kerah Kartini / V-Neck", label: "Kerah Kartini / V-Neck", description: "Lipatan klasik V yang anggun." },
     { value: "Kerah Bulat", label: "Kerah Bulat", description: "Garis leher lembut dan natural." },
-    { value: "Sesuai Referensi Foto", label: "Sesuai Referensi Foto", description: "Mengikuti contoh foto Anda." },
+    { value: "Sesuai Referensi", label: "Sesuai Referensi", description: "Mengikuti contoh referensi." },
+    { value: "Lainnya", label: "Lainnya", description: "Tuliskan model kerah yang diinginkan." },
   ],
   lengths: [
     { value: "Pinggul / Tunik Pendek", label: "Pinggul / Tunik Pendek", description: "Berhenti tepat di bawah pinggul." },
     { value: "Midi / Bawah Lutut", label: "Midi / Bawah Lutut", description: "Panjang kebaya modern/tunik hingga lutut." },
     { value: "Maxi / Semata Kaki", label: "Maxi / Semata Kaki", description: "Potongan panjang hingga mata kaki." },
-    { value: "Sesuai Model", label: "Sesuai Model", description: "Mengikuti proporsi acuan desain." },
+    { value: "Sesuai Referensi", label: "Sesuai Referensi", description: "Mengikuti proporsi acuan desain." },
   ],
   supportsLace: true,
   laceOptions: [
     { value: "Tanpa renda tambahan", label: "Tanpa renda tambahan" },
     { value: "Tepi lace scallop di ujung lengan & bawah", label: "Tepi lace scallop lengan & bawah" },
     { value: "Aplikasi renda tipis di dada / manset", label: "Renda tipis di dada / manset" },
-    { value: "Diskusikan saat konsultasi", label: "Diskusikan saat konsultasi" },
   ],
   supportsEmbroidery: true,
   embroideryOptions: [
@@ -195,7 +194,6 @@ const GAMIS_DETAILS: CategoryDetailSpecificationConfig = {
     { value: "Tanpa renda tambahan", label: "Tanpa renda tambahan" },
     { value: "Aplikasi renda tipis di dada / manset", label: "Renda tipis di dada / manset" },
     { value: "Tepi lace scallop di ujung lengan & bawah", label: "Aksen brokat / lace tepi" },
-    { value: "Diskusikan saat konsultasi", label: "Diskusikan saat konsultasi" },
   ],
   supportsEmbroidery: true,
   embroideryOptions: [

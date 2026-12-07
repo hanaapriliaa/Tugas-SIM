@@ -52,16 +52,27 @@ export type ReferenceAttachment = {
 export type GarmentSpecifications = {
   fabric: string;
   customFabricNote: string;
+  useFuring?: boolean;
   colorName: string;
   colorHex: string;
+  selectedColors?: Array<{ name: string; hex: string }>;
   motif?: string;
+  customMotifNote?: string;
   sleeveStyle: string;
+  customSleeveNote?: string;
   collarStyle: string;
+  customCollarNote?: string;
   lengthOption: string;
   laceDetail: string;
+  customLaceNote?: string;
   embroideryDetail: string;
+  customEmbroideryNote?: string;
   buttonStyle: string;
+  customButtonNote?: string;
   zipperStyle: string;
+  customZipperNote?: string;
+  extraDetails?: string[];
+  customDetailNote?: string;
   notes: string;
 };
 
@@ -90,6 +101,10 @@ export type CustomerMeasurements = {
   extraValues?: MeasurementExtraValues;
   sampleGarmentNote: string;
   fitPreferenceNote: string;
+  heightCm?: string;
+  weightKg?: string;
+  sizeReference?: string;
+  fitPreferenceOption?: string;
   snapshotTakenAt?: string;
 };
 
@@ -183,15 +198,25 @@ export type CustomerIdentity = {
   whatsapp: string;
   email: string;
   alternativeContact?: string;
+  alternativeContactType?: string;
+  alternativeContactCustomType?: string;
 };
 
 export type DeliveryMethod = "pickup" | "shipping";
 
 export type DeliveryDetails = {
   method: DeliveryMethod;
+  recipientName?: string;
+  recipientPhone?: string;
   addressLine: string;
+  subdistrict?: string;
+  district?: string;
   city: string;
+  province?: string;
   postalCode: string;
+  landmark?: string;
+  mapLat?: number;
+  mapLng?: number;
   courierNote: string;
 };
 

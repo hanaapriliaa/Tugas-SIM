@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { CheckIcon, MinusIcon, PlusIcon } from "@/components/ui/icons";
 import {
   colorPaletteOptions,
@@ -35,6 +35,38 @@ const IVORY = "#fbf7f2";
 const CREAM = "#f5ece3";
 const MANNEQUIN_SKIN = "#ebd9ca";
 const CX = 150;
+
+function describeHexColorName(hex: string): string {
+  const clean = hex.replace("#", "").trim();
+  if (clean.length !== 6) return `Warna (${hex.toUpperCase()})`;
+  const r = parseInt(clean.slice(0, 2), 16) / 255;
+  const g = parseInt(clean.slice(2, 4), 16) / 255;
+  const b = parseInt(clean.slice(4, 6), 16) / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  const d = max - min;
+  let name = "Netral";
+  if (d < 0.08) {
+    name = l < 0.2 ? "Hitam" : l > 0.85 ? "Putih" : l > 0.55 ? "Abu Muda" : "Abu-abu";
+  } else {
+    const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    let h = 0;
+    if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) * 60;
+    else if (max === g) h = ((b - r) / d + 2) * 60;
+    else h = ((r - g) / d + 4) * 60;
+    if (s < 0.22 && l > 0.65) name = "Krem";
+    else if (h < 15 || h >= 345) name = l < 0.35 ? "Merah Tua" : l > 0.7 ? "Merah Muda" : "Merah";
+    else if (h < 40) name = l < 0.4 ? "Cokelat" : l > 0.75 ? "Peach" : "Oranye";
+    else if (h < 68) name = l > 0.75 ? "Krem" : "Kuning";
+    else if (h < 155) name = l < 0.35 ? "Hijau Tua" : l > 0.7 ? "Hijau Muda" : "Hijau";
+    else if (h < 200) name = "Tosca";
+    else if (h < 255) name = l < 0.32 ? "Biru Tua" : l > 0.7 ? "Biru Muda" : "Biru";
+    else if (h < 305) name = l < 0.35 ? "Ungu Tua" : "Ungu";
+    else name = "Pink";
+  }
+  return `${name} (${hex.toUpperCase()})`;
+}
 
 function round(n: number): number {
   return Math.round(n * 10) / 10;
@@ -136,6 +168,8 @@ function computeMannequinGeometry({
   const isShirt = effectiveCategory === "kemeja-pria" || effectiveCategory === "blazer";
   const isBlazer = effectiveCategory === "blazer";
   const isMukena = effectiveCategory === "mukena";
+  const isWisuda = effectiveCategory === "busana-wisuda";
+  const isPernikahan = effectiveCategory === "busana-pernikahan";
   const isFlowy =
     effectiveCategory === "gamis" || effectiveCategory === "busana-pernikahan";
   const isKebaya =
@@ -160,7 +194,15 @@ function computeMannequinGeometry({
   const hipHalf = round((isFlowy ? 54 : 45) * p.hipScale);
 
   const hasNumericLength = Boolean(values.garmentLength?.trim());
-  const specHemY = isShirt ? 258 : shortLength ? 248 : midLength ? 302 : 352;
+  const specHemY = isBlazer
+    ? 246
+    : isShirt
+      ? 236
+      : shortLength
+        ? 248
+        : midLength
+          ? 302
+          : 352;
   const measurementHemY = isMukena
     ? round(166 + p.lengthRatio * 140)
     : isShirt
@@ -278,6 +320,8 @@ function computeMannequinGeometry({
     isShirt,
     isBlazer,
     isMukena,
+    isWisuda,
+    isPernikahan,
     isFlowy,
     isKebaya,
     shortLength,
@@ -329,6 +373,8 @@ export function GarmentMannequinSvg({
     isShirt,
     isBlazer,
     isMukena,
+    isWisuda,
+    isPernikahan,
     isFlowy,
     isKebaya,
     shortLength,
@@ -431,7 +477,14 @@ export function GarmentMannequinSvg({
   const plaidPatternId = `plaid-${uid}`;
   const geometricPatternId = `geometric-${uid}`;
   const sheenGradientId = `sheen-${uid}`;
+  const multiColorGradientId = `multicolor-${uid}`;
   const activeOverlayFields = fieldsOverride ?? template.fields;
+  const activeColors =
+    specifications.selectedColors && specifications.selectedColors.length > 0
+      ? specifications.selectedColors
+      : [{ name: specifications.colorName, hex: colorHex }];
+  const garmentFill =
+    activeColors.length > 1 ? `url(#${multiColorGradientId})` : colorHex;
 
   const fieldValueLabel = (field: MeasurementTemplateField) => {
     const raw = getTemplateFieldValue({ values, extraValues }, field).trim();
@@ -857,6 +910,17 @@ export function GarmentMannequinSvg({
           <stop offset="50%" stopColor="#ffffff" stopOpacity="0" />
           <stop offset="100%" stopColor="#000000" stopOpacity="0.1" />
         </linearGradient>
+        {activeColors.length > 1 ? (
+          <linearGradient id={multiColorGradientId} x1="0" x2="0" y1="0" y2="1">
+            {activeColors.map((col, idx) => (
+              <stop
+                key={`${col.name}-${idx}`}
+                offset={`${Math.round((idx / (activeColors.length - 1)) * 100)}%`}
+                stopColor={/^#[0-9a-f]{3,8}$/i.test(col.hex) ? col.hex : colorHex}
+              />
+            ))}
+          </linearGradient>
+        ) : null}
       </defs>
 
       {/* Garis bantu vertikal halus & alas bayangan */}
@@ -881,7 +945,7 @@ export function GarmentMannequinSvg({
                   L ${CX - hemHalf + 6} 366
                   Q ${CX} 375 ${CX + hemHalf - 6} 366
                   L ${CX + hemHalf - 12} ${Math.max(210, hemY - 30)} Z`}
-              fill={colorHex}
+              fill={garmentFill}
               fillOpacity="0.88"
               stroke={OUTLINE}
               strokeOpacity="0.35"
@@ -897,7 +961,7 @@ export function GarmentMannequinSvg({
                 C ${CX + shoulderHalf + 24} 118 ${CX + hemHalf + 14} ${backHemY - 40} ${CX + hemHalf + 8} ${backHemY}
                 Q ${CX} ${backHemY + 14} ${CX - hemHalf - 8} ${backHemY}
                 C ${CX - hemHalf - 14} ${backHemY - 40} ${CX - shoulderHalf - 24} 118 ${CX - 34} 66 Z`}
-            fill={colorHex}
+            fill={garmentFill}
             fillOpacity="0.72"
             stroke={OUTLINE}
             strokeOpacity="0.28"
@@ -907,7 +971,7 @@ export function GarmentMannequinSvg({
           {/* Lapisan depan mukena */}
           <path
             d={activeBodyPath}
-            fill={colorHex}
+            fill={garmentFill}
             stroke={OUTLINE}
             strokeOpacity="0.42"
             strokeWidth="1.4"
@@ -1032,7 +1096,7 @@ export function GarmentMannequinSvg({
                        L ${CX - shoulderHalf + 2} ${sleeveEndY}
                        Q ${CX - shoulderHalf - 2} ${shoulderY + 38} ${CX - shoulderHalf + 4} ${shoulderY + 16} Z`
               }
-              fill={colorHex}
+              fill={garmentFill}
             />
             <path
               d={
@@ -1055,7 +1119,7 @@ export function GarmentMannequinSvg({
                        L ${CX + shoulderHalf - 2} ${sleeveEndY}
                        Q ${CX + shoulderHalf + 2} ${shoulderY + 38} ${CX + shoulderHalf - 4} ${shoulderY + 16} Z`
               }
-              fill={colorHex}
+              fill={garmentFill}
             />
             {/* Manset / scallop lengan */}
             {isBalloonSleeve || isTailoredSleeve ? (
@@ -1083,7 +1147,7 @@ export function GarmentMannequinSvg({
           {/* Badan busana utama */}
           <path
             d={activeBodyPath}
-            fill={colorHex}
+            fill={garmentFill}
             stroke={OUTLINE}
             strokeOpacity="0.45"
             strokeWidth="1.45"
@@ -1126,13 +1190,13 @@ export function GarmentMannequinSvg({
               <path d={`M ${CX - neckHalf - 2} ${shoulderY - 6} Q ${CX} ${shoulderY + 16} ${CX + neckHalf + 2} ${shoulderY - 6}`} />
             ) : specifications.collarStyle.includes("Kemeja") ? (
               <>
-                <path d={`M ${CX} ${shoulderY - 2} L ${CX - neckHalf - 3} ${shoulderY - 6} L ${CX - 6} ${shoulderY + 16} Z`} fill={colorHex} />
-                <path d={`M ${CX} ${shoulderY - 2} L ${CX + neckHalf + 3} ${shoulderY - 6} L ${CX + 6} ${shoulderY + 16} Z`} fill={colorHex} />
+                <path d={`M ${CX} ${shoulderY - 2} L ${CX - neckHalf - 3} ${shoulderY - 6} L ${CX - 6} ${shoulderY + 16} Z`} fill={garmentFill} />
+                <path d={`M ${CX} ${shoulderY - 2} L ${CX + neckHalf + 3} ${shoulderY - 6} L ${CX + 6} ${shoulderY + 16} Z`} fill={garmentFill} />
               </>
             ) : specifications.collarStyle.includes("Lapel") ? (
               <>
-                <path d={`M ${CX} ${shoulderY} L ${CX - neckHalf - 6} ${shoulderY - 6} L ${CX - 6} ${bustY + 10} Z`} fill={colorHex} fillOpacity="0.9" />
-                <path d={`M ${CX} ${shoulderY} L ${CX + neckHalf + 6} ${shoulderY - 6} L ${CX + 6} ${bustY + 10} Z`} fill={colorHex} fillOpacity="0.9" />
+                <path d={`M ${CX} ${shoulderY} L ${CX - neckHalf - 6} ${shoulderY - 6} L ${CX - 6} ${bustY + 10} Z`} fill={garmentFill} fillOpacity="0.9" />
+                <path d={`M ${CX} ${shoulderY} L ${CX + neckHalf + 6} ${shoulderY - 6} L ${CX + 6} ${bustY + 10} Z`} fill={garmentFill} fillOpacity="0.9" />
                 <path d={`M ${CX} ${bustY + 10} L ${CX} ${hemY - 8}`} strokeDasharray="3 4" />
               </>
             ) : (
@@ -1161,13 +1225,53 @@ export function GarmentMannequinSvg({
             />
           ) : null}
 
-          {/* Aksen blazer */}
+          {/* Aksen blazer (lapel, saku, kancing formal) */}
           {isBlazer ? (
+            <g stroke={OUTLINE} strokeOpacity="0.45" strokeWidth="1.25">
+              <path d={`M ${CX} ${bustY + 12} L ${CX} ${hemY - 6}`} />
+              <path
+                d={`M ${CX - neckHalf - 4} ${shoulderY - 5} L ${CX - neckHalf - 11} ${shoulderY + 12} L ${CX - 6} ${shoulderY + 16} L ${CX} ${bustY + 12}`}
+                fill={garmentFill}
+              />
+              <path
+                d={`M ${CX + neckHalf + 4} ${shoulderY - 5} L ${CX + neckHalf + 11} ${shoulderY + 12} L ${CX + 6} ${shoulderY + 16} L ${CX} ${bustY + 12}`}
+                fill={garmentFill}
+              />
+              <rect fill="none" height="4" rx="1" width="16" x={CX - 30} y={waistY + 16} />
+              <rect fill="none" height="4" rx="1" width="16" x={CX + 14} y={waistY + 16} />
+              <circle cx={CX} cy={bustY + 24} fill={OUTLINE} r="2.2" />
+              <circle cx={CX} cy={waistY + 4} fill={OUTLINE} r="2.2" />
+            </g>
+          ) : null}
+
+          {/* Saku dada kemeja pria */}
+          {isShirt && !isBlazer ? (
             <path
-              d={`M ${CX} ${bustY + 10} L ${CX} ${hemY - 6}`}
+              d={`M ${CX + 12} ${bustY - 8} L ${CX + 26} ${bustY - 8} L ${CX + 26} ${bustY + 8} L ${CX + 19} ${bustY + 12} L ${CX + 12} ${bustY + 8} Z`}
+              fill="none"
               stroke={OUTLINE}
-              strokeOpacity="0.4"
-              strokeWidth="1.3"
+              strokeOpacity="0.35"
+              strokeWidth="1"
+            />
+          ) : null}
+
+          {/* Aksen toga / samir wisuda */}
+          {isWisuda ? (
+            <g fill={IVORY} fillOpacity="0.22" stroke={IVORY} strokeOpacity="0.65" strokeWidth="1.2">
+              <path
+                d={`M ${CX - neckHalf - 8} ${shoulderY - 4} L ${CX - 6} ${bustY + 26} L ${CX} ${bustY + 34} L ${CX + 6} ${bustY + 26} L ${CX + neckHalf + 8} ${shoulderY - 4} L ${CX + neckHalf + 1} ${shoulderY - 6} L ${CX} ${bustY + 14} L ${CX - neckHalf - 1} ${shoulderY - 6} Z`}
+              />
+            </g>
+          ) : null}
+
+          {/* Aksen busana pernikahan (siluet ekor/layer anggun) */}
+          {isPernikahan ? (
+            <path
+              d={`M ${CX - waistHalf} ${waistY + 4} Q ${CX} ${waistY + 14} ${CX + waistHalf} ${waistY + 4}`}
+              fill="none"
+              stroke="#ffffff"
+              strokeOpacity="0.62"
+              strokeWidth="1.4"
             />
           ) : null}
 
@@ -1196,15 +1300,28 @@ export function GarmentMannequinSvg({
             />
           ) : null}
 
-          {/* Renda / Lace di ujung bawah busana */}
+          {/* Renda / Lace di ujung bawah busana (Minimalis vs Penuh) */}
           {laceEnabled ? (
-            <g fill="none" stroke="#ffffff" strokeOpacity="0.62" strokeWidth="1.2">
-              <path d={`M ${CX - hemHalf + 4} ${hemY} Q ${CX} ${hemY + 12} ${CX + hemHalf - 4} ${hemY}`} />
-              {Array.from({ length: 9 }).map((_, index) => {
-                const x = CX - hemHalf + 8 + ((hemHalf * 2 - 16) / 8) * index;
-                return <circle cx={x} cy={hemY + 4} key={index} r="2.4" />;
-              })}
-            </g>
+            specifications.laceDetail.includes("tipis") ? (
+              <g fill="none" stroke="#ffffff" strokeOpacity="0.58" strokeWidth="1.1">
+                <path
+                  d={`M ${CX - bustHalf + 8} ${bustY - 6} Q ${CX} ${bustY + 2} ${CX + bustHalf - 8} ${bustY - 6}`}
+                  strokeDasharray="2 3"
+                />
+                <path
+                  d={`M ${CX - hemHalf + 8} ${hemY} Q ${CX} ${hemY + 6} ${CX + hemHalf - 8} ${hemY}`}
+                  strokeDasharray="2 3"
+                />
+              </g>
+            ) : (
+              <g fill="none" stroke="#ffffff" strokeOpacity="0.62" strokeWidth="1.2">
+                <path d={`M ${CX - hemHalf + 4} ${hemY} Q ${CX} ${hemY + 12} ${CX + hemHalf - 4} ${hemY}`} />
+                {Array.from({ length: 9 }).map((_, index) => {
+                  const x = CX - hemHalf + 8 + ((hemHalf * 2 - 16) / 8) * index;
+                  return <circle cx={x} cy={hemY + 4} key={index} r="2.4" />;
+                })}
+              </g>
+            )
           ) : null}
         </g>
       )}
@@ -1213,6 +1330,58 @@ export function GarmentMannequinSvg({
       {showMeasurementOverlay ? (
         <g>{activeOverlayFields.map((field) => renderMeasurementIndicator(field))}</g>
       ) : null}
+    </svg>
+  );
+}
+
+export function CollarIllustrationIcon({
+  collarValue,
+  className = "h-7 w-7",
+}: {
+  collarValue: string;
+  className?: string;
+}) {
+  const isShanghai = collarValue.includes("Shanghai");
+  const isVNeck = collarValue.includes("Kartini") || collarValue.includes("V-Neck");
+  const isClassic = collarValue.includes("Klasik");
+  const isLapel = collarValue.includes("Lapel");
+  return (
+    <svg
+      aria-hidden="true"
+      className={className}
+      fill="none"
+      stroke="#3b2b25"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={1.3}
+      viewBox="0 0 36 36"
+    >
+      <rect fill="#fbf7f2" height="34" rx="8" stroke="#704f46" strokeOpacity="0.25" strokeWidth="1" width="34" x="1" y="1" />
+      {/* Garis bahu & badan atas */}
+      <path d="M7 15l6-3M29 15l-6-3M7 15v13M29 15v13" strokeOpacity="0.45" />
+      {isShanghai ? (
+        <>
+          <path d="M13 10h10v4H13z" fill="#ebd9ca" fillOpacity="0.7" />
+          <path d="M18 14v14" strokeDasharray="2 2" strokeOpacity="0.4" />
+        </>
+      ) : isVNeck ? (
+        <>
+          <path d="M13 11l5 10 5-10" fill="#ebd9ca" fillOpacity="0.55" />
+          <path d="M18 21v7" strokeOpacity="0.45" />
+        </>
+      ) : isClassic ? (
+        <>
+          <path d="M13 10l5 4 5-4-2 5-3-1.5L15 15z" fill="#ebd9ca" fillOpacity="0.7" />
+          <path d="M18 14v14" strokeOpacity="0.45" />
+        </>
+      ) : isLapel ? (
+        <>
+          <path d="M13 11l5 11 5-11" fill="#ebd9ca" fillOpacity="0.4" />
+          <path d="M13 11l-3 5 4 2 4 4M23 11l3 5-4 2-4 4" fill="#d9bdb2" fillOpacity="0.55" />
+        </>
+      ) : (
+        <path d="M13 12q5 6 10 0" fill="#ebd9ca" fillOpacity="0.55" />
+      )}
     </svg>
   );
 }
@@ -1349,6 +1518,38 @@ export function OrderMannequinPreview({
 }: OrderMannequinPreviewProps) {
   const [activeQuickChip, setActiveQuickChip] = useState<QuickChipId | null>(null);
   const [isQuickScaleOpen, setIsQuickScaleOpen] = useState(false);
+  const [isCustomColorOpen, setIsCustomColorOpen] = useState(false);
+  const [customColorHex, setCustomColorHex] = useState("#b98d82");
+  const chipsWrapperRef = useRef<HTMLDivElement | null>(null);
+  const scaleContainerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!isQuickScaleOpen) return;
+    function handleOutsideScaleClick(event: MouseEvent) {
+      if (
+        scaleContainerRef.current &&
+        !scaleContainerRef.current.contains(event.target as Node)
+      ) {
+        setIsQuickScaleOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleOutsideScaleClick);
+    return () => document.removeEventListener("mousedown", handleOutsideScaleClick);
+  }, [isQuickScaleOpen]);
+
+  useEffect(() => {
+    if (!activeQuickChip) return;
+    function handleOutsideClick(event: MouseEvent) {
+      if (
+        chipsWrapperRef.current &&
+        !chipsWrapperRef.current.contains(event.target as Node)
+      ) {
+        setActiveQuickChip(null);
+      }
+    }
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
+  }, [activeQuickChip]);
 
   const category = getCategoryById(categoryId);
   const categoryConfig = getCategorySpecificationConfig(categoryId);
@@ -1368,12 +1569,10 @@ export function OrderMannequinPreview({
     : null;
   const placePopoverAbove = Boolean(activePillCoords && activePillCoords.y > 268);
   const popoverHorizontalStyle: React.CSSProperties = !activePillCoords
-    ? { left: "50%", transform: "translateX(-50%)" }
-    : activePillCoords.x <= 95
-      ? { left: "0.25rem" }
-      : activePillCoords.x >= 205
-        ? { right: "0.25rem" }
-        : { left: "50%", transform: "translateX(-50%)" };
+    ? { left: "72%" }
+    : activePillCoords.x <= 125
+      ? { right: "72%" }
+      : { left: "72%" };
   const popoverVerticalStyle: React.CSSProperties = !activePillCoords
     ? {}
     : placePopoverAbove
@@ -1393,7 +1592,6 @@ export function OrderMannequinPreview({
           uploadedPreviewAttachment?.previewDataUrl ??
           selectedCelmiraDesign?.imageSrc;
 
-  const canEditCategory = Boolean(onSelectCategoryQuick);
   const canEditSpecs = Boolean(onUpdateSpecificationsQuick);
   const canEditMeasurements = Boolean(onUpdateMeasurementQuick);
 
@@ -1435,6 +1633,21 @@ export function OrderMannequinPreview({
   const effectiveQuickChip =
     activeQuickChip === "collar" && !details.supportsCollar ? null : activeQuickChip;
 
+  const readOnlyFinishingChips: Array<{ id: string; label: string }> = [
+    ...(details.supportsLace && hasDetail(specifications.laceDetail)
+      ? [{ id: "lace", label: specifications.laceDetail }]
+      : []),
+    ...(details.supportsEmbroidery && hasDetail(specifications.embroideryDetail)
+      ? [{ id: "embroidery", label: specifications.embroideryDetail }]
+      : []),
+    ...(details.supportsButtons && hasDetail(specifications.buttonStyle)
+      ? [{ id: "buttons", label: specifications.buttonStyle }]
+      : []),
+    ...(details.supportsZipper && hasDetail(specifications.zipperStyle)
+      ? [{ id: "zipper", label: specifications.zipperStyle }]
+      : []),
+  ];
+
   const detailChips: Array<{
     id: QuickChipId;
     label: string;
@@ -1444,12 +1657,22 @@ export function OrderMannequinPreview({
     {
       id: "category",
       label: category?.name ?? "Kategori",
-      enabled: canEditCategory,
+      enabled: false,
+    },
+    {
+      id: "fabric",
+      label: specifications.fabric,
+      enabled: canEditSpecs,
     },
     {
       id: "color",
       label: specifications.colorName,
       colorDot: specifications.colorHex || "#d9bdb2",
+      enabled: canEditSpecs,
+    },
+    {
+      id: "motif",
+      label: specifications.motif || details.motifs[0]?.label || "Polos",
       enabled: canEditSpecs,
     },
     {
@@ -1466,16 +1689,6 @@ export function OrderMannequinPreview({
           },
         ]
       : []),
-    {
-      id: "fabric",
-      label: specifications.fabric,
-      enabled: canEditSpecs,
-    },
-    {
-      id: "motif",
-      label: specifications.motif || details.motifs[0]?.label || "Polos",
-      enabled: canEditSpecs,
-    },
     {
       id: "length",
       label: specifications.lengthOption,
@@ -1508,8 +1721,35 @@ export function OrderMannequinPreview({
           ) : null}
         </div>
 
-        {/* Kanvas Manekin Interaktif + Popover Skala Tepat di Bawah Chip */}
+        {/* Kanvas Manekin Interaktif + Panel Skala di Luar Manekin */}
+        <div ref={scaleContainerRef}>
         <div className="relative mx-auto mt-4 aspect-[3/4] w-full max-w-[24rem] rounded-2xl border border-cocoa/12 bg-ivory p-2.5 sm:p-3 lg:max-w-none lg:p-2.5">
+          {/* Indikator Lingkaran Warna di Pojok Visualisasi */}
+          {!hideDetailSummary ? (() => {
+            const indicatorColors =
+              specifications.selectedColors && specifications.selectedColors.length > 0
+                ? specifications.selectedColors
+                : [{ name: specifications.colorName, hex: specifications.colorHex || "#d9bdb2" }];
+            return (
+              <div
+                aria-label="Indikator warna terpilih"
+                className="pointer-events-none absolute left-2.5 top-2.5 z-10 flex max-w-[85%] flex-wrap gap-1"
+              >
+                {indicatorColors.map((col, idx) => (
+                  <span
+                    className="inline-flex items-center gap-1 rounded-full border border-cocoa/15 bg-ivory/90 px-2 py-0.5 text-[0.5625rem] font-medium text-espresso shadow-2xs backdrop-blur-xs"
+                    key={`${col.name}-${idx}`}
+                  >
+                    <span
+                      className="h-2.5 w-2.5 shrink-0 rounded-full border border-cocoa/25"
+                      style={{ backgroundColor: col.hex }}
+                    />
+                    <span>{col.name}</span>
+                  </span>
+                ))}
+              </div>
+            );
+          })() : null}
           <div className="relative h-full w-full">
             <GarmentMannequinSvg
               activeMeasurementKey={activeMeasurementKey}
@@ -1549,14 +1789,9 @@ export function OrderMannequinPreview({
                     <p className="truncate text-[0.625rem] font-semibold uppercase tracking-[0.14em] text-cocoa">
                       {activeMeasurementField.label}
                     </p>
-                    <button
-                      aria-label="Tutup skala pengukuran"
-                      className="cursor-pointer text-[0.625rem] font-medium text-muted hover:text-espresso"
-                      onClick={() => setIsQuickScaleOpen(false)}
-                      type="button"
-                    >
-                      Tutup
-                    </button>
+                    <span className="text-[0.625rem] tabular-nums text-muted">
+                      {activeMeasurementField.min}–{activeMeasurementField.max} cm
+                    </span>
                   </div>
 
                   <div className="flex items-center gap-1.5">
@@ -1631,7 +1866,6 @@ export function OrderMannequinPreview({
                     />
                     <div className="mt-0.5 flex items-center justify-between text-[0.5625rem] tabular-nums text-muted">
                       <span>{activeMeasurementField.min} cm</span>
-                      <span>Std {activeMeasurementField.defaultValue} cm</span>
                       <span>{activeMeasurementField.max} cm</span>
                     </div>
                   </div>
@@ -1640,51 +1874,39 @@ export function OrderMannequinPreview({
             })() : null}
           </div>
         </div>
+        </div>
 
-        {/* Chip Pintasan Bagian Ukuran (Tahap 3) */}
-        {showMeasurementOverlay && measurementFields.length > 0 ? (
-          <div className="mt-4">
-            <p className="text-[0.625rem] font-semibold uppercase tracking-[0.14em] text-cocoa">
-              Klik Titik di Manekin untuk Skala Langsung
-            </p>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {measurementFields.map((field) => {
-                const rawVal = getTemplateFieldValue(
-                  { values: measurementValues, extraValues: measurementExtraValues },
-                  field
-                ).trim();
-                const isOpen =
-                  isQuickScaleOpen && activeMeasurementField?.key === field.key;
-                return (
-                  <button
-                    aria-expanded={isOpen}
-                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-[0.6875rem] transition-all ${
-                      isOpen
-                        ? "border-espresso bg-espresso font-medium text-ivory shadow-xs"
-                        : activeMeasurementKey === field.key
-                          ? "border-espresso/60 bg-blush/55 font-medium text-espresso"
-                          : "border-cocoa/22 bg-ivory font-medium text-espresso hover:border-espresso/60 hover:bg-cream"
-                    }`}
-                    key={field.key}
-                    onClick={() => toggleMeasurementChip(field.key)}
-                    type="button"
-                  >
-                    <span>{field.shortLabel}:</span>
-                    <span className="tabular-nums opacity-90">
-                      {rawVal ? `${rawVal} cm` : "— cm"}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+        {/* Keterangan gradasi bila lebih dari 1 warna */}
+        {!hideDetailSummary &&
+        specifications.selectedColors &&
+        specifications.selectedColors.length > 1 ? (
+          <p className="mt-2.5 text-[0.6875rem] leading-relaxed text-muted">
+            Visualisasi gradasi ini merupakan gambaran perpaduan warna yang dipilih. Hasil akhir
+            penempatan dan kombinasi warna dapat disesuaikan kembali saat konsultasi.
+          </p>
         ) : null}
 
-        {/* Chip Interaktif: Klik untuk menampilkan & mengubah fiturnya langsung */}
+        {/* Deretan Chip Spesifikasi */}
         {!hideDetailSummary ? (
-          <div className="mt-4">
+          <div className="mt-4" ref={chipsWrapperRef}>
             <div className="flex flex-wrap gap-1.5">
               {detailChips.map((chip) => {
+                if (chip.id === "category" || !chip.enabled) {
+                  return (
+                    <span
+                      className="inline-flex items-center gap-1.5 rounded-full border border-cocoa/22 bg-ivory px-3 py-1 text-[0.6875rem] font-medium text-espresso"
+                      key={chip.id}
+                    >
+                      {chip.colorDot ? (
+                        <span
+                          className="h-2.5 w-2.5 shrink-0 rounded-full border border-cocoa/25"
+                          style={{ backgroundColor: chip.colorDot }}
+                        />
+                      ) : null}
+                      {chip.label}
+                    </span>
+                  );
+                }
                 const isOpen = effectiveQuickChip === chip.id;
                 return (
                   <button
@@ -1706,39 +1928,47 @@ export function OrderMannequinPreview({
                       />
                     ) : null}
                     <span>{chip.label}</span>
-                    <span aria-hidden="true" className="text-[0.625rem] opacity-75">
-                      {isOpen ? "▴" : "▾"}
-                    </span>
+                    {chip.enabled ? (
+                      <span aria-hidden="true" className="text-[0.625rem] opacity-75">
+                        {isOpen ? "▴" : "▾"}
+                      </span>
+                    ) : null}
                   </button>
                 );
               })}
+              {!canEditSpecs
+                ? readOnlyFinishingChips.map((extra) => (
+                    <span
+                      className="inline-flex items-center rounded-full border border-cocoa/22 bg-ivory px-3 py-1 text-[0.6875rem] font-medium text-espresso"
+                      key={extra.id}
+                    >
+                      {extra.label}
+                    </span>
+                  ))
+                : null}
             </div>
 
             {effectiveQuickChip ? (
               <div className="mt-3 rounded-2xl border border-espresso/20 bg-ivory p-3.5 shadow-xs">
-                <div className="mb-2.5 flex items-center justify-between gap-2 border-b border-cocoa/10 pb-2">
+                <div className="mb-2.5 border-b border-cocoa/10 pb-2">
                   <p className="text-[0.625rem] font-semibold uppercase tracking-[0.16em] text-cocoa">
-                    {effectiveQuickChip === "category"
-                      ? "Ganti Kategori Busana"
-                      : effectiveQuickChip === "color"
-                        ? "Pilih Warna Utama"
-                        : effectiveQuickChip === "fabric"
-                          ? "Pilih Kain / Material"
-                          : effectiveQuickChip === "motif"
-                            ? "Pilih Motif Busana"
-                            : effectiveQuickChip === "sleeve"
-                              ? `Pilih ${details.sleeveSectionLabel}`
-                              : effectiveQuickChip === "collar"
-                                ? "Pilih Model Kerah"
-                                : "Pilih Panjang Busana"}
+                    {effectiveQuickChip === "color" ? (
+                      <>
+                        Pilih Warna{" "}
+                        <span className="font-normal normal-case tracking-normal text-muted">
+                          (Bisa Lebih dari Satu)
+                        </span>
+                      </>
+                    ) : effectiveQuickChip === "fabric"
+                        ? "Pilih Kain"
+                        : effectiveQuickChip === "motif"
+                          ? "Pilih Motif"
+                          : effectiveQuickChip === "sleeve"
+                            ? `Pilih ${details.sleeveSectionLabel}`
+                            : effectiveQuickChip === "collar"
+                              ? "Pilih Model Kerah"
+                              : "Pilih Panjang"}
                   </p>
-                  <button
-                    className="cursor-pointer text-[0.6875rem] font-medium text-muted hover:text-espresso"
-                    onClick={() => setActiveQuickChip(null)}
-                    type="button"
-                  >
-                    Tutup
-                  </button>
                 </div>
 
                 {effectiveQuickChip === "category" && onSelectCategoryQuick ? (
@@ -1765,12 +1995,18 @@ export function OrderMannequinPreview({
                   </div>
                 ) : null}
 
-                {effectiveQuickChip === "color" && onUpdateSpecificationsQuick ? (
+                {effectiveQuickChip === "color" && onUpdateSpecificationsQuick ? (() => {
+                  const currentColors =
+                    specifications.selectedColors && specifications.selectedColors.length > 0
+                      ? specifications.selectedColors
+                      : [{ name: specifications.colorName, hex: specifications.colorHex || "#d9bdb2" }];
+                  return (
                   <div className="flex flex-col gap-2.5">
                     <div className="flex flex-wrap gap-1.5">
                       {colorPaletteOptions.map((swatch) => {
-                        const active =
-                          specifications.colorName.toLowerCase() === swatch.name.toLowerCase();
+                        const active = currentColors.some(
+                          (c) => c.name.toLowerCase() === swatch.name.toLowerCase()
+                        );
                         return (
                           <button
                             aria-pressed={active}
@@ -1780,12 +2016,23 @@ export function OrderMannequinPreview({
                                 : "border-cocoa/20 bg-cream/35 text-espresso hover:border-cocoa/50"
                             }`}
                             key={swatch.name}
-                            onClick={() =>
+                            onClick={() => {
+                              const exists = currentColors.some(
+                                (c) => c.name.toLowerCase() === swatch.name.toLowerCase()
+                              );
+                              const nextColors = exists
+                                ? currentColors.length > 1
+                                  ? currentColors.filter(
+                                      (c) => c.name.toLowerCase() !== swatch.name.toLowerCase()
+                                    )
+                                  : currentColors
+                                : [...currentColors, { name: swatch.name, hex: swatch.hex }];
                               onUpdateSpecificationsQuick({
-                                colorName: swatch.name,
-                                colorHex: swatch.hex,
-                              })
-                            }
+                                selectedColors: nextColors,
+                                colorName: nextColors.map((c) => c.name).join(" + "),
+                                colorHex: nextColors[0]?.hex ?? swatch.hex,
+                              });
+                            }}
                             type="button"
                           >
                             <span
@@ -1796,76 +2043,256 @@ export function OrderMannequinPreview({
                           </button>
                         );
                       })}
+                      <button
+                        aria-pressed={specifications.colorName === "Sesuai Referensi"}
+                        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[0.6875rem] transition-all ${
+                          specifications.colorName === "Sesuai Referensi"
+                            ? "border-espresso bg-espresso text-ivory"
+                            : "border-cocoa/20 bg-cream/35 text-espresso hover:border-cocoa/50"
+                        }`}
+                        onClick={() => {
+                          onUpdateSpecificationsQuick({
+                            colorName: "Sesuai Referensi",
+                            colorHex: "#d9bdb2",
+                            selectedColors: [{ name: "Sesuai Referensi", hex: "#d9bdb2" }],
+                          });
+                          setActiveQuickChip(null);
+                        }}
+                        type="button"
+                      >
+                        Sesuai Referensi
+                      </button>
+                      {/* Custom colors added by user appear as toggleable swatch pills */}
+                      {currentColors
+                        .filter(
+                          (col) =>
+                            col.name !== "Sesuai Referensi" &&
+                            !colorPaletteOptions.some(
+                              (preset) =>
+                                preset.name.toLowerCase() === col.name.toLowerCase()
+                            )
+                        )
+                        .map((customCol) => (
+                          <button
+                            aria-pressed={true}
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-espresso bg-espresso px-2.5 py-1 text-[0.6875rem] text-ivory transition-all"
+                            key={`${customCol.name}-${customCol.hex}`}
+                            onClick={() => {
+                              const nextColors =
+                                currentColors.length > 1
+                                  ? currentColors.filter(
+                                      (c) =>
+                                        !(
+                                          c.name === customCol.name &&
+                                          c.hex === customCol.hex
+                                        )
+                                    )
+                                  : currentColors;
+                              onUpdateSpecificationsQuick({
+                                selectedColors: nextColors,
+                                colorName: nextColors.map((c) => c.name).join(" + "),
+                                colorHex: nextColors[0]?.hex ?? "#d9bdb2",
+                              });
+                            }}
+                            title="Klik untuk hapus warna"
+                            type="button"
+                          >
+                            <span
+                              className="h-3 w-3 rounded-full border border-ivory/40"
+                              style={{ backgroundColor: customCol.hex }}
+                            />
+                            <span>{customCol.name}</span>
+                            <span aria-hidden="true" className="text-[0.65rem] opacity-80">
+                              ×
+                            </span>
+                          </button>
+                        ))}
+                      <button
+                        aria-expanded={isCustomColorOpen}
+                        aria-label="Tambah warna dari palet"
+                        className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border transition-all ${
+                          isCustomColorOpen
+                            ? "border-espresso bg-espresso text-ivory"
+                            : "border-cocoa/30 bg-ivory text-espresso hover:border-espresso hover:bg-cream"
+                        }`}
+                        onClick={() => setIsCustomColorOpen((prev) => !prev)}
+                        title="Tambah warna sendiri"
+                        type="button"
+                      >
+                        <PlusIcon className="h-3.5 w-3.5" />
+                      </button>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <input
-                        aria-label="Warna kustom"
-                        className="h-8 flex-1 rounded-lg border border-cocoa/20 bg-ivory px-2.5 text-xs text-espresso focus:border-espresso focus:outline-none"
-                        onChange={(e) =>
-                          onUpdateSpecificationsQuick({ colorName: e.target.value })
-                        }
-                        placeholder="Nama warna lain"
-                        type="text"
-                        value={specifications.colorName}
-                      />
-                      <input
-                        aria-label="Pilih warna swatch"
-                        className="h-8 w-10 cursor-pointer rounded border border-cocoa/20 bg-transparent p-0.5"
-                        onChange={(e) =>
-                          onUpdateSpecificationsQuick({ colorHex: e.target.value })
-                        }
-                        type="color"
-                        value={specifications.colorHex || "#d9bdb2"}
-                      />
-                    </div>
+                    <p className="text-[0.6875rem] text-muted">
+                      Dipilih:{" "}
+                      <span className="font-medium text-espresso">
+                        {currentColors.map((c) => c.name).join(" + ")}
+                      </span>
+                    </p>
+                    {isCustomColorOpen ? (
+                      <div className="flex flex-col gap-2 rounded-xl border border-cocoa/15 bg-cream/35 p-2.5">
+                        <div className="flex items-center gap-2">
+                          <input
+                            aria-label="Spektrum warna"
+                            className="h-8 w-10 cursor-pointer rounded border border-cocoa/20 bg-transparent p-0.5"
+                            onChange={(e) => setCustomColorHex(e.target.value)}
+                            type="color"
+                            value={customColorHex}
+                          />
+                          <input
+                            aria-label="Kode HEX"
+                            className="h-8 flex-1 rounded-lg border border-cocoa/20 bg-ivory px-2.5 text-xs font-mono text-espresso focus:border-espresso focus:outline-none"
+                            onChange={(e) => setCustomColorHex(e.target.value)}
+                            placeholder="#HEX"
+                            type="text"
+                            value={customColorHex}
+                          />
+                          <span className="text-[0.6875rem] text-muted">
+                            {describeHexColorName(customColorHex)}
+                          </span>
+                        </div>
+                        <button
+                          className="w-full cursor-pointer rounded-lg bg-espresso px-3 py-1.5 text-xs font-medium text-ivory transition-colors hover:bg-cocoa"
+                          onClick={() => {
+                            const label = describeHexColorName(customColorHex);
+                            const nextColors = [
+                              ...currentColors.filter((c) => c.name !== "Sesuai Referensi"),
+                              { name: label, hex: customColorHex },
+                            ];
+                            onUpdateSpecificationsQuick({
+                              selectedColors: nextColors,
+                              colorName: nextColors.map((c) => c.name).join(" + "),
+                              colorHex: nextColors[0]?.hex ?? customColorHex,
+                            });
+                          }}
+                          type="button"
+                        >
+                          Tambahkan Warna
+                        </button>
+                      </div>
+                    ) : null}
                   </div>
-                ) : null}
+                  );
+                })() : null}
 
                 {effectiveQuickChip === "fabric" && onUpdateSpecificationsQuick ? (
                   <div className="flex flex-col gap-1.5">
                     {details.fabrics.map((opt) => {
                       const active = specifications.fabric === opt.value;
+                      const hasSubInput =
+                        opt.value === "Lainnya" || opt.value === "Kain dari Pelanggan";
                       return (
-                        <button
-                          aria-pressed={active}
-                          className={`flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs transition-colors ${
-                            active
-                              ? "border-espresso bg-espresso text-ivory"
-                              : "border-cocoa/15 bg-cream/35 text-espresso hover:border-cocoa/45"
-                          }`}
-                          key={opt.value}
-                          onClick={() => onUpdateSpecificationsQuick({ fabric: opt.value })}
-                          type="button"
-                        >
-                          <span className="font-medium">{opt.label}</span>
-                          {active ? <CheckIcon className="h-3 w-3 shrink-0" /> : null}
-                        </button>
+                        <div className="flex flex-col gap-1.5" key={opt.value}>
+                          <button
+                            aria-pressed={active}
+                            className={`flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs transition-colors ${
+                              active
+                                ? "border-espresso bg-espresso text-ivory"
+                                : "border-cocoa/15 bg-cream/35 text-espresso hover:border-cocoa/45"
+                            }`}
+                            onClick={() => {
+                              onUpdateSpecificationsQuick({ fabric: opt.value });
+                              if (!hasSubInput) {
+                                setActiveQuickChip(null);
+                              }
+                            }}
+                            type="button"
+                          >
+                            <span className="font-medium">{opt.label}</span>
+                            <span className="flex items-center gap-1">
+                              {hasSubInput ? (
+                                <span aria-hidden="true" className="text-[0.625rem] opacity-75">
+                                  {active ? "▴" : "▾"}
+                                </span>
+                              ) : null}
+                              {active ? <CheckIcon className="h-3 w-3 shrink-0" /> : null}
+                            </span>
+                          </button>
+
+                          {active && opt.value === "Kain dari Pelanggan" ? (
+                            <div className="rounded-xl border border-cocoa/15 bg-cream/35 p-2.5">
+                              <label className="block text-[0.625rem] font-semibold uppercase tracking-[0.12em] text-cocoa">
+                                Catatan Kain dari Pelanggan (Opsional)
+                              </label>
+                              <input
+                                className="mt-1.5 w-full rounded-lg border border-cocoa/25 bg-ivory px-2.5 py-1.5 text-xs text-espresso placeholder:text-muted/60 focus:border-espresso focus:outline-none"
+                                onChange={(e) =>
+                                  onUpdateSpecificationsQuick({
+                                    customFabricNote: e.target.value,
+                                  })
+                                }
+                                placeholder="Contoh: 2,5 meter kain brokat pribadi"
+                                type="text"
+                                value={specifications.customFabricNote}
+                              />
+                            </div>
+                          ) : null}
+
+                          {active && opt.value === "Lainnya" ? (
+                            <div className="rounded-xl border border-cocoa/15 bg-cream/35 p-2.5">
+                              <label className="block text-[0.625rem] font-semibold uppercase tracking-[0.12em] text-cocoa">
+                                Catatan Kain yang Diinginkan
+                              </label>
+                              <input
+                                className="mt-1.5 w-full rounded-lg border border-cocoa/25 bg-ivory px-2.5 py-1.5 text-xs text-espresso placeholder:text-muted/60 focus:border-espresso focus:outline-none"
+                                onChange={(e) =>
+                                  onUpdateSpecificationsQuick({
+                                    customFabricNote: e.target.value,
+                                  })
+                                }
+                                placeholder="Contoh: Sifon silk atau batik tulis"
+                                type="text"
+                                value={specifications.customFabricNote}
+                              />
+                            </div>
+                          ) : null}
+                        </div>
                       );
                     })}
                   </div>
                 ) : null}
 
                 {effectiveQuickChip === "motif" && onUpdateSpecificationsQuick ? (
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {details.motifs.map((opt) => {
-                      const active = (specifications.motif ?? "") === opt.value;
-                      return (
-                        <button
-                          aria-pressed={active}
-                          className={`flex cursor-pointer items-center justify-between gap-1.5 rounded-xl border px-2.5 py-2 text-left text-xs transition-colors ${
-                            active
-                              ? "border-espresso bg-espresso text-ivory"
-                              : "border-cocoa/15 bg-cream/35 text-espresso hover:border-cocoa/45"
-                          }`}
-                          key={opt.value}
-                          onClick={() => onUpdateSpecificationsQuick({ motif: opt.value })}
-                          type="button"
-                        >
-                          <span className="truncate font-medium">{opt.label}</span>
-                          {active ? <CheckIcon className="h-3 w-3 shrink-0" /> : null}
-                        </button>
-                      );
-                    })}
+                  <div className="flex flex-col gap-2">
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {details.motifs.map((opt) => {
+                        const active = (specifications.motif ?? "") === opt.value;
+                        return (
+                          <button
+                            aria-pressed={active}
+                            className={`flex cursor-pointer items-center justify-between gap-1.5 rounded-xl border px-2.5 py-2 text-left text-xs transition-colors ${
+                              active
+                                ? "border-espresso bg-espresso text-ivory"
+                                : "border-cocoa/15 bg-cream/35 text-espresso hover:border-cocoa/45"
+                            }`}
+                            key={opt.value}
+                            onClick={() => {
+                              onUpdateSpecificationsQuick({ motif: opt.value });
+                              if (opt.value !== "Lainnya") {
+                                setActiveQuickChip(null);
+                              }
+                            }}
+                            type="button"
+                          >
+                            <span className="truncate font-medium">{opt.label}</span>
+                            {active ? <CheckIcon className="h-3 w-3 shrink-0" /> : null}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {specifications.motif === "Lainnya" ? (
+                      <input
+                        aria-label="Motif kustom"
+                        className="w-full rounded-xl border border-cocoa/25 bg-cream/35 px-3 py-2 text-xs text-espresso placeholder:text-muted/60 focus:border-espresso focus:outline-none"
+                        onChange={(e) =>
+                          onUpdateSpecificationsQuick({
+                            customMotifNote: e.target.value,
+                          })
+                        }
+                        placeholder="Tuliskan motif yang diinginkan"
+                        type="text"
+                        value={specifications.customMotifNote ?? ""}
+                      />
+                    ) : null}
                   </div>
                 ) : null}
 
@@ -1882,15 +2309,43 @@ export function OrderMannequinPreview({
                               : "border-cocoa/15 bg-cream/35 text-espresso hover:border-cocoa/45"
                           }`}
                           key={opt.value}
-                          onClick={() => onUpdateSpecificationsQuick({ sleeveStyle: opt.value })}
+                          onClick={() => {
+                            onUpdateSpecificationsQuick({ sleeveStyle: opt.value });
+                            if (opt.value !== "Lainnya") {
+                              setActiveQuickChip(null);
+                            }
+                          }}
                           type="button"
                         >
                           <SleeveIllustrationIcon className="h-7 w-7 shrink-0" variant={opt.visualKey} />
                           <span className="min-w-0 flex-1 font-medium">{opt.label}</span>
+                          {opt.value === "Lainnya" ? (
+                            <span aria-hidden="true" className="text-[0.625rem] opacity-75">
+                              {active ? "▴" : "▾"}
+                            </span>
+                          ) : null}
                           {active ? <CheckIcon className="h-3 w-3 shrink-0" /> : null}
                         </button>
                       );
                     })}
+                    {specifications.sleeveStyle === "Lainnya" ? (
+                      <div className="rounded-xl border border-cocoa/15 bg-cream/35 p-2.5">
+                        <label className="block text-[0.625rem] font-semibold uppercase tracking-[0.12em] text-cocoa">
+                          Catatan Model Lengan yang Diinginkan
+                        </label>
+                        <input
+                          className="mt-1.5 w-full rounded-lg border border-cocoa/25 bg-ivory px-2.5 py-1.5 text-xs text-espresso placeholder:text-muted/60 focus:border-espresso focus:outline-none"
+                          onChange={(e) =>
+                            onUpdateSpecificationsQuick({
+                              customSleeveNote: e.target.value,
+                            })
+                          }
+                          placeholder="Contoh: Lengan lonceng bertingkat"
+                          type="text"
+                          value={specifications.customSleeveNote ?? ""}
+                        />
+                      </div>
+                    ) : null}
                   </div>
                 ) : null}
 
@@ -1903,20 +2358,49 @@ export function OrderMannequinPreview({
                       return (
                         <button
                           aria-pressed={active}
-                          className={`flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs transition-colors ${
+                          className={`flex cursor-pointer items-center gap-2.5 rounded-xl border p-2 text-left text-xs transition-colors ${
                             active
                               ? "border-espresso bg-espresso text-ivory"
                               : "border-cocoa/15 bg-cream/35 text-espresso hover:border-cocoa/45"
                           }`}
                           key={opt.value}
-                          onClick={() => onUpdateSpecificationsQuick({ collarStyle: opt.value })}
+                          onClick={() => {
+                            onUpdateSpecificationsQuick({ collarStyle: opt.value });
+                            if (opt.value !== "Lainnya") {
+                              setActiveQuickChip(null);
+                            }
+                          }}
                           type="button"
                         >
-                          <span className="font-medium">{opt.label}</span>
+                          <CollarIllustrationIcon className="h-7 w-7 shrink-0" collarValue={opt.value} />
+                          <span className="min-w-0 flex-1 font-medium">{opt.label}</span>
+                          {opt.value === "Lainnya" ? (
+                            <span aria-hidden="true" className="text-[0.625rem] opacity-75">
+                              {active ? "▴" : "▾"}
+                            </span>
+                          ) : null}
                           {active ? <CheckIcon className="h-3 w-3 shrink-0" /> : null}
                         </button>
                       );
                     })}
+                    {specifications.collarStyle === "Lainnya" ? (
+                      <div className="rounded-xl border border-cocoa/15 bg-cream/35 p-2.5">
+                        <label className="block text-[0.625rem] font-semibold uppercase tracking-[0.12em] text-cocoa">
+                          Catatan Model Kerah yang Diinginkan
+                        </label>
+                        <input
+                          className="mt-1.5 w-full rounded-lg border border-cocoa/25 bg-ivory px-2.5 py-1.5 text-xs text-espresso placeholder:text-muted/60 focus:border-espresso focus:outline-none"
+                          onChange={(e) =>
+                            onUpdateSpecificationsQuick({
+                              customCollarNote: e.target.value,
+                            })
+                          }
+                          placeholder="Contoh: Kerah sweetheart atau peterpan"
+                          type="text"
+                          value={specifications.customCollarNote ?? ""}
+                        />
+                      </div>
+                    ) : null}
                   </div>
                 ) : null}
 
@@ -1949,61 +2433,10 @@ export function OrderMannequinPreview({
         ) : (
           <div className="mt-4">
             <div className="flex flex-wrap gap-1.5">
-              <button
-                aria-expanded={effectiveQuickChip === "category"}
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-[0.6875rem] font-medium transition-all ${
-                  effectiveQuickChip === "category"
-                    ? "border-espresso bg-espresso text-ivory"
-                    : "border-cocoa/22 bg-ivory text-espresso hover:border-espresso/60 hover:bg-cream"
-                }`}
-                disabled={!canEditCategory}
-                onClick={() => toggleChip("category")}
-                type="button"
-              >
-                <span>Kategori: {category?.name ?? "-"}</span>
-                <span aria-hidden="true" className="text-[0.625rem] opacity-75">
-                  {effectiveQuickChip === "category" ? "▴" : "▾"}
-                </span>
-              </button>
+              <span className="inline-flex items-center rounded-full border border-cocoa/22 bg-ivory px-3 py-1 text-[0.6875rem] font-medium text-espresso">
+                {category?.name ?? "-"}
+              </span>
             </div>
-
-            {effectiveQuickChip === "category" && onSelectCategoryQuick ? (
-              <div className="mt-3 rounded-2xl border border-espresso/20 bg-ivory p-3.5 shadow-xs">
-                <div className="mb-2.5 flex items-center justify-between gap-2 border-b border-cocoa/10 pb-2">
-                  <p className="text-[0.625rem] font-semibold uppercase tracking-[0.16em] text-cocoa">
-                    Pilih Kategori Busana
-                  </p>
-                  <button
-                    className="cursor-pointer text-[0.6875rem] font-medium text-muted hover:text-espresso"
-                    onClick={() => setActiveQuickChip(null)}
-                    type="button"
-                  >
-                    Tutup
-                  </button>
-                </div>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {garmentCategories.map((cat) => {
-                    const active = categoryId === cat.id;
-                    return (
-                      <button
-                        aria-pressed={active}
-                        className={`flex cursor-pointer items-center justify-between gap-1.5 rounded-xl border px-2.5 py-2 text-left text-xs transition-colors ${
-                          active
-                            ? "border-espresso bg-espresso text-ivory"
-                            : "border-cocoa/15 bg-cream/40 text-espresso hover:border-cocoa/45"
-                        }`}
-                        key={cat.id}
-                        onClick={() => onSelectCategoryQuick(cat.id)}
-                        type="button"
-                      >
-                        <span className="truncate font-medium">{cat.name}</span>
-                        {active ? <CheckIcon className="h-3 w-3 shrink-0" /> : null}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ) : null}
           </div>
         )}
 

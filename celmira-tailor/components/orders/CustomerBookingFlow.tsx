@@ -12,7 +12,10 @@ import {
   type PublicProductionScheduleInfo,
 } from "@/components/orders/StepCustomerDelivery";
 import { StepGarmentDetails } from "@/components/orders/StepGarmentDetails";
-import { StepMeasurements } from "@/components/orders/StepMeasurements";
+import {
+  SIZE_REFERENCE_OPTIONS,
+  StepMeasurements,
+} from "@/components/orders/StepMeasurements";
 import { StepOrderReview } from "@/components/orders/StepOrderReview";
 import { buttonClass } from "@/components/ui/ButtonLink";
 import { ArrowLeft, ArrowRight, CheckIcon } from "@/components/ui/icons";
@@ -433,59 +436,20 @@ export function CustomerBookingFlow() {
   );
   const selectedCategoryName = getCategoryById(draft.categoryId)?.name;
 
-  const mannequinMeta =
-    currentStep === 1
-      ? {
-          stageBadge: "Visualisasi Manekin · Tahap 1",
-          title: selectedCategoryName ?? "Preview Busana Custom",
-          subtitle:
-            draft.designSource === "celmira" && selectedCelmiraDesign
-              ? selectedCelmiraDesign.title
-              : draft.designSource === "custom-upload" && draft.customDesignTitle.trim()
-                ? draft.customDesignTitle.trim()
-                : "Berubah otomatis saat Anda memilih kategori atau desain",
-          proportionMode: "spec" as const,
-          showMeasurementOverlay: false,
-        }
-      : currentStep === 2
-        ? {
-            stageBadge: "Live Mannequin Visualization",
-            title: selectedCategoryName
-              ? `Detail ${selectedCategoryName}`
-              : "Preview Detail Desain",
-            subtitle: `${draft.specifications.fabric} · ${draft.specifications.colorName}`,
-            proportionMode: "spec" as const,
-            showMeasurementOverlay: false,
-          }
-        : currentStep === 3
-          ? {
-              stageBadge: "Dynamic Mannequin Scaling",
-              title: selectedCategoryName
-                ? `Proporsi Ukuran ${selectedCategoryName}`
-                : "Skala Proporsi Manekin",
-              subtitle: "Bentuk tubuh dan panjang busana menyesuaikan angka ukuran (cm)",
-              proportionMode: "measurement" as const,
-              showMeasurementOverlay: true,
-            }
-          : currentStep === 4
-            ? {
-                stageBadge: "Preview Desain Konfigurasi",
-                title: selectedCategoryName
-                  ? `${selectedCategoryName} Custom`
-                  : "Preview Desain Pelanggan",
-                subtitle: "Menampilkan desain, warna, dan proporsi yang sudah Anda pilih",
-                proportionMode: "measurement" as const,
-                showMeasurementOverlay: false,
-              }
-            : {
-                stageBadge: "Visualisasi Akhir Busana",
-                title: selectedCategoryName
-                  ? `Final ${selectedCategoryName}`
-                  : "Visualisasi Akhir",
-                subtitle: "Mencerminkan seluruh pilihan dari Tahap 1 hingga Tahap 4",
-                proportionMode: "measurement" as const,
-                showMeasurementOverlay: false,
-              };
+  const selectedDesignLabel =
+    draft.designSource === "celmira"
+      ? selectedCelmiraDesign?.title ?? "Belum memilih desain"
+      : draft.designSource === "custom-upload"
+        ? draft.customDesignTitle.trim() || "Desain sesuai referensi pelanggan"
+        : "Rancangan Design Studio";
+
+  const mannequinMeta = {
+    stageBadge: "Visualisasi",
+    title: selectedCategoryName ?? "Kategori",
+    subtitle: selectedDesignLabel,
+    proportionMode: (currentStep >= 3 ? "measurement" : "spec") as "spec" | "measurement",
+    showMeasurementOverlay: currentStep === 3,
+  };
 
   const nextCtaLabel =
     currentStep === 1
@@ -651,6 +615,88 @@ export function CustomerBookingFlow() {
             savedDesigns={savedDesigns}
           />
         ) : (
+          <>
+            {currentStep === 3 ? (() => {
+              const selectedRefCode =
+                draft.measurements.sizeReference || "Tidak Menggunakan Acuan";
+              const selectedRefInfo = SIZE_REFERENCE_OPTIONS.find(
+                (opt) => opt.code === selectedRefCode
+              );
+              return (
+                <section className="mb-7 rounded-2xl border border-cocoa/15 bg-ivory p-5">
+                  <h2 className="font-[family-name:var(--font-display)] text-xl text-espresso">
+                    Acuan Ukuran
+                  </h2>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {SIZE_REFERENCE_OPTIONS.map((opt) => {
+                      const active = selectedRefCode === opt.code;
+                      return (
+                        <button
+                          aria-pressed={active}
+                          className={`cursor-pointer rounded-full border px-4 py-1.5 text-xs font-medium transition-all ${
+                            active
+                              ? "border-espresso bg-espresso text-ivory shadow-xs"
+                              : "border-cocoa/22 bg-cream/35 text-espresso hover:border-espresso/60"
+                          }`}
+                          key={opt.code}
+                          onClick={() => {
+                            setErrors({});
+                            setDraft((prev) => ({
+                              ...prev,
+                              measurements: {
+                                ...prev.measurements,
+                                mode:
+                                  opt.code === "Tidak Menggunakan Acuan"
+                                    ? "sample_garment"
+                                    : "manual",
+                                sizeReference: opt.code,
+                                values: opt.values
+                                  ? { ...prev.measurements.values, ...opt.values }
+                                  : {
+                                      bust: "",
+                                      waist: "",
+                                      hip: "",
+                                      shoulderWidth: "",
+                                      sleeveLength: "",
+                                      garmentLength: "",
+                                      neckCircumference: "",
+                                    },
+                              },
+                            }));
+                          }}
+                          type="button"
+                        >
+                          {opt.code}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {selectedRefInfo &&
+                  selectedRefInfo.weightRange &&
+                  selectedRefInfo.heightRange ? (
+                    <div className="mt-4 rounded-xl border border-cocoa/15 bg-cream/45 p-4 text-xs">
+                      <p className="font-semibold text-espresso">
+                        Ukuran {selectedRefInfo.code}
+                      </p>
+                      <ul className="mt-1.5 space-y-1 text-muted">
+                        <li>
+                          Berat Badan:{" "}
+                          <strong className="font-medium text-espresso">
+                            {selectedRefInfo.weightRange}
+                          </strong>
+                        </li>
+                        <li>
+                          Tinggi Badan:{" "}
+                          <strong className="font-medium text-espresso">
+                            {selectedRefInfo.heightRange}
+                          </strong>
+                        </li>
+                      </ul>
+                    </div>
+                  ) : null}
+                </section>
+              );
+            })() : null}
           <div className="grid gap-7 sm:gap-8 lg:grid-cols-[minmax(0,1fr)_22.5rem] lg:gap-10">
             {/* Kolom Formulir: Di bawah manekin pada mobile/tablet, di sebelah kiri pada desktop */}
             <div className="order-2 min-w-0 lg:order-1">
@@ -693,6 +739,49 @@ export function CustomerBookingFlow() {
                     setDraft((prev) => ({
                       ...prev,
                       measurements: { ...prev.measurements, fitPreferenceNote },
+                    }))
+                  }
+                  onChangeHeightCm={(heightCm) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      measurements: { ...prev.measurements, heightCm },
+                    }))
+                  }
+                  onChangeWeightKg={(weightKg) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      measurements: { ...prev.measurements, weightKg },
+                    }))
+                  }
+                  specifications={draft.specifications}
+                  designLabel={selectedDesignLabel}
+                  onSelectSizeReference={(sizeReference, refValues) => {
+                    setErrors({});
+                    setDraft((prev) => ({
+                      ...prev,
+                      measurements: {
+                        ...prev.measurements,
+                        mode: sizeReference === "Tidak Menggunakan Acuan" ? "sample_garment" : "manual",
+                        sizeReference,
+                        values: refValues
+                          ? { ...prev.measurements.values, ...refValues }
+                          : {
+                              bust: "",
+                              waist: "",
+                              hip: "",
+                              shoulderWidth: "",
+                              sleeveLength: "",
+                              garmentLength: "",
+                              neckCircumference: "",
+                            },
+                      },
+                    }));
+                  }}
+                  hideSizeReference={true}
+                  onChangeFitPreferenceOption={(fitPreferenceOption) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      measurements: { ...prev.measurements, fitPreferenceOption },
                     }))
                   }
                   onChangeMode={(mode: MeasurementInputMode) => {
@@ -825,6 +914,7 @@ export function CustomerBookingFlow() {
             {/* Kolom Kanan: Visualisasi Manekin Terintegrasi */}
             {renderMannequin(false)}
           </div>
+          </>
         )}
 
         {currentStep === 1 && categorySwitchNotice ? (
@@ -920,7 +1010,7 @@ export function CustomerBookingFlow() {
                       className="mt-0.5 font-[family-name:var(--font-display)] text-2xl text-espresso"
                       id="order-submission-modal-title"
                     >
-                      Pesanan Custom Berhasil Diajukan
+                      Pengajuan Pesanan Berhasil!
                     </h2>
                   </div>
                 </div>
@@ -946,19 +1036,10 @@ export function CustomerBookingFlow() {
                   </div>
                 </div>
 
-                <div className="space-y-2 text-xs leading-relaxed text-muted sm:text-sm">
-                  <p>
-                    Pesanan Anda akan melalui{" "}
-                    <strong className="font-semibold text-espresso">
-                      proses pemeriksaan dan konfirmasi harga penawaran
-                    </strong>{" "}
-                    oleh pihak Celmira sebelum tahap pembayaran DP 50%.
-                  </p>
-                  <p>
-                    Anda dapat memantau perkembangan pemeriksaan, penawaran, dan status pesanan
-                    melalui <strong className="font-semibold text-espresso">menu pemantauan pesanan (Lacak Pesanan)</strong>.
-                  </p>
-                </div>
+                <p className="text-xs leading-relaxed text-muted sm:text-sm">
+                  Pengajuan pesanan Anda telah berhasil diterima. Silakan pantau proses
+                  konfirmasi dan perkembangan pesanan melalui menu Pesanan Saya.
+                </p>
 
                 <div className="flex flex-col gap-2.5 sm:flex-row sm:justify-end">
                   <button
@@ -976,7 +1057,7 @@ export function CustomerBookingFlow() {
                     className={buttonClass("solid")}
                     href={`/track?code=${encodeURIComponent(submissionModal.order.orderCode)}`}
                   >
-                    Buka Menu Pemantauan Pesanan
+                    Lihat Pesanan Saya
                     <ArrowRight className="h-4 w-4" />
                   </Link>
                 </div>
