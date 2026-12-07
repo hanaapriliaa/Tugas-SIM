@@ -255,10 +255,11 @@ export const fabricOptions = [
 
 export const colorPaletteOptions = [
   { name: "Dusty Rose", hex: "#d9bdb2" },
+  { name: "Merah", hex: "#b91c1c" },
+  { name: "Maroon", hex: "#6a2733" },
   { name: "Cocoa", hex: "#704f46" },
   { name: "Espresso", hex: "#3b2b25" },
   { name: "Ivory", hex: "#f3e9de" },
-  { name: "Maroon", hex: "#6a2733" },
   { name: "Sage", hex: "#a8b3a1" },
   { name: "Hitam", hex: "#231f20" },
   { name: "Navy", hex: "#243046" },
@@ -333,6 +334,7 @@ export function createInitialSpecifications(): GarmentSpecifications {
     customFabricNote: "",
     colorName: "Dusty Rose",
     colorHex: "#d9bdb2",
+    motif: "Polos elegan",
     sleeveStyle: "Lengan Panjang",
     collarStyle: "Kerah Shanghai",
     lengthOption: "Midi / Bawah Lutut",
@@ -371,6 +373,7 @@ export function createInitialOrderDraft(): OrderDraft {
       fullName: "",
       whatsapp: "",
       email: "",
+      alternativeContact: "",
     },
     delivery: {
       method: "pickup",
@@ -387,4 +390,107 @@ export function createInitialOrderDraft(): OrderDraft {
 
 export function getCategoryById(id: GarmentCategoryId | ""): GarmentCategoryOption | undefined {
   return garmentCategories.find((item) => item.id === id);
+}
+
+export function getCategoryDefaultSpecifications(
+  categoryId: GarmentCategoryId | ""
+): GarmentSpecifications {
+  const base = createInitialSpecifications();
+  if (!categoryId) return base;
+  const matched = celmiraDesignReferences.find((item) => item.categoryId === categoryId);
+  const next = matched ? { ...base, ...matched.defaults } : { ...base };
+  return {
+    ...next,
+    motif:
+      categoryId === "kebaya" || categoryId === "busana-pernikahan" || categoryId === "busana-wisuda"
+        ? "Motif brokat floral"
+        : categoryId === "kemeja-pria"
+          ? "Polos rapi"
+          : categoryId === "mukena"
+            ? "Polos elegan"
+            : "Polos elegan",
+    sleeveStyle:
+      categoryId === "mukena" ? "Mukena Dua Bagian (Atasan & Bawahan)" : next.sleeveStyle,
+    laceDetail:
+      categoryId === "mukena"
+        ? "Renda mukena keliling"
+        : categoryId === "kebaya" || categoryId === "busana-pernikahan"
+          ? "Tepi lace scallop di ujung lengan & bawah"
+          : categoryId === "kemeja-pria" || categoryId === "blazer"
+            ? "Tanpa renda tambahan"
+            : base.laceDetail,
+    buttonStyle:
+      categoryId === "kemeja-pria"
+        ? "Kancing depan standar rapi"
+        : categoryId === "blazer"
+          ? "Kancing jas / blazer"
+          : categoryId === "mukena"
+            ? "Tanpa kancing (polos)"
+            : base.buttonStyle,
+    zipperStyle:
+      categoryId === "kemeja-pria" || categoryId === "blazer" || categoryId === "mukena"
+        ? "Tanpa resleting (kancing penuh)"
+        : base.zipperStyle,
+  };
+}
+
+export type PreliminaryCostEstimate = {
+  tailoringFeeLabel: string;
+  tailoringFeeDetail: string;
+  addOnFeeLabel: string;
+  addOnFeeDetail: string;
+  shippingFeeLabel: string;
+  shippingFeeDetail: string;
+  shippingNotCharged: boolean;
+  totalEstimateLabel: string;
+  totalEstimateNote: string;
+};
+
+export function buildPreliminaryCostEstimate(draft: OrderDraft): PreliminaryCostEstimate {
+  const category = getCategoryById(draft.categoryId);
+  const specs = draft.specifications;
+
+  const requestedAddOns: string[] = [];
+  if (specs.laceDetail && !specs.laceDetail.startsWith("Tanpa")) {
+    requestedAddOns.push(specs.laceDetail);
+  }
+  if (specs.embroideryDetail && !specs.embroideryDetail.startsWith("Tanpa")) {
+    requestedAddOns.push(specs.embroideryDetail);
+  }
+  if (
+    specs.buttonStyle === "Kancing mutiara / hias" ||
+    specs.buttonStyle === "Kancing jas / blazer"
+  ) {
+    requestedAddOns.push(specs.buttonStyle);
+  }
+  if (specs.customFabricNote.trim()) {
+    requestedAddOns.push("Catatan bahan khusus");
+  }
+
+  const isPickup = draft.delivery.method === "pickup";
+
+  return {
+    tailoringFeeLabel: "Belum dihitung / menunggu konfirmasi admin",
+    tailoringFeeDetail: category
+      ? `Ditetapkan setelah peninjauan pola ${category.name} dan bahan (${specs.fabric}).`
+      : "Ditetapkan admin setelah meninjau kategori, model, dan bahan pilihan Anda.",
+    addOnFeeLabel:
+      requestedAddOns.length > 0
+        ? "Belum dihitung / menunggu konfirmasi admin"
+        : "Tidak ada tambahan khusus (menunggu konfirmasi)",
+    addOnFeeDetail:
+      requestedAddOns.length > 0
+        ? `Tambahan dipilih: ${requestedAddOns.join(" · ")}.`
+        : "Belum ada aplikasi brokat/bordir/payet ekstra yang dipilih.",
+    shippingFeeLabel: isPickup
+      ? "Tidak dikenakan (Ambil langsung di butik)"
+      : "Belum dihitung / menunggu konfirmasi admin",
+    shippingFeeDetail: isPickup
+      ? "Pelanggan mengambil pesanan langsung di Official Store Celmira Boutique Yogyakarta."
+      : "Ongkos kirim dihitung terpisah setelah busana selesai dan ditimbang, tidak dianggap gratis.",
+    shippingNotCharged: isPickup,
+    totalEstimateLabel: "Menunggu penawaran resmi Celmira",
+    totalEstimateNote:
+      "Belum ada tagihan final saat pengajuan. Admin mengirimkan rincian biaya resmi sebelum pembayaran DP 50%.",
+  };
 }

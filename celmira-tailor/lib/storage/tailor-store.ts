@@ -342,7 +342,8 @@ export function createSubmittedOrderFromDraft(
     customer: {
       fullName: draft.customer.fullName.trim(),
       whatsapp: draft.customer.whatsapp.trim(),
-      email: draft.customer.email.trim(),
+      email: (draft.customer.email ?? "").trim(),
+      alternativeContact: draft.customer.alternativeContact?.trim() || undefined,
     },
     delivery: {
       ...draft.delivery,

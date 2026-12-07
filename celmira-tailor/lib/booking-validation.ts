@@ -212,6 +212,13 @@ export function validateStep4(
     errors.whatsapp = "Gunakan nomor WhatsApp Indonesia yang valid (contoh: 081234567890).";
   }
 
+  if (draft.customer.alternativeContact && draft.customer.alternativeContact.trim()) {
+    if (draft.customer.alternativeContact.trim().length < 5) {
+      errors.alternativeContact =
+        "Masukkan kontak alternatif yang jelas (minimal 5 karakter, misalnya nomor telepon lain).";
+    }
+  }
+
   if (!isValidOptionalEmail(draft.customer.email)) {
     errors.email = "Format email tidak valid.";
   }

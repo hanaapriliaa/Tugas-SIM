@@ -1071,6 +1071,11 @@ export function AdminOrderManagement({
                       {selectedOrder.customer.fullName}
                     </dd>
                     <dd className="text-muted">{selectedOrder.customer.whatsapp}</dd>
+                    {selectedOrder.customer.alternativeContact ? (
+                      <dd className="text-muted">
+                        Kontak alt: {selectedOrder.customer.alternativeContact}
+                      </dd>
+                    ) : null}
                     {selectedOrder.customer.email ? (
                       <dd className="text-muted">{selectedOrder.customer.email}</dd>
                     ) : null}

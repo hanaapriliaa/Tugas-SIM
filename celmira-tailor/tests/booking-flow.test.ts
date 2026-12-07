@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createInitialOrderDraft } from "../lib/booking-options.ts";
+import {
+  buildPreliminaryCostEstimate,
+  createInitialOrderDraft,
+  getCategoryDefaultSpecifications,
+} from "../lib/booking-options.ts";
+import {
+  getCategorySpecificationConfig,
+  reconcileDraftForCategorySwitch,
+} from "../lib/category-specifications.ts";
 import {
   getMinimumTargetDate,
   isValidOptionalEmail,
@@ -138,4 +146,77 @@ test("validateStep5 mewajibkan seluruh langkah valid dan persetujuan alur penawa
   assert.equal(validateStep5(draft, refDate).valid, false);
   draft.agreedToTerms = true;
   assert.equal(validateStep5(draft, refDate).valid, true);
+});
+
+test("buildPreliminaryCostEstimate memisahkan komponen biaya dan tidak mengenakan ongkir untuk self pickup", () => {
+  const draft = createInitialOrderDraft();
+  draft.categoryId = "kebaya";
+  draft.specifications = getCategoryDefaultSpecifications("kebaya");
+  draft.delivery.method = "pickup";
+
+  const pickupEstimate = buildPreliminaryCostEstimate(draft);
+  assert.match(pickupEstimate.tailoringFeeLabel, /Belum dihitung/i);
+  assert.match(pickupEstimate.addOnFeeLabel, /Belum dihitung/i);
+  assert.match(pickupEstimate.shippingFeeLabel, /Tidak dikenakan/i);
+  assert.equal(pickupEstimate.shippingNotCharged, true);
+
+  draft.delivery.method = "shipping";
+  const deliveryEstimate = buildPreliminaryCostEstimate(draft);
+  assert.match(deliveryEstimate.shippingFeeLabel, /Belum dihitung/i);
+  assert.equal(deliveryEstimate.shippingNotCharged, false);
+});
+
+test("validateStep4 memvalidasi kontak alternatif bila diisi", () => {
+  const refDate = new Date("2026-11-25T10:00:00.000Z");
+  const draft = createInitialOrderDraft();
+  draft.customer.fullName = "Rina Wijaya";
+  draft.customer.whatsapp = "081234567890";
+  draft.customer.alternativeContact = "123";
+  draft.targetDate = "2026-12-10";
+
+  const shortAlt = validateStep4(draft, refDate);
+  assert.equal(shortAlt.valid, false);
+  assert.ok(shortAlt.errors.alternativeContact);
+
+  draft.customer.alternativeContact = "081987654321 (Ibu)";
+  assert.equal(validateStep4(draft, refDate).valid, true);
+});
+
+test("getCategorySpecificationConfig menyesuaikan kain, motif, model, finishing, dan ukuran per kategori", () => {
+  const kemeja = getCategorySpecificationConfig("kemeja-pria");
+  assert.equal(kemeja.details.supportsLace, false);
+  assert.equal(kemeja.details.supportsCollar, true);
+  assert.ok(kemeja.details.fabrics.some((f) => f.value.includes("Poplin")));
+  assert.ok(kemeja.details.motifs.some((m) => m.value.includes("Kotak")));
+  assert.ok(kemeja.measurementFields.some((f) => f.key === "wristCircumference"));
+
+  const mukena = getCategorySpecificationConfig("mukena");
+  assert.equal(mukena.details.supportsCollar, false);
+  assert.equal(mukena.details.supportsLace, true);
+  assert.ok(mukena.details.sleeves.some((s) => s.value.includes("Terusan")));
+  assert.ok(mukena.measurementFields.some((f) => f.key === "skirtLength"));
+
+  const kebaya = getCategorySpecificationConfig("kebaya");
+  assert.equal(kebaya.details.supportsLace, true);
+  assert.equal(kebaya.details.supportsEmbroidery, true);
+  assert.ok(kebaya.measurementFields.some((f) => f.key === "armCircumference"));
+});
+
+test("reconcileDraftForCategorySwitch meminta konfirmasi saat pilihan kustom berubah kategori", () => {
+  const draft = createInitialOrderDraft();
+  draft.categoryId = "kebaya";
+  draft.specifications = {
+    ...getCategoryDefaultSpecifications("kebaya"),
+    colorName: "Merah",
+    colorHex: "#b91c1c",
+    sleeveStyle: "Lengan Puff",
+  };
+  draft.measurements.values.bust = "96";
+
+  const switched = reconcileDraftForCategorySwitch(draft, "kemeja-pria");
+  assert.equal(switched.requiresConfirmation, true);
+  assert.ok(switched.resetSummary.length > 0);
+  assert.equal(switched.nextDraft.categoryId, "kemeja-pria");
+  assert.notEqual(switched.nextDraft.specifications.sleeveStyle, "Lengan Puff");
+  assert.equal(switched.nextDraft.specifications.laceDetail, "Tanpa renda tambahan");
 });

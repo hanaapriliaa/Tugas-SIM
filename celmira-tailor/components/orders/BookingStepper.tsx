@@ -9,11 +9,11 @@ export type BookingStepMeta = {
 };
 
 export const BOOKING_STEPS: BookingStepMeta[] = [
-  { number: 1, shortTitle: "Kategori & Desain", title: "Kategori & Referensi Desain" },
-  { number: 2, shortTitle: "Detail Busana", title: "Kain, Warna & Finishing" },
-  { number: 3, shortTitle: "Ukuran", title: "Ukuran Pelanggan" },
-  { number: 4, shortTitle: "Identitas & Kirim", title: "Identitas, Pengambilan & Target" },
-  { number: 5, shortTitle: "Ringkasan", title: "Ringkasan & Ajukan Pesanan" },
+  { number: 1, shortTitle: "Kategori & Desain", title: "Kategori & Desain" },
+  { number: 2, shortTitle: "Detail Desain", title: "Detail Desain" },
+  { number: 3, shortTitle: "Ukuran", title: "Ukuran" },
+  { number: 4, shortTitle: "Identitas", title: "Identitas" },
+  { number: 5, shortTitle: "Ringkasan", title: "Ringkasan" },
 ];
 
 type BookingStepperProps = {

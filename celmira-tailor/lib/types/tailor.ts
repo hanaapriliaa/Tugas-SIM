@@ -54,6 +54,7 @@ export type GarmentSpecifications = {
   customFabricNote: string;
   colorName: string;
   colorHex: string;
+  motif?: string;
   sleeveStyle: string;
   collarStyle: string;
   lengthOption: string;
@@ -181,6 +182,7 @@ export type CustomerIdentity = {
   fullName: string;
   whatsapp: string;
   email: string;
+  alternativeContact?: string;
 };
 
 export type DeliveryMethod = "pickup" | "shipping";

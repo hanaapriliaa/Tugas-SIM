@@ -1,10 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { BookingStepper } from "@/components/orders/BookingStepper";
-import { BookingSummarySidebar } from "@/components/orders/BookingSummarySidebar";
 import { OrderConfirmationView } from "@/components/orders/OrderConfirmationView";
+import { OrderMannequinPreview } from "@/components/orders/OrderMannequinPreview";
 import { StepCategoryDesign } from "@/components/orders/StepCategoryDesign";
 import {
   StepCustomerDelivery,
@@ -14,12 +15,17 @@ import { StepGarmentDetails } from "@/components/orders/StepGarmentDetails";
 import { StepMeasurements } from "@/components/orders/StepMeasurements";
 import { StepOrderReview } from "@/components/orders/StepOrderReview";
 import { buttonClass } from "@/components/ui/ButtonLink";
-import { ArrowLeft, ArrowRight } from "@/components/ui/icons";
+import { ArrowLeft, ArrowRight, CheckIcon } from "@/components/ui/icons";
 import {
   celmiraDesignReferences,
   createInitialOrderDraft,
   getCategoryById,
+  getCategoryDefaultSpecifications,
 } from "@/lib/booking-options";
+import {
+  getCategorySpecificationConfig,
+  reconcileDraftForCategorySwitch,
+} from "@/lib/category-specifications";
 import {
   validateStep1,
   validateStep2,
@@ -27,6 +33,10 @@ import {
   validateStep4,
   validateStep5,
 } from "@/lib/booking-validation";
+import {
+  formatMeasurementNumber,
+  getDefaultTemplateForCategory,
+} from "@/lib/measurement-studio";
 import { OrdersApiError, fetchCustomerOrdersApi, submitOrderApi } from "@/lib/orders-client";
 import { fetchMeasurementProfilesApi, fetchSavedDesignsApi } from "@/lib/studio-client";
 import {
@@ -45,11 +55,19 @@ import type {
   GarmentSpecifications,
   MeasurementInputMode,
   MeasurementProfile,
+  MeasurementSizePreset,
+  MeasurementTemplateField,
   MeasurementValues,
   OrderDraft,
   ReferenceAttachment,
   SubmittedOrder,
 } from "@/lib/types/tailor";
+
+type SubmissionModalState =
+  | null
+  | { status: "submitting" }
+  | { status: "error"; message: string }
+  | { status: "success"; order: SubmittedOrder };
 
 export function CustomerBookingFlow() {
   const searchParams = useSearchParams();
@@ -66,6 +84,10 @@ export function CustomerBookingFlow() {
   const [submittedOrder, setSubmittedOrder] = useState<SubmittedOrder | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [activeMeasurementKey, setActiveMeasurementKey] = useState<string | null>(null);
+  const [activeDetailSpecKey, setActiveDetailSpecKey] = useState<string | null>("fabric");
+  const [submissionModal, setSubmissionModal] = useState<SubmissionModalState>(null);
+  const [categorySwitchNotice, setCategorySwitchNotice] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -93,7 +115,7 @@ export function CustomerBookingFlow() {
           setProductionSchedule(scheduleRes);
         }
       } catch {
-        // Bila gagal memuat sementara, pengguna tetap dapat memilih desain Celmira / ukuran manual
+        // Pengguna tetap dapat memilih desain Celmira & mengisi ukuran langsung
       }
 
       if (!active) return;
@@ -113,6 +135,7 @@ export function CustomerBookingFlow() {
         nextDraft = {
           ...nextDraft,
           categoryId: categoryParam,
+          specifications: getCategoryDefaultSpecifications(categoryParam),
         };
       }
 
@@ -183,6 +206,7 @@ export function CustomerBookingFlow() {
         nextDraft = {
           ...nextDraft,
           customer: {
+            ...nextDraft.customer,
             fullName: nextDraft.customer.fullName || sessionContact.fullName,
             whatsapp: nextDraft.customer.whatsapp || sessionContact.whatsapp,
             email: nextDraft.customer.email || sessionContact.email,
@@ -206,6 +230,13 @@ export function CustomerBookingFlow() {
     if (!hydrated || submittedOrder) return;
     saveBookingDraft(draft);
   }, [draft, hydrated, submittedOrder]);
+
+  useEffect(() => {
+    const config = getCategorySpecificationConfig(draft.categoryId);
+    if (!activeMeasurementKey || !config.measurementFields.some((f) => f.key === activeMeasurementKey)) {
+      setActiveMeasurementKey(config.measurementFields[0]?.key ?? null);
+    }
+  }, [draft.categoryId, activeMeasurementKey]);
 
   function validateForStep(step: number, candidate: OrderDraft) {
     switch (step) {
@@ -271,6 +302,8 @@ export function CustomerBookingFlow() {
 
     setIsSubmitting(true);
     setSubmitError(null);
+    setSubmissionModal({ status: "submitting" });
+
     try {
       const matchedStudio =
         draft.designSource === "design-studio"
@@ -280,18 +313,17 @@ export function CustomerBookingFlow() {
       saveSubmittedOrder(created);
       clearBookingDraft();
       setErrors({});
-      setSubmittedOrder(created);
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      setSubmissionModal({ status: "success", order: created });
     } catch (err) {
       if (err instanceof OrdersApiError && err.errors) {
         setErrors(err.errors);
       }
-      setSubmitError(
+      const message =
         err instanceof Error
           ? err.message
-          : "Gagal mengirim pesanan ke server. Silakan coba lagi."
-      );
-      window.scrollTo({ top: 0, behavior: "smooth" });
+          : "Gagal mengirim pesanan ke server. Pastikan koneksi Anda stabil dan coba lagi.";
+      setSubmitError(message);
+      setSubmissionModal({ status: "error", message });
     } finally {
       setIsSubmitting(false);
     }
@@ -301,6 +333,8 @@ export function CustomerBookingFlow() {
     clearBookingDraft();
     setDraft(createInitialOrderDraft());
     setSubmittedOrder(null);
+    setSubmissionModal(null);
+    setCategorySwitchNotice(null);
     setCurrentStep(1);
     setHighestUnlockedStep(1);
     setErrors({});
@@ -311,75 +345,76 @@ export function CustomerBookingFlow() {
     setErrors((prev) => {
       const next = { ...prev };
       delete next.categoryId;
+      delete next.design;
       return next;
     });
 
-    setDraft((prev) => {
-      const matchingRef = celmiraDesignReferences.find((item) => item.categoryId === categoryId);
-      const shouldAutoPick =
-        prev.designSource === "celmira" &&
-        (!prev.selectedCelmiraDesignId ||
-          celmiraDesignReferences.find((d) => d.id === prev.selectedCelmiraDesignId)
-            ?.categoryId !== categoryId);
+    const reconciled = reconcileDraftForCategorySwitch(draft, categoryId);
+    setDraft(reconciled.nextDraft);
 
-      if (shouldAutoPick && matchingRef) {
-        return {
-          ...prev,
-          categoryId,
-          selectedCelmiraDesignId: matchingRef.id,
-          specifications: {
-            ...prev.specifications,
-            fabric: matchingRef.defaults.fabric,
-            colorName: matchingRef.defaults.colorName,
-            colorHex: matchingRef.defaults.colorHex,
-            sleeveStyle: matchingRef.defaults.sleeveStyle,
-            collarStyle: matchingRef.defaults.collarStyle,
-            lengthOption: matchingRef.defaults.lengthOption,
-          },
-        };
-      }
+    const config = getCategorySpecificationConfig(reconciled.nextDraft.categoryId);
+    setActiveMeasurementKey(config.measurementFields[0]?.key ?? null);
 
-      return { ...prev, categoryId };
-    });
+    if (reconciled.requiresConfirmation && highestUnlockedStep > 1) {
+      setHighestUnlockedStep(1);
+      const nextName = getCategoryById(categoryId)?.name ?? categoryId;
+      setCategorySwitchNotice(
+        `Kategori diubah ke ${nextName}. Pilihan spesifikasi dan ukuran disesuaikan otomatis.`
+      );
+    } else {
+      setCategorySwitchNotice(null);
+    }
   }
 
   function handleSelectCelmiraDesign(design: CelmiraDesignReference) {
     setErrors((prev) => {
       const next = { ...prev };
       delete next.design;
+      delete next.categoryId;
       return next;
     });
 
-    setDraft((prev) => ({
-      ...prev,
-      categoryId: prev.categoryId || design.categoryId,
-      selectedCelmiraDesignId: design.id,
-      specifications: {
-        ...prev.specifications,
-        fabric: design.defaults.fabric,
-        colorName: design.defaults.colorName,
-        colorHex: design.defaults.colorHex,
-        sleeveStyle: design.defaults.sleeveStyle,
-        collarStyle: design.defaults.collarStyle,
-        lengthOption: design.defaults.lengthOption,
-      },
-    }));
+    setDraft((prev) => {
+      const nextCategoryId = prev.categoryId || design.categoryId;
+      return {
+        ...prev,
+        categoryId: nextCategoryId,
+        selectedCelmiraDesignId: design.id,
+        specifications: {
+          ...prev.specifications,
+          ...getCategoryDefaultSpecifications(nextCategoryId),
+          ...design.defaults,
+        },
+      };
+    });
   }
 
-  function handleSelectStudioDesign(design: DesignStudioSavedConfig) {
-    setErrors((prev) => {
-      const next = { ...prev };
-      delete next.design;
-      return next;
+  function handleApplyMeasurementPreset(preset: MeasurementSizePreset) {
+    setErrors({});
+    setDraft((prev) => {
+      const nextValues = { ...prev.measurements.values };
+      for (const [key, val] of Object.entries(preset.values)) {
+        if (typeof val === "number") {
+          nextValues[key as keyof MeasurementValues] = formatMeasurementNumber(val);
+        }
+      }
+      const nextExtra = { ...(prev.measurements.extraValues ?? {}) };
+      if (preset.extraValues) {
+        for (const [key, val] of Object.entries(preset.extraValues)) {
+          nextExtra[key] = formatMeasurementNumber(val);
+        }
+      }
+      return {
+        ...prev,
+        measurements: {
+          ...prev.measurements,
+          templateId:
+            prev.measurements.templateId ?? getDefaultTemplateForCategory(prev.categoryId),
+          values: nextValues,
+          extraValues: Object.keys(nextExtra).length > 0 ? nextExtra : undefined,
+        },
+      };
     });
-
-    setDraft((prev) => ({
-      ...prev,
-      categoryId: design.categoryId,
-      selectedStudioDesignId: design.id,
-      specifications: { ...design.specifications },
-      attachments: design.attachments.map((att) => ({ ...att })),
-    }));
   }
 
   if (submittedOrder) {
@@ -390,26 +425,175 @@ export function CustomerBookingFlow() {
     );
   }
 
+  const selectedCelmiraDesign = celmiraDesignReferences.find(
+    (item) => item.id === draft.selectedCelmiraDesignId
+  );
+  const uploadedPreviewAttachment = draft.attachments.find(
+    (att) => att.kind === "image" && Boolean(att.url || att.previewDataUrl)
+  );
+  const selectedCategoryName = getCategoryById(draft.categoryId)?.name;
+
+  const mannequinMeta =
+    currentStep === 1
+      ? {
+          stageBadge: "Visualisasi Manekin · Tahap 1",
+          title: selectedCategoryName ?? "Preview Busana Custom",
+          subtitle:
+            draft.designSource === "celmira" && selectedCelmiraDesign
+              ? selectedCelmiraDesign.title
+              : draft.designSource === "custom-upload" && draft.customDesignTitle.trim()
+                ? draft.customDesignTitle.trim()
+                : "Berubah otomatis saat Anda memilih kategori atau desain",
+          proportionMode: "spec" as const,
+          showMeasurementOverlay: false,
+        }
+      : currentStep === 2
+        ? {
+            stageBadge: "Live Mannequin Visualization",
+            title: selectedCategoryName
+              ? `Detail ${selectedCategoryName}`
+              : "Preview Detail Desain",
+            subtitle: `${draft.specifications.fabric} · ${draft.specifications.colorName}`,
+            proportionMode: "spec" as const,
+            showMeasurementOverlay: false,
+          }
+        : currentStep === 3
+          ? {
+              stageBadge: "Dynamic Mannequin Scaling",
+              title: selectedCategoryName
+                ? `Proporsi Ukuran ${selectedCategoryName}`
+                : "Skala Proporsi Manekin",
+              subtitle: "Bentuk tubuh dan panjang busana menyesuaikan angka ukuran (cm)",
+              proportionMode: "measurement" as const,
+              showMeasurementOverlay: true,
+            }
+          : currentStep === 4
+            ? {
+                stageBadge: "Preview Desain Konfigurasi",
+                title: selectedCategoryName
+                  ? `${selectedCategoryName} Custom`
+                  : "Preview Desain Pelanggan",
+                subtitle: "Menampilkan desain, warna, dan proporsi yang sudah Anda pilih",
+                proportionMode: "measurement" as const,
+                showMeasurementOverlay: false,
+              }
+            : {
+                stageBadge: "Visualisasi Akhir Busana",
+                title: selectedCategoryName
+                  ? `Final ${selectedCategoryName}`
+                  : "Visualisasi Akhir",
+                subtitle: "Mencerminkan seluruh pilihan dari Tahap 1 hingga Tahap 4",
+                proportionMode: "measurement" as const,
+                showMeasurementOverlay: false,
+              };
+
+  const nextCtaLabel =
+    currentStep === 1
+      ? "Lanjutkan"
+      : currentStep === 2
+        ? "Lanjut ke Ukuran"
+        : currentStep === 3
+          ? "Lanjut ke Identitas"
+          : "Lanjut ke Ringkasan";
+
+  const activeCategoryConfig = getCategorySpecificationConfig(draft.categoryId);
+
+  const step1FooterNavigation = (
+    <div className="flex flex-col-reverse gap-3 border-t border-cocoa/12 pt-6 sm:flex-row sm:items-center sm:justify-between">
+      <div />
+      <button className={buttonClass("solid")} onClick={handleNext} type="button">
+        {nextCtaLabel}
+        <ArrowRight className="h-4 w-4 transition-transform duration-500 group-hover:translate-x-1" />
+      </button>
+    </div>
+  );
+
+  function handleQuickUpdateMeasurement(field: MeasurementTemplateField, value: string) {
+    setDraft((prev) => {
+      const nextMode =
+        prev.measurements.mode === "sample_garment" ? "manual" : prev.measurements.mode;
+      if (field.storageTarget === "standard" && field.standardKey) {
+        return {
+          ...prev,
+          measurements: {
+            ...prev.measurements,
+            mode: nextMode,
+            values: {
+              ...prev.measurements.values,
+              [field.standardKey]: value,
+            },
+          },
+        };
+      }
+      return {
+        ...prev,
+        measurements: {
+          ...prev.measurements,
+          mode: nextMode,
+          extraValues: {
+            ...(prev.measurements.extraValues ?? {}),
+            [field.key]: value,
+          },
+        },
+      };
+    });
+  }
+
+  const renderMannequin = (isStep1 = false) => (
+    <OrderMannequinPreview
+      activeMeasurementKey={activeMeasurementKey}
+      categoryId={draft.categoryId}
+      designSource={draft.designSource}
+      hideDetailSummary={isStep1}
+      measurementFieldsOverride={
+        currentStep === 3 ? activeCategoryConfig.measurementFields : undefined
+      }
+      measurements={draft.measurements}
+      onChipFeatureFocus={(specKey) => setActiveDetailSpecKey(specKey)}
+      onSelectCategoryQuick={handleSelectCategory}
+      onSelectMeasurementField={
+        currentStep === 3 ? (key) => setActiveMeasurementKey(key) : undefined
+      }
+      onUpdateMeasurementQuick={
+        currentStep === 3 ? handleQuickUpdateMeasurement : undefined
+      }
+      onUpdateSpecificationsQuick={(patch) =>
+        setDraft((prev) => ({
+          ...prev,
+          specifications: { ...prev.specifications, ...patch },
+        }))
+      }
+      proportionMode={mannequinMeta.proportionMode}
+      selectedCelmiraDesign={selectedCelmiraDesign}
+      showMeasurementOverlay={mannequinMeta.showMeasurementOverlay}
+      specifications={draft.specifications}
+      stageBadge={mannequinMeta.stageBadge}
+      subtitle={mannequinMeta.subtitle}
+      title={mannequinMeta.title}
+      uploadedPreviewAttachment={uploadedPreviewAttachment}
+    />
+  );
+
   return (
     <div>
-      <section className="shell pb-10 pt-12 sm:pt-16">
+      <section className="shell pb-8 pt-10 sm:pt-14">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div className="flex flex-col gap-3">
-            <p className="eyebrow">Pemesanan Custom</p>
-            <h1 className="text-balance text-[2.2rem] leading-[1.1] text-espresso sm:text-[2.9rem]">
-              Ajukan pesanan jahit Anda.
+          <div className="flex flex-col gap-2.5">
+            <p className="eyebrow">Pesanan (Custom)</p>
+            <h1 className="text-balance text-[2.1rem] leading-[1.1] text-espresso sm:text-[2.75rem]">
+              Buat Pesanan Jahit Anda.
             </h1>
             <p className="max-w-2xl text-sm leading-relaxed text-muted sm:text-[0.95rem]">
-              Susun kebutuhan busana Anda langkah demi langkah. Draft tersimpan otomatis di browser
-              perangkat ini sehingga Anda dapat melanjutkannya kapan saja.
+              Silakan ikuti 5 tahapan berikut dengan panduan visualisasi yang telah disediakan
+              untuk menyelesaikan pesanan jahitan Anda.
             </p>
           </div>
           <button
-            className="w-fit text-xs font-medium uppercase tracking-[0.14em] text-muted underline underline-offset-4 transition-colors hover:text-espresso"
+            className="w-fit cursor-pointer text-xs font-medium uppercase tracking-[0.14em] text-muted underline underline-offset-4 transition-colors hover:text-espresso"
             onClick={handleResetNewOrder}
             type="button"
           >
-            Mulai ulang draft
+            Buat Pesanan Baru
           </button>
         </div>
       </section>
@@ -423,167 +607,192 @@ export function CustomerBookingFlow() {
         }}
       />
 
-      <div className="shell py-10 sm:py-14">
-        <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-12">
-          <div>
-            {currentStep === 1 ? (
-              <StepCategoryDesign
-                draft={draft}
-                errors={errors}
-                onAddAttachments={(files: ReferenceAttachment[]) => {
-                  setErrors((prev) => {
-                    const next = { ...prev };
-                    delete next.attachments;
-                    return next;
-                  });
-                  setDraft((prev) => ({
-                    ...prev,
-                    attachments: [...prev.attachments, ...files],
-                  }));
-                }}
-                onChangeDesignSource={(designSource: DesignSourceType) => {
-                  setErrors({});
-                  setDraft((prev) => ({ ...prev, designSource }));
-                }}
-                onRemoveAttachment={(id) =>
-                  setDraft((prev) => ({
-                    ...prev,
-                    attachments: prev.attachments.filter((item) => item.id !== id),
-                  }))
-                }
-                onSelectCategory={handleSelectCategory}
-                onSelectCelmiraDesign={handleSelectCelmiraDesign}
-                onSelectStudioDesign={handleSelectStudioDesign}
-                onUpdateAttachmentNote={(id, note) =>
-                  setDraft((prev) => ({
-                    ...prev,
-                    attachments: prev.attachments.map((item) =>
-                      item.id === id ? { ...item, note } : item
-                    ),
-                  }))
-                }
-                onUpdateCustomTitle={(customDesignTitle) =>
-                  setDraft((prev) => ({ ...prev, customDesignTitle }))
-                }
-                savedDesigns={savedDesigns}
-              />
-            ) : null}
+      <div className="shell py-6 sm:py-10 lg:py-12">
+        {currentStep === 1 ? (
+          <StepCategoryDesign
+            draft={draft}
+            errors={errors}
+            footerNavigation={step1FooterNavigation}
+            mannequinNode={draft.categoryId ? renderMannequin(true) : undefined}
+            onAddAttachments={(files: ReferenceAttachment[]) => {
+              setErrors((prev) => {
+                const next = { ...prev };
+                delete next.attachments;
+                return next;
+              });
+              setDraft((prev) => ({
+                ...prev,
+                attachments: [...prev.attachments, ...files],
+              }));
+            }}
+            onChangeDesignSource={(designSource: DesignSourceType) => {
+              setErrors({});
+              setDraft((prev) => ({ ...prev, designSource }));
+            }}
+            onRemoveAttachment={(id) =>
+              setDraft((prev) => ({
+                ...prev,
+                attachments: prev.attachments.filter((item) => item.id !== id),
+              }))
+            }
+            onSelectCategory={handleSelectCategory}
+            onSelectCelmiraDesign={handleSelectCelmiraDesign}
+            onUpdateAttachmentNote={(id, note) =>
+              setDraft((prev) => ({
+                ...prev,
+                attachments: prev.attachments.map((item) =>
+                  item.id === id ? { ...item, note } : item
+                ),
+              }))
+            }
+            onUpdateCustomTitle={(customDesignTitle) =>
+              setDraft((prev) => ({ ...prev, customDesignTitle }))
+            }
+            savedDesigns={savedDesigns}
+          />
+        ) : (
+          <div className="grid gap-7 sm:gap-8 lg:grid-cols-[minmax(0,1fr)_22.5rem] lg:gap-10">
+            {/* Kolom Formulir: Di bawah manekin pada mobile/tablet, di sebelah kiri pada desktop */}
+            <div className="order-2 min-w-0 lg:order-1">
+              {currentStep === 2 ? (
+                <StepGarmentDetails
+                  activeSpecId={activeDetailSpecKey}
+                  draft={draft}
+                  errors={errors}
+                  onChange={(patch: Partial<GarmentSpecifications>) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      specifications: { ...prev.specifications, ...patch },
+                    }))
+                  }
+                  onSelectSpecId={setActiveDetailSpecKey}
+                  savedDesigns={savedDesigns}
+                />
+              ) : null}
 
-            {currentStep === 2 ? (
-              <StepGarmentDetails
-                errors={errors}
-                onChange={(patch: Partial<GarmentSpecifications>) =>
-                  setDraft((prev) => ({
-                    ...prev,
-                    specifications: { ...prev.specifications, ...patch },
-                  }))
-                }
-                specifications={draft.specifications}
-              />
-            ) : null}
+              {currentStep === 3 ? (
+                <StepMeasurements
+                  activeFieldKey={activeMeasurementKey}
+                  categoryId={draft.categoryId}
+                  errors={errors}
+                  measurements={draft.measurements}
+                  onApplyPreset={handleApplyMeasurementPreset}
+                  onChangeExtraValue={(key, value) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      measurements: {
+                        ...prev.measurements,
+                        extraValues: {
+                          ...(prev.measurements.extraValues ?? {}),
+                          [key]: value,
+                        },
+                      },
+                    }))
+                  }
+                  onChangeFitNote={(fitPreferenceNote) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      measurements: { ...prev.measurements, fitPreferenceNote },
+                    }))
+                  }
+                  onChangeMode={(mode: MeasurementInputMode) => {
+                    setErrors({});
+                    setDraft((prev) => ({
+                      ...prev,
+                      measurements: {
+                        ...prev.measurements,
+                        mode,
+                        templateId:
+                          prev.measurements.templateId ??
+                          getDefaultTemplateForCategory(prev.categoryId),
+                      },
+                    }));
+                  }}
+                  onChangeSampleNote={(sampleGarmentNote) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      measurements: { ...prev.measurements, sampleGarmentNote },
+                    }))
+                  }
+                  onChangeValue={(key: keyof MeasurementValues, value: string) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      measurements: {
+                        ...prev.measurements,
+                        values: { ...prev.measurements.values, [key]: value },
+                      },
+                    }))
+                  }
+                  onFocusField={setActiveMeasurementKey}
+                  onSelectProfile={(profile) => {
+                    setErrors({});
+                    setDraft((prev) => ({
+                      ...prev,
+                      measurements: {
+                        ...prev.measurements,
+                        mode: "profile",
+                        profileId: profile.id,
+                        profileName: profile.label,
+                        templateId: profile.templateId,
+                        values: { ...profile.values },
+                        extraValues: profile.extraValues ? { ...profile.extraValues } : undefined,
+                        fitPreferenceNote:
+                          prev.measurements.fitPreferenceNote || profile.notes || "",
+                      },
+                    }));
+                  }}
+                  profiles={measurementProfiles}
+                />
+              ) : null}
 
-            {currentStep === 3 ? (
-              <StepMeasurements
-                categoryId={draft.categoryId}
-                errors={errors}
-                measurements={draft.measurements}
-                onChangeFitNote={(fitPreferenceNote) =>
-                  setDraft((prev) => ({
-                    ...prev,
-                    measurements: { ...prev.measurements, fitPreferenceNote },
-                  }))
-                }
-                onChangeMode={(mode: MeasurementInputMode) => {
-                  setErrors({});
-                  setDraft((prev) => ({
-                    ...prev,
-                    measurements: { ...prev.measurements, mode },
-                  }));
-                }}
-                onChangeSampleNote={(sampleGarmentNote) =>
-                  setDraft((prev) => ({
-                    ...prev,
-                    measurements: { ...prev.measurements, sampleGarmentNote },
-                  }))
-                }
-                onChangeValue={(key: keyof MeasurementValues, value: string) =>
-                  setDraft((prev) => ({
-                    ...prev,
-                    measurements: {
-                      ...prev.measurements,
-                      values: { ...prev.measurements.values, [key]: value },
-                    },
-                  }))
-                }
-                onSelectProfile={(profile) => {
-                  setErrors({});
-                  setDraft((prev) => ({
-                    ...prev,
-                    measurements: {
-                      ...prev.measurements,
-                      mode: "profile",
-                      profileId: profile.id,
-                      profileName: profile.label,
-                      templateId: profile.templateId,
-                      values: { ...profile.values },
-                      extraValues: profile.extraValues ? { ...profile.extraValues } : undefined,
-                      fitPreferenceNote:
-                        prev.measurements.fitPreferenceNote || profile.notes || "",
-                    },
-                  }));
-                }}
-                profiles={measurementProfiles}
-              />
-            ) : null}
+              {currentStep === 4 ? (
+                <StepCustomerDelivery
+                  draft={draft}
+                  errors={errors}
+                  onChangeCustomer={(patch: Partial<CustomerIdentity>) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      customer: { ...prev.customer, ...patch },
+                    }))
+                  }
+                  onChangeDelivery={(patch: Partial<DeliveryDetails>) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      delivery: { ...prev.delivery, ...patch },
+                    }))
+                  }
+                  onChangeTargetDate={(targetDate) => setDraft((prev) => ({ ...prev, targetDate }))}
+                  productionSchedule={productionSchedule}
+                  savedDesigns={savedDesigns}
+                />
+              ) : null}
 
-            {currentStep === 4 ? (
-              <StepCustomerDelivery
-                categoryId={draft.categoryId}
-                customer={draft.customer}
-                delivery={draft.delivery}
-                errors={errors}
-                onChangeCustomer={(patch: Partial<CustomerIdentity>) =>
-                  setDraft((prev) => ({
-                    ...prev,
-                    customer: { ...prev.customer, ...patch },
-                  }))
-                }
-                onChangeDelivery={(patch: Partial<DeliveryDetails>) =>
-                  setDraft((prev) => ({
-                    ...prev,
-                    delivery: { ...prev.delivery, ...patch },
-                  }))
-                }
-                onChangeTargetDate={(targetDate) => setDraft((prev) => ({ ...prev, targetDate }))}
-                productionSchedule={productionSchedule}
-                targetDate={draft.targetDate}
-              />
-            ) : null}
+              {currentStep === 5 ? (
+                <StepOrderReview
+                  draft={draft}
+                  errors={errors}
+                  onJumpToStep={(step) => {
+                    setErrors({});
+                    setCurrentStep(step);
+                  }}
+                  onToggleAgreed={(agreedToTerms) =>
+                    setDraft((prev) => ({ ...prev, agreedToTerms }))
+                  }
+                  savedDesigns={savedDesigns}
+                />
+              ) : null}
 
-            {currentStep === 5 ? (
-              <StepOrderReview
-                draft={draft}
-                errors={errors}
-                onJumpToStep={(step) => {
-                  setErrors({});
-                  setCurrentStep(step);
-                }}
-                onToggleAgreed={(agreedToTerms) =>
-                  setDraft((prev) => ({ ...prev, agreedToTerms }))
-                }
-                savedDesigns={savedDesigns}
-              />
-            ) : null}
+              {submitError ? (
+                <div
+                  className="mt-6 rounded-2xl border border-red-800/20 bg-red-50 px-4 py-3 text-xs font-medium text-red-900"
+                  role="alert"
+                >
+                  {submitError}
+                </div>
+              ) : null}
 
-            {submitError ? (
-              <div className="mt-6 rounded-2xl border border-red-800/20 bg-red-50 px-4 py-3 text-xs font-medium text-red-900">
-                {submitError}
-              </div>
-            ) : null}
-
-            {/* Navigasi Bawah */}
-            <div className="mt-10 flex flex-col-reverse gap-3 border-t border-cocoa/12 pt-6 sm:flex-row sm:items-center sm:justify-between">
-              {currentStep > 1 ? (
+              {/* Navigasi Bawah */}
+              <div className="mt-8 flex flex-col-reverse gap-3 border-t border-cocoa/12 pt-6 sm:flex-row sm:items-center sm:justify-between">
                 <button
                   className={buttonClass("outline")}
                   disabled={isSubmitting}
@@ -593,32 +802,189 @@ export function CustomerBookingFlow() {
                   <ArrowLeft className="h-4 w-4" />
                   Kembali
                 </button>
-              ) : (
-                <div />
-              )}
 
-              {currentStep < 5 ? (
-                <button className={buttonClass("solid")} onClick={handleNext} type="button">
-                  Lanjut ke Langkah {currentStep + 1}
-                  <ArrowRight className="h-4 w-4 transition-transform duration-500 group-hover:translate-x-1" />
-                </button>
-              ) : (
-                <button
-                  className={buttonClass("solid")}
-                  disabled={isSubmitting}
-                  onClick={() => void handleSubmit()}
-                  type="button"
-                >
-                  {isSubmitting ? "Mengirim Pesanan..." : "Ajukan Pesanan Custom"}
-                  <ArrowRight className="h-4 w-4 transition-transform duration-500 group-hover:translate-x-1" />
-                </button>
-              )}
+                {currentStep < 5 ? (
+                  <button className={buttonClass("solid")} onClick={handleNext} type="button">
+                    {nextCtaLabel}
+                    <ArrowRight className="h-4 w-4 transition-transform duration-500 group-hover:translate-x-1" />
+                  </button>
+                ) : (
+                  <button
+                    className={buttonClass("solid")}
+                    disabled={isSubmitting}
+                    onClick={() => void handleSubmit()}
+                    type="button"
+                  >
+                    {isSubmitting ? "Mengajukan Pesanan..." : "Ajukan Pesanan Custom"}
+                    <ArrowRight className="h-4 w-4 transition-transform duration-500 group-hover:translate-x-1" />
+                  </button>
+                )}
+              </div>
             </div>
-          </div>
 
-          <BookingSummarySidebar draft={draft} savedDesigns={savedDesigns} />
-        </div>
+            {/* Kolom Kanan: Visualisasi Manekin Terintegrasi */}
+            {renderMannequin(false)}
+          </div>
+        )}
+
+        {currentStep === 1 && categorySwitchNotice ? (
+          <div
+            className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-cocoa/20 bg-cream/65 px-4 py-3 text-xs text-espresso"
+            role="status"
+          >
+            <span>{categorySwitchNotice}</span>
+            <button
+              className="cursor-pointer font-medium text-cocoa underline underline-offset-4 hover:text-espresso"
+              onClick={() => setCategorySwitchNotice(null)}
+              type="button"
+            >
+              Tutup
+            </button>
+          </div>
+        ) : null}
       </div>
+
+      {/* Modal Konfirmasi Pengajuan Pesanan Custom */}
+      {submissionModal ? (
+        <div
+          aria-labelledby="order-submission-modal-title"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-espresso/55 p-4 backdrop-blur-xs"
+          role="dialog"
+        >
+          <div className="w-full max-w-lg rounded-[1.75rem] border border-cocoa/20 bg-ivory p-6 shadow-xl sm:p-7">
+            {submissionModal.status === "submitting" ? (
+              <div className="flex flex-col gap-3 text-center">
+                <p className="text-[0.625rem] font-semibold uppercase tracking-[0.2em] text-cocoa">
+                  Mengirim Pengajuan
+                </p>
+                <h2
+                  className="font-[family-name:var(--font-display)] text-2xl text-espresso"
+                  id="order-submission-modal-title"
+                >
+                  Pesanan custom sedang diajukan...
+                </h2>
+                <p className="text-sm leading-relaxed text-muted">
+                  Mohon tunggu sebentar sementara sistem menyimpan rincian busana, ukuran, dan
+                  referensi Anda untuk pemeriksaan pihak Celmira.
+                </p>
+              </div>
+            ) : null}
+
+            {submissionModal.status === "error" ? (
+              <div className="flex flex-col gap-4">
+                <div>
+                  <p className="text-[0.625rem] font-semibold uppercase tracking-[0.2em] text-rose">
+                    Pengajuan Belum Tersimpan
+                  </p>
+                  <h2
+                    className="mt-1 font-[family-name:var(--font-display)] text-2xl text-espresso"
+                    id="order-submission-modal-title"
+                  >
+                    Pengajuan pesanan gagal dikirim
+                  </h2>
+                  <p className="mt-2 rounded-xl border border-rose/35 bg-cream/60 p-3 text-sm text-espresso">
+                    {submissionModal.message}
+                  </p>
+                </div>
+                <div className="flex flex-wrap justify-end gap-3">
+                  <button
+                    className={buttonClass("outline")}
+                    onClick={() => setSubmissionModal(null)}
+                    type="button"
+                  >
+                    Periksa Data
+                  </button>
+                  <button
+                    className={buttonClass("solid")}
+                    onClick={() => void handleSubmit()}
+                    type="button"
+                  >
+                    Coba Ajukan Lagi
+                  </button>
+                </div>
+              </div>
+            ) : null}
+
+            {submissionModal.status === "success" ? (
+              <div className="flex flex-col gap-5">
+                <div className="flex items-start gap-3">
+                  <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-espresso text-ivory">
+                    <CheckIcon className="h-5 w-5" />
+                  </span>
+                  <div>
+                    <p className="text-[0.625rem] font-semibold uppercase tracking-[0.2em] text-cocoa">
+                      Pengajuan Tersimpan
+                    </p>
+                    <h2
+                      className="mt-0.5 font-[family-name:var(--font-display)] text-2xl text-espresso"
+                      id="order-submission-modal-title"
+                    >
+                      Pesanan Custom Berhasil Diajukan
+                    </h2>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-cocoa/15 bg-cream/55 p-4 text-sm">
+                  <div className="flex flex-wrap items-baseline justify-between gap-3">
+                    <div>
+                      <p className="text-[0.625rem] uppercase tracking-[0.14em] text-muted">
+                        Kode Referensi Pesanan
+                      </p>
+                      <p className="font-[family-name:var(--font-display)] text-xl font-semibold text-espresso">
+                        {submissionModal.order.orderCode}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[0.625rem] uppercase tracking-[0.14em] text-muted">
+                        Kode Akses
+                      </p>
+                      <p className="font-mono text-base font-semibold tracking-[0.14em] text-cocoa">
+                        {submissionModal.order.trackingAccessCode}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-2 text-xs leading-relaxed text-muted sm:text-sm">
+                  <p>
+                    Pesanan Anda akan melalui{" "}
+                    <strong className="font-semibold text-espresso">
+                      proses pemeriksaan dan konfirmasi harga penawaran
+                    </strong>{" "}
+                    oleh pihak Celmira sebelum tahap pembayaran DP 50%.
+                  </p>
+                  <p>
+                    Anda dapat memantau perkembangan pemeriksaan, penawaran, dan status pesanan
+                    melalui <strong className="font-semibold text-espresso">menu pemantauan pesanan (Lacak Pesanan)</strong>.
+                  </p>
+                </div>
+
+                <div className="flex flex-col gap-2.5 sm:flex-row sm:justify-end">
+                  <button
+                    className={buttonClass("outline")}
+                    onClick={() => {
+                      setSubmittedOrder(submissionModal.order);
+                      setSubmissionModal(null);
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                    type="button"
+                  >
+                    Lihat Ringkasan Bukti
+                  </button>
+                  <Link
+                    className={buttonClass("solid")}
+                    href={`/track?code=${encodeURIComponent(submissionModal.order.orderCode)}`}
+                  >
+                    Buka Menu Pemantauan Pesanan
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                </div>
+              </div>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

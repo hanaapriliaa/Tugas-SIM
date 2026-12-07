@@ -1,305 +1,660 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import { SleeveIllustrationIcon } from "@/components/orders/OrderMannequinPreview";
 import {
-  buttonOptions,
-  collarOptions,
+  ResponsiveSpecPanel,
+  type SpecPanelItem,
+} from "@/components/orders/ResponsiveSpecPanel";
+import { CheckIcon } from "@/components/ui/icons";
+import {
+  celmiraDesignReferences,
   colorPaletteOptions,
-  embroideryOptions,
-  fabricOptions,
-  laceOptions,
-  lengthOptions,
-  sleeveOptions,
-  zipperOptions,
+  getCategoryById,
 } from "@/lib/booking-options";
-import type { GarmentSpecifications } from "@/lib/types/tailor";
+import { getCategorySpecificationConfig } from "@/lib/category-specifications";
+import type {
+  DesignStudioSavedConfig,
+  GarmentSpecifications,
+  OrderDraft,
+} from "@/lib/types/tailor";
 
 type StepGarmentDetailsProps = {
-  specifications: GarmentSpecifications;
+  draft: OrderDraft;
+  savedDesigns: DesignStudioSavedConfig[];
   errors: Record<string, string>;
+  activeSpecId?: string | null;
+  onSelectSpecId?: (id: string | null) => void;
   onChange: (patch: Partial<GarmentSpecifications>) => void;
 };
 
-function OptionGroup({
-  id,
-  label,
-  options,
-  value,
-  error,
-  onSelect,
-}: {
-  id: string;
-  label: string;
-  options: readonly string[];
-  value: string;
-  error?: string;
-  onSelect: (value: string) => void;
-}) {
-  return (
-    <div className="flex flex-col gap-2.5">
-      <label className="text-xs font-semibold uppercase tracking-[0.16em] text-cocoa" htmlFor={id}>
-        {label}
-      </label>
-      <div className="flex flex-wrap gap-2" id={id}>
-        {options.map((option) => {
-          const active = value === option;
-          return (
-            <button
-              aria-pressed={active}
-              className={`cursor-pointer rounded-full border px-4 py-2 text-xs transition-all duration-300 ${
-                active
-                  ? "border-espresso bg-espresso text-ivory"
-                  : "border-cocoa/20 bg-ivory text-espresso hover:border-cocoa/50 hover:bg-cream/60"
-              }`}
-              key={option}
-              onClick={() => onSelect(option)}
-              type="button"
-            >
-              {option}
-            </button>
-          );
-        })}
-      </div>
-      {error ? (
-        <p className="text-xs text-espresso" role="alert">
-          {error}
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
 export function StepGarmentDetails({
-  specifications,
+  draft,
+  savedDesigns,
   errors,
+  activeSpecId: controlledActiveSpecId,
+  onSelectSpecId,
   onChange,
 }: StepGarmentDetailsProps) {
+  const [internalActiveSpecId, setInternalActiveSpecId] = useState<string | null>("fabric");
+  const activeSpecId =
+    controlledActiveSpecId !== undefined ? controlledActiveSpecId : internalActiveSpecId;
+  const setActiveSpecId = (id: string | null) => {
+    setInternalActiveSpecId(id);
+    onSelectSpecId?.(id);
+  };
+  const config = getCategorySpecificationConfig(draft.categoryId);
+  const { details } = config;
+  const specifications = draft.specifications;
+
+  const category = getCategoryById(draft.categoryId);
+  const celmiraRef = celmiraDesignReferences.find(
+    (item) => item.id === draft.selectedCelmiraDesignId
+  );
+  const studioRef = savedDesigns.find((item) => item.id === draft.selectedStudioDesignId);
+
+  const designLabel =
+    draft.designSource === "celmira"
+      ? celmiraRef?.title ?? "Koleksi Celmira"
+      : draft.designSource === "design-studio"
+        ? studioRef?.title ?? "Rancangan Terpilih"
+        : draft.customDesignTitle.trim() || "Desain Custom Pelanggan";
+
+  const finishingParts = [
+    details.supportsLace ? specifications.laceDetail : null,
+    details.supportsEmbroidery ? specifications.embroideryDetail : null,
+    details.supportsButtons ? specifications.buttonStyle : null,
+    details.supportsZipper ? specifications.zipperStyle : null,
+  ]
+    .filter((v): v is string => Boolean(v))
+    .filter((v) => !v.startsWith("Tanpa"));
+
+  const finishingValue =
+    finishingParts.length > 0
+      ? finishingParts.slice(0, 2).join(" · ")
+      : specifications.notes.trim()
+        ? "Catatan khusus penjahit"
+        : "Standar rapi Celmira";
+
+  const specItems: SpecPanelItem[] = [
+    {
+      id: "fabric",
+      label: "Kain / Material",
+      value: specifications.fabric || "Belum dipilih",
+      completed: Boolean(specifications.fabric.trim()),
+      hasError: Boolean(errors.fabric),
+    },
+    {
+      id: "color",
+      label: "Warna",
+      value: specifications.colorName || "Belum dipilih",
+      colorHex: specifications.colorHex || "#d9bdb2",
+      completed: Boolean(specifications.colorName.trim()),
+      hasError: Boolean(errors.colorName),
+    },
+    {
+      id: "motif",
+      label: "Motif",
+      value: specifications.motif || details.motifs[0]?.label || "Polos",
+      completed: Boolean(specifications.motif || details.motifs[0]),
+    },
+    {
+      id: "sleeve",
+      label: details.sleeveSectionLabel,
+      value: specifications.sleeveStyle || "Belum dipilih",
+      completed: Boolean(specifications.sleeveStyle.trim()),
+      hasError: Boolean(errors.sleeveStyle),
+    },
+    ...(details.supportsCollar
+      ? [
+          {
+            id: "collar",
+            label: "Model Kerah",
+            value: specifications.collarStyle || "Belum dipilih",
+            completed: Boolean(specifications.collarStyle.trim()),
+            hasError: Boolean(errors.collarStyle),
+          } satisfies SpecPanelItem,
+        ]
+      : []),
+    {
+      id: "length",
+      label: "Panjang Busana",
+      value: specifications.lengthOption || "Belum dipilih",
+      completed: Boolean(specifications.lengthOption.trim()),
+      hasError: Boolean(errors.lengthOption),
+    },
+    {
+      id: "finishing",
+      label: "Finishing & Pelengkap",
+      value: finishingValue,
+      completed: true,
+    },
+  ];
+
+  // Bila kategori berganti dan tab aktif sebelumnya tidak ada (mis. Model Kerah pada Mukena),
+  // pastikan tab kembali ke opsi valid yang tersedia.
+  useEffect(() => {
+    if (activeSpecId && !specItems.some((item) => item.id === activeSpecId)) {
+      setActiveSpecId(specItems[0]?.id ?? "fabric");
+    }
+  }, [draft.categoryId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function renderSpecDetail(item: SpecPanelItem) {
+    switch (item.id) {
+      case "fabric":
+        return (
+          <div className="flex flex-col gap-4">
+            <div>
+              <h3 className="font-[family-name:var(--font-display)] text-lg text-espresso">
+                Kain &amp; Material ({category?.name ?? "Busana"})
+              </h3>
+              <p className="mt-0.5 text-xs text-muted">
+                Pilihan bahan berikut disesuaikan dengan karakteristik {category?.name ?? "busana"}.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" id="spec-fabric">
+              {details.fabrics.map((fabric) => {
+                const active = specifications.fabric === fabric.value;
+                return (
+                  <button
+                    aria-pressed={active}
+                    className={`flex cursor-pointer flex-col justify-between gap-1 rounded-xl border p-3.5 text-left transition-all ${
+                      active
+                        ? "border-espresso bg-espresso text-ivory shadow-xs"
+                        : "border-cocoa/18 bg-ivory text-espresso hover:border-cocoa/45"
+                    }`}
+                    key={fabric.value}
+                    onClick={() => onChange({ fabric: fabric.value })}
+                    type="button"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold">{fabric.label}</span>
+                      {active ? <CheckIcon className="h-3.5 w-3.5 shrink-0" /> : null}
+                    </div>
+                    {fabric.description ? (
+                      <span
+                        className={`text-[0.6875rem] leading-snug ${
+                          active ? "text-ivory/80" : "text-muted"
+                        }`}
+                      >
+                        {fabric.description}
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+
+            {errors.fabric ? (
+              <p className="text-xs text-espresso" role="alert">
+                {errors.fabric}
+              </p>
+            ) : null}
+
+            <div>
+              <label className="block text-xs font-medium text-muted" htmlFor="spec-fabric-note">
+                Catatan kain tambahan (opsional)
+              </label>
+              <input
+                className="mt-1.5 w-full rounded-xl border border-cocoa/20 bg-ivory px-3.5 py-2 text-sm text-espresso placeholder:text-muted/60 focus:border-espresso focus:outline-none"
+                id="spec-fabric-note"
+                onChange={(e) => onChange({ customFabricNote: e.target.value })}
+                placeholder="Contoh: Detail bahan khusus atau kain bawa sendiri"
+                type="text"
+                value={specifications.customFabricNote}
+              />
+            </div>
+          </div>
+        );
+
+      case "color":
+        return (
+          <div className="flex flex-col gap-4">
+            <div>
+              <h3 className="font-[family-name:var(--font-display)] text-lg text-espresso">
+                Pilih Warna Utama
+              </h3>
+              <p className="mt-0.5 text-xs text-muted">
+                Warna pilihan langsung diterapkan pada manekin secara real-time.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {colorPaletteOptions.map((swatch) => {
+                const active =
+                  specifications.colorName.toLowerCase() === swatch.name.toLowerCase();
+                return (
+                  <button
+                    aria-label={swatch.name}
+                    aria-pressed={active}
+                    className={`flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-xs transition-all ${
+                      active
+                        ? "border-espresso bg-espresso text-ivory shadow-xs"
+                        : "border-cocoa/20 bg-ivory text-espresso hover:border-cocoa/50"
+                    }`}
+                    key={swatch.name}
+                    onClick={() => onChange({ colorName: swatch.name, colorHex: swatch.hex })}
+                    type="button"
+                  >
+                    <span
+                      className="h-4 w-4 rounded-full border border-cocoa/25"
+                      style={{ backgroundColor: swatch.hex }}
+                    />
+                    {swatch.name}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+              <div>
+                <label className="block text-xs font-medium text-muted" htmlFor="spec-color-name">
+                  Nama warna atau catatan warna khusus
+                </label>
+                <input
+                  aria-invalid={Boolean(errors.colorName)}
+                  className="mt-1.5 w-full rounded-xl border border-cocoa/20 bg-ivory px-3.5 py-2 text-sm text-espresso placeholder:text-muted/60 focus:border-espresso focus:outline-none"
+                  id="spec-color-name"
+                  onChange={(e) => onChange({ colorName: e.target.value })}
+                  placeholder="Contoh: Merah Marun, Dusty Rose, Emerald"
+                  type="text"
+                  value={specifications.colorName}
+                />
+              </div>
+              <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-cocoa/20 bg-ivory px-3 py-2 text-xs text-muted">
+                <span>Swatch</span>
+                <input
+                  aria-label="Pilih warna acuan"
+                  className="h-7 w-9 cursor-pointer border-0 bg-transparent p-0"
+                  onChange={(e) => onChange({ colorHex: e.target.value })}
+                  type="color"
+                  value={specifications.colorHex || "#d9bdb2"}
+                />
+              </label>
+            </div>
+            {errors.colorName ? (
+              <p className="text-xs text-espresso" role="alert">
+                {errors.colorName}
+              </p>
+            ) : null}
+          </div>
+        );
+
+      case "motif":
+        return (
+          <div className="flex flex-col gap-4">
+            <div>
+              <h3 className="font-[family-name:var(--font-display)] text-lg text-espresso">
+                Pilihan Motif ({category?.name ?? "Busana"})
+              </h3>
+              <p className="mt-0.5 text-xs text-muted">
+                Tampilan motif langsung terlihat pada visualisasi manekin.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {details.motifs.map((motifOpt) => {
+                const active = (specifications.motif ?? "") === motifOpt.value;
+                return (
+                  <button
+                    aria-pressed={active}
+                    className={`flex cursor-pointer items-center justify-between gap-2 rounded-xl border p-3.5 text-left text-xs transition-all ${
+                      active
+                        ? "border-espresso bg-espresso text-ivory shadow-xs"
+                        : "border-cocoa/18 bg-ivory text-espresso hover:border-cocoa/45"
+                    }`}
+                    key={motifOpt.value}
+                    onClick={() => onChange({ motif: motifOpt.value })}
+                    type="button"
+                  >
+                    <span className="font-semibold">{motifOpt.label}</span>
+                    {active ? <CheckIcon className="h-3.5 w-3.5 shrink-0" /> : null}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        );
+
+      case "sleeve":
+        return (
+          <div className="flex flex-col gap-4">
+            <div>
+              <h3 className="font-[family-name:var(--font-display)] text-lg text-espresso">
+                {details.sleeveSectionLabel}
+              </h3>
+              <p className="mt-0.5 text-xs text-muted">{details.sleeveSectionDescription}</p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2" id="spec-sleeve">
+              {details.sleeves.map((sleeveOpt) => {
+                const active = specifications.sleeveStyle === sleeveOpt.value;
+                return (
+                  <button
+                    aria-pressed={active}
+                    className={`flex cursor-pointer items-center gap-3 rounded-xl border p-2.5 text-left transition-all ${
+                      active
+                        ? "border-espresso bg-espresso text-ivory shadow-xs"
+                        : "border-cocoa/18 bg-ivory text-espresso hover:border-cocoa/45"
+                    }`}
+                    key={sleeveOpt.value}
+                    onClick={() => onChange({ sleeveStyle: sleeveOpt.value })}
+                    type="button"
+                  >
+                    <SleeveIllustrationIcon variant={sleeveOpt.visualKey} />
+                    <span className="min-w-0 flex-1 text-xs font-semibold leading-snug">
+                      {sleeveOpt.label}
+                    </span>
+                    {active ? <CheckIcon className="h-3.5 w-3.5 shrink-0" /> : null}
+                  </button>
+                );
+              })}
+            </div>
+            {errors.sleeveStyle ? (
+              <p className="text-xs text-espresso" role="alert">
+                {errors.sleeveStyle}
+              </p>
+            ) : null}
+          </div>
+        );
+
+      case "collar":
+        return (
+          <div className="flex flex-col gap-4">
+            <div>
+              <h3 className="font-[family-name:var(--font-display)] text-lg text-espresso">
+                Model Kerah
+              </h3>
+              <p className="mt-0.5 text-xs text-muted">
+                Sesuaikan bentuk garis leher dan kerah untuk {category?.name ?? "busana"}.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" id="spec-collar">
+              {details.collars.map((collar) => {
+                const active = specifications.collarStyle === collar.value;
+                return (
+                  <button
+                    aria-pressed={active}
+                    className={`flex cursor-pointer flex-col gap-1 rounded-xl border p-3.5 text-left transition-all ${
+                      active
+                        ? "border-espresso bg-espresso text-ivory shadow-xs"
+                        : "border-cocoa/18 bg-ivory text-espresso hover:border-cocoa/45"
+                    }`}
+                    key={collar.value}
+                    onClick={() => onChange({ collarStyle: collar.value })}
+                    type="button"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold">{collar.label}</span>
+                      {active ? <CheckIcon className="h-3.5 w-3.5 shrink-0" /> : null}
+                    </div>
+                    {collar.description ? (
+                      <span
+                        className={`text-[0.6875rem] ${
+                          active ? "text-ivory/80" : "text-muted"
+                        }`}
+                      >
+                        {collar.description}
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+            {errors.collarStyle ? (
+              <p className="text-xs text-espresso" role="alert">
+                {errors.collarStyle}
+              </p>
+            ) : null}
+          </div>
+        );
+
+      case "length":
+        return (
+          <div className="flex flex-col gap-4">
+            <div>
+              <h3 className="font-[family-name:var(--font-display)] text-lg text-espresso">
+                Panjang Busana
+              </h3>
+              <p className="mt-0.5 text-xs text-muted">
+                Pilih proporsi jatuhan panjang busana pada manekin.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" id="spec-length">
+              {details.lengths.map((lenOpt) => {
+                const active = specifications.lengthOption === lenOpt.value;
+                return (
+                  <button
+                    aria-pressed={active}
+                    className={`flex cursor-pointer flex-col gap-1 rounded-xl border p-3.5 text-left transition-all ${
+                      active
+                        ? "border-espresso bg-espresso text-ivory shadow-xs"
+                        : "border-cocoa/18 bg-ivory text-espresso hover:border-cocoa/45"
+                    }`}
+                    key={lenOpt.value}
+                    onClick={() => onChange({ lengthOption: lenOpt.value })}
+                    type="button"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold">{lenOpt.label}</span>
+                      {active ? <CheckIcon className="h-3.5 w-3.5 shrink-0" /> : null}
+                    </div>
+                    {lenOpt.description ? (
+                      <span
+                        className={`text-[0.6875rem] ${
+                          active ? "text-ivory/80" : "text-muted"
+                        }`}
+                      >
+                        {lenOpt.description}
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+            {errors.lengthOption ? (
+              <p className="text-xs text-espresso" role="alert">
+                {errors.lengthOption}
+              </p>
+            ) : null}
+          </div>
+        );
+
+      case "finishing":
+      default:
+        return (
+          <div className="flex flex-col gap-4">
+            <div>
+              <h3 className="font-[family-name:var(--font-display)] text-lg text-espresso">
+                Finishing &amp; Pelengkap
+              </h3>
+              <p className="mt-0.5 text-xs text-muted">
+                Detail pelengkap berikut hanya menampilkan opsi yang relevan untuk{" "}
+                {category?.name ?? "kategori ini"}.
+              </p>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              {details.supportsLace ? (
+                <div>
+                  <label className="block text-xs font-medium text-espresso" htmlFor="spec-lace">
+                    Renda / Aksen Lace
+                  </label>
+                  <select
+                    className="mt-1.5 w-full rounded-xl border border-cocoa/25 bg-ivory px-3.5 py-2.5 text-sm text-espresso focus:border-espresso focus:outline-none"
+                    id="spec-lace"
+                    onChange={(e) => onChange({ laceDetail: e.target.value })}
+                    value={specifications.laceDetail}
+                  >
+                    {details.laceOptions.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : null}
+
+              {details.supportsEmbroidery ? (
+                <div>
+                  <label
+                    className="block text-xs font-medium text-espresso"
+                    htmlFor="spec-embroidery"
+                  >
+                    Bordir / Payet
+                  </label>
+                  <select
+                    className="mt-1.5 w-full rounded-xl border border-cocoa/25 bg-ivory px-3.5 py-2.5 text-sm text-espresso focus:border-espresso focus:outline-none"
+                    id="spec-embroidery"
+                    onChange={(e) => onChange({ embroideryDetail: e.target.value })}
+                    value={specifications.embroideryDetail}
+                  >
+                    {details.embroideryOptions.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : null}
+
+              {details.supportsButtons ? (
+                <div>
+                  <label className="block text-xs font-medium text-espresso" htmlFor="spec-buttons">
+                    Model Kancing
+                  </label>
+                  <select
+                    className="mt-1.5 w-full rounded-xl border border-cocoa/25 bg-ivory px-3.5 py-2.5 text-sm text-espresso focus:border-espresso focus:outline-none"
+                    id="spec-buttons"
+                    onChange={(e) => onChange({ buttonStyle: e.target.value })}
+                    value={specifications.buttonStyle}
+                  >
+                    {details.buttonOptions.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : null}
+
+              {details.supportsZipper ? (
+                <div>
+                  <label className="block text-xs font-medium text-espresso" htmlFor="spec-zipper">
+                    Model Resleting
+                  </label>
+                  <select
+                    className="mt-1.5 w-full rounded-xl border border-cocoa/25 bg-ivory px-3.5 py-2.5 text-sm text-espresso focus:border-espresso focus:outline-none"
+                    id="spec-zipper"
+                    onChange={(e) => onChange({ zipperStyle: e.target.value })}
+                    value={specifications.zipperStyle}
+                  >
+                    {details.zipperOptions.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : null}
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-espresso" htmlFor="spec-notes">
+                Catatan Khusus &amp; Pelengkap (Opsional)
+              </label>
+              <textarea
+                className="mt-1.5 min-h-[4.5rem] w-full rounded-xl border border-cocoa/25 bg-ivory px-3.5 py-2.5 text-sm text-espresso placeholder:text-muted/60 focus:border-espresso focus:outline-none"
+                id="spec-notes"
+                onChange={(e) => onChange({ notes: e.target.value })}
+                placeholder="Contoh: Tambah saku dalam, lapis furing penuh, atau penyesuaian manset."
+                value={specifications.notes}
+              />
+            </div>
+          </div>
+        );
+    }
+  }
+
   return (
-    <div className="flex flex-col gap-8">
-      <div className="flex flex-col gap-2">
-        <p className="eyebrow">Langkah 2</p>
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-1.5">
+        <p className="eyebrow">Tahap 02 · Detail Desain</p>
         <h2 className="text-2xl text-espresso sm:text-[1.75rem]">
-          Detail kain, warna, potongan &amp; finishing
+          Lengkapi Detail Desain
         </h2>
         <p className="text-sm leading-relaxed text-muted">
-          Sesuaikan bahan, warna, lengan, kerah, panjang, hingga detail renda, bordir, kancing, dan
-          resleting. Semua detail akan dikonfirmasi kembali bersama tim Celmira.
+          Klik setiap kelompok spesifikasi di bawah untuk mengatur kain, warna, motif, lengan,
+          panjang, dan finishing. Perubahan langsung terlihat pada manekin.
         </p>
       </div>
 
-      {/* Jenis Kain */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-cocoa/12 bg-cream/35 p-5">
-        <OptionGroup
-          error={errors.fabric}
-          id="spec-fabric"
-          label="Pilihan Kain *"
-          onSelect={(fabric) => onChange({ fabric })}
-          options={fabricOptions}
-          value={specifications.fabric}
-        />
+      {/* Interactive Specification Panel (Desktop: Side Panel | Mobile: Accordion) */}
+      <ResponsiveSpecPanel
+        activeId={activeSpecId}
+        items={specItems}
+        onSelect={setActiveSpecId}
+        renderDetail={renderSpecDetail}
+        title="Kelompok spesifikasi detail desain"
+      />
 
-        <div>
-          <label className="block text-xs font-medium text-muted" htmlFor="spec-fabric-note">
-            Catatan kain tambahan (opsional — misal nama bahan khusus atau kain bawa sendiri)
-          </label>
-          <input
-            className="mt-1.5 w-full rounded-xl border border-cocoa/20 bg-ivory px-3.5 py-2.5 text-sm text-espresso placeholder:text-muted/60 focus:border-espresso focus:outline-none"
-            id="spec-fabric-note"
-            onChange={(e) => onChange({ customFabricNote: e.target.value })}
-            placeholder="Contoh: Brokat tile mutiara + furing maxmara adem"
-            type="text"
-            value={specifications.customFabricNote}
+      {/* Ringkasan Detail Desain Terkini */}
+      <section
+        aria-labelledby="step2-live-summary"
+        className="rounded-2xl border border-cocoa/15 bg-cream/60 p-5"
+      >
+        <div className="flex items-center justify-between gap-3 border-b border-cocoa/12 pb-3">
+          <div>
+            <p
+              className="text-[0.625rem] font-semibold uppercase tracking-[0.18em] text-cocoa"
+              id="step2-live-summary"
+            >
+              Ringkasan Detail Desain
+            </p>
+            <p className="mt-0.5 text-xs text-muted">
+              {category?.name ?? "Busana Custom"} · {designLabel}
+            </p>
+          </div>
+          <span
+            className="h-5 w-5 shrink-0 rounded-full border border-cocoa/25"
+            style={{ backgroundColor: specifications.colorHex || "#d9bdb2" }}
+            title={specifications.colorName}
           />
         </div>
-      </div>
 
-      {/* Warna */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-cocoa/12 bg-cream/35 p-5">
-        <span className="text-xs font-semibold uppercase tracking-[0.16em] text-cocoa">
-          Warna Utama *
-        </span>
-        <div className="flex flex-wrap items-center gap-3">
-          {colorPaletteOptions.map((swatch) => {
-            const active =
-              specifications.colorName.toLowerCase() === swatch.name.toLowerCase();
-            return (
-              <button
-                aria-label={swatch.name}
-                aria-pressed={active}
-                className={`flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-xs transition-all ${
-                  active
-                    ? "border-espresso bg-espresso text-ivory"
-                    : "border-cocoa/20 bg-ivory text-espresso hover:border-cocoa/50"
-                }`}
-                key={swatch.name}
-                onClick={() => onChange({ colorName: swatch.name, colorHex: swatch.hex })}
-                type="button"
-              >
-                <span
-                  className="h-4 w-4 rounded-full border border-cocoa/25"
-                  style={{ backgroundColor: swatch.hex }}
-                />
-                {swatch.name}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="mt-1 grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+        <dl className="mt-3 grid gap-2.5 text-xs sm:grid-cols-2 lg:grid-cols-3">
           <div>
-            <label className="block text-xs font-medium text-muted" htmlFor="spec-color-name">
-              Nama warna pilihan / warna khusus
-            </label>
-            <input
-              aria-invalid={Boolean(errors.colorName)}
-              className="mt-1.5 w-full rounded-xl border border-cocoa/20 bg-ivory px-3.5 py-2.5 text-sm text-espresso placeholder:text-muted/60 focus:border-espresso focus:outline-none"
-              id="spec-color-name"
-              onChange={(e) => onChange({ colorName: e.target.value })}
-              placeholder="Contoh: Dusty Rose, Champagne, atau Emerald"
-              type="text"
-              value={specifications.colorName}
-            />
+            <dt className="text-[0.625rem] uppercase tracking-[0.14em] text-muted">Kain</dt>
+            <dd className="mt-0.5 font-medium text-espresso">{specifications.fabric}</dd>
           </div>
-          <label className="flex items-center gap-2.5 rounded-xl border border-cocoa/20 bg-ivory px-3 py-2 text-xs text-muted">
-            <span>Swatches</span>
-            <input
-              aria-label="Pilih warna acuan"
-              className="h-7 w-9 cursor-pointer border-0 bg-transparent p-0"
-              onChange={(e) => onChange({ colorHex: e.target.value })}
-              type="color"
-              value={specifications.colorHex || "#d9bdb2"}
-            />
-          </label>
-        </div>
-        {errors.colorName ? (
-          <p className="text-xs text-espresso" role="alert">
-            {errors.colorName}
-          </p>
-        ) : null}
-      </div>
-
-      {/* Potongan Lengan, Kerah, Panjang */}
-      <div className="flex flex-col gap-6 rounded-2xl border border-cocoa/12 bg-ivory p-5">
-        <OptionGroup
-          error={errors.sleeveStyle}
-          id="spec-sleeve"
-          label="Model Lengan *"
-          onSelect={(sleeveStyle) => onChange({ sleeveStyle })}
-          options={sleeveOptions}
-          value={specifications.sleeveStyle}
-        />
-
-        <OptionGroup
-          error={errors.collarStyle}
-          id="spec-collar"
-          label="Model Kerah *"
-          onSelect={(collarStyle) => onChange({ collarStyle })}
-          options={collarOptions}
-          value={specifications.collarStyle}
-        />
-
-        <OptionGroup
-          error={errors.lengthOption}
-          id="spec-length"
-          label="Panjang Busana *"
-          onSelect={(lengthOption) => onChange({ lengthOption })}
-          options={lengthOptions}
-          value={specifications.lengthOption}
-        />
-      </div>
-
-      {/* Detail Finishing */}
-      <div className="flex flex-col gap-5 rounded-2xl border border-cocoa/12 bg-cream/35 p-5">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-cocoa">
-          Detail Finishing &amp; Pelengkap
-        </p>
-
-        <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="block text-xs font-medium text-espresso" htmlFor="spec-lace">
-              Renda / Lace
-            </label>
-            <select
-              className="mt-1.5 w-full rounded-xl border border-cocoa/25 bg-ivory px-3.5 py-2.5 text-sm text-espresso focus:border-espresso focus:outline-none"
-              id="spec-lace"
-              onChange={(e) => onChange({ laceDetail: e.target.value })}
-              value={specifications.laceDetail}
-            >
-              {laceOptions.map((item) => (
-                <option key={item} value={item}>
-                  {item}
-                </option>
-              ))}
-            </select>
+            <dt className="text-[0.625rem] uppercase tracking-[0.14em] text-muted">Warna</dt>
+            <dd className="mt-0.5 font-medium text-espresso">{specifications.colorName}</dd>
           </div>
-
           <div>
-            <label className="block text-xs font-medium text-espresso" htmlFor="spec-embroidery">
-              Bordir / Payet
-            </label>
-            <select
-              className="mt-1.5 w-full rounded-xl border border-cocoa/25 bg-ivory px-3.5 py-2.5 text-sm text-espresso focus:border-espresso focus:outline-none"
-              id="spec-embroidery"
-              onChange={(e) => onChange({ embroideryDetail: e.target.value })}
-              value={specifications.embroideryDetail}
-            >
-              {embroideryOptions.map((item) => (
-                <option key={item} value={item}>
-                  {item}
-                </option>
-              ))}
-            </select>
+            <dt className="text-[0.625rem] uppercase tracking-[0.14em] text-muted">Motif</dt>
+            <dd className="mt-0.5 font-medium text-espresso">
+              {specifications.motif || details.motifs[0]?.label || "-"}
+            </dd>
           </div>
-
           <div>
-            <label className="block text-xs font-medium text-espresso" htmlFor="spec-buttons">
-              Kancing
-            </label>
-            <select
-              className="mt-1.5 w-full rounded-xl border border-cocoa/25 bg-ivory px-3.5 py-2.5 text-sm text-espresso focus:border-espresso focus:outline-none"
-              id="spec-buttons"
-              onChange={(e) => onChange({ buttonStyle: e.target.value })}
-              value={specifications.buttonStyle}
-            >
-              {buttonOptions.map((item) => (
-                <option key={item} value={item}>
-                  {item}
-                </option>
-              ))}
-            </select>
+            <dt className="text-[0.625rem] uppercase tracking-[0.14em] text-muted">
+              {details.sleeveSectionLabel}
+            </dt>
+            <dd className="mt-0.5 font-medium text-espresso">{specifications.sleeveStyle}</dd>
           </div>
-
+          {details.supportsCollar ? (
+            <div>
+              <dt className="text-[0.625rem] uppercase tracking-[0.14em] text-muted">Kerah</dt>
+              <dd className="mt-0.5 font-medium text-espresso">{specifications.collarStyle}</dd>
+            </div>
+          ) : null}
           <div>
-            <label className="block text-xs font-medium text-espresso" htmlFor="spec-zipper">
-              Resleting
-            </label>
-            <select
-              className="mt-1.5 w-full rounded-xl border border-cocoa/25 bg-ivory px-3.5 py-2.5 text-sm text-espresso focus:border-espresso focus:outline-none"
-              id="spec-zipper"
-              onChange={(e) => onChange({ zipperStyle: e.target.value })}
-              value={specifications.zipperStyle}
-            >
-              {zipperOptions.map((item) => (
-                <option key={item} value={item}>
-                  {item}
-                </option>
-              ))}
-            </select>
+            <dt className="text-[0.625rem] uppercase tracking-[0.14em] text-muted">Panjang</dt>
+            <dd className="mt-0.5 font-medium text-espresso">{specifications.lengthOption}</dd>
           </div>
-        </div>
-
-        <div>
-          <label className="block text-xs font-medium text-espresso" htmlFor="spec-notes">
-            Catatan Khusus Penjahit (Opsional)
-          </label>
-          <textarea
-            className="mt-1.5 min-h-[5.5rem] w-full rounded-xl border border-cocoa/25 bg-ivory px-3.5 py-2.5 text-sm text-espresso placeholder:text-muted/60 focus:border-espresso focus:outline-none"
-            id="spec-notes"
-            onChange={(e) => onChange({ notes: e.target.value })}
-            placeholder="Contoh: Minta furing sampai bawah agar tidak menerawang, serta saku kanan tersembunyi."
-            value={specifications.notes}
-          />
-        </div>
-      </div>
+        </dl>
+      </section>
     </div>
   );
 }
