@@ -30,18 +30,11 @@ export function CTASection() {
             membantu menerjemahkan kebutuhan Anda menjadi busana yang pas dipakai.
           </p>
           <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
-            <ButtonLink
-              className="bg-ivory text-espresso hover:bg-blush focus-visible:bg-blush"
-              href="/orders"
-            >
+            <ButtonLink href="/orders" variant="solid-inverse">
               Mulai Pesanan
               <ArrowRight className="h-4 w-4 transition-transform duration-500 group-hover:translate-x-1" />
             </ButtonLink>
-            <ButtonLink
-              className="border border-ivory/35 text-ivory hover:border-ivory/70 hover:bg-ivory/10"
-              href="/chat"
-              variant="outline"
-            >
+            <ButtonLink href="/chat" variant="outline-inverse">
               Tanya dulu
             </ButtonLink>
           </div>

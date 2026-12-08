@@ -27,7 +27,11 @@ export default function KontakPage() {
           </div>
 
           <aside className="space-y-6 lg:col-span-5">
-            <section className="rounded-[1.75rem] border border-cocoa/15 bg-ivory p-6 sm:p-8">
+            <section
+              className="scroll-mt-24 rounded-[1.75rem] border border-cocoa/15 bg-ivory p-6 focus:outline-none sm:p-8"
+              id="lokasi"
+              tabIndex={-1}
+            >
               <p className="text-[0.625rem] font-semibold uppercase tracking-[0.22em] text-cocoa">
                 {site.location.label}
               </p>

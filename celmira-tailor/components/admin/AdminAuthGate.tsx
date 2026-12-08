@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { buttonClass } from "@/components/ui/ButtonLink";
-import { AlertCircleIcon } from "@/components/ui/icons";
+import { StatusMessage } from "@/components/ui/StatusMessage";
 import {
   fetchAdminAuthStatus,
   loginAdminApi,
@@ -88,18 +88,16 @@ export function AdminAuthGate({ children }: AdminAuthGateProps) {
           </p>
 
           {!configured ? (
-            <div className="mt-5 flex items-start gap-2.5 rounded-2xl border border-rose/40 bg-rose/10 p-4 text-xs leading-relaxed text-espresso">
-              <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-cocoa" />
-              <div>
-                <p className="font-semibold">Konfigurasi server admin belum diatur</p>
-                <p className="mt-1 text-muted">
-                  Tambahkan <code>ADMIN_EMAIL</code> dan <code>ADMIN_PASSWORD_HASH</code> di file{" "}
-                  <code>.dev.vars</code> (lokal) atau Cloudflare Secrets (produksi). Lihat{" "}
-                  <code>.dev.vars.example</code> dan jalankan{" "}
-                  <code>node scripts/hash-admin-password.mjs</code>.
-                </p>
-              </div>
-            </div>
+            <StatusMessage
+              className="mt-5"
+              title="Konfigurasi server admin belum diatur"
+              variant="warning"
+            >
+              Tambahkan <code>ADMIN_EMAIL</code> dan <code>ADMIN_PASSWORD_HASH</code> di file{" "}
+              <code>.dev.vars</code> (lokal) atau Cloudflare Secrets (produksi). Lihat{" "}
+              <code>.dev.vars.example</code> dan jalankan{" "}
+              <code>node scripts/hash-admin-password.mjs</code>.
+            </StatusMessage>
           ) : null}
 
           <form className="mt-6 space-y-4" onSubmit={handleLogin}>
@@ -111,8 +109,14 @@ export function AdminAuthGate({ children }: AdminAuthGateProps) {
                 Email Admin
               </label>
               <input
+                aria-describedby={error ? "admin-login-error" : undefined}
+                aria-invalid={Boolean(error)}
                 autoComplete="username"
-                className="mt-1.5 w-full rounded-xl border border-cocoa/25 bg-cream/30 px-4 py-2.5 text-sm text-espresso placeholder:text-muted/60 focus:border-espresso focus:bg-ivory focus:outline-none"
+                className={`mt-1.5 w-full rounded-xl border bg-cream/30 px-4 py-2.5 text-sm text-espresso placeholder:text-muted/60 focus:bg-ivory focus:outline-none ${
+                  error
+                    ? "border-status-error-border focus:border-status-error-text"
+                    : "border-cocoa/25 focus:border-espresso"
+                }`}
                 id="admin-login-email"
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="admin@celmira.local"
@@ -130,8 +134,14 @@ export function AdminAuthGate({ children }: AdminAuthGateProps) {
                 Kata Sandi Admin
               </label>
               <input
+                aria-describedby={error ? "admin-login-error" : undefined}
+                aria-invalid={Boolean(error)}
                 autoComplete="current-password"
-                className="mt-1.5 w-full rounded-xl border border-cocoa/25 bg-cream/30 px-4 py-2.5 text-sm text-espresso placeholder:text-muted/60 focus:border-espresso focus:bg-ivory focus:outline-none"
+                className={`mt-1.5 w-full rounded-xl border bg-cream/30 px-4 py-2.5 text-sm text-espresso placeholder:text-muted/60 focus:bg-ivory focus:outline-none ${
+                  error
+                    ? "border-status-error-border focus:border-status-error-text"
+                    : "border-cocoa/25 focus:border-espresso"
+                }`}
                 id="admin-login-password"
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Masukkan kata sandi admin"
@@ -142,12 +152,9 @@ export function AdminAuthGate({ children }: AdminAuthGateProps) {
             </div>
 
             {error ? (
-              <p
-                className="rounded-xl border border-rose/40 bg-rose/10 px-3.5 py-2.5 text-xs font-medium text-espresso"
-                role="alert"
-              >
+              <StatusMessage id="admin-login-error" variant="error">
                 {error}
-              </p>
+              </StatusMessage>
             ) : null}
 
             <button

@@ -80,10 +80,7 @@ export function DesignStudioPreview() {
           </ul>
 
           <div className="flex flex-wrap items-center gap-4 pt-2">
-            <ButtonLink
-              className="bg-ivory text-espresso hover:bg-blush focus-visible:bg-blush"
-              href="/design-studio"
-            >
+            <ButtonLink href="/design-studio" variant="solid-inverse">
               Coba Design Studio
               <ArrowRight className="h-4 w-4 transition-transform duration-500 group-hover:translate-x-1" />
             </ButtonLink>

@@ -8,10 +8,10 @@ type StatusBadgeProps = {
 
 const TONE_CLASSES: Record<StatusTone, string> = {
   neutral: "border-cocoa/20 bg-cream/80 text-cocoa",
-  info: "border-cocoa/30 bg-sand/70 text-espresso",
-  warning: "border-rose/60 bg-blush/35 text-espresso",
-  success: "border-emerald-800/25 bg-emerald-50 text-emerald-900",
-  danger: "border-red-800/25 bg-red-50 text-red-900",
+  info: "border-status-info-border bg-status-info-bg text-status-info-text",
+  warning: "border-status-warning-border bg-status-warning-bg text-status-warning-text",
+  success: "border-status-success-border bg-status-success-bg text-status-success-text",
+  danger: "border-status-error-border bg-status-error-bg text-status-error-text",
 };
 
 export function StatusBadge({ label, tone = "neutral", className = "" }: StatusBadgeProps) {

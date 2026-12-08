@@ -18,6 +18,7 @@ import {
 } from "@/components/orders/StepMeasurements";
 import { StepOrderReview } from "@/components/orders/StepOrderReview";
 import { buttonClass } from "@/components/ui/ButtonLink";
+import { StatusMessage } from "@/components/ui/StatusMessage";
 import { ArrowLeft, ArrowRight, CheckIcon } from "@/components/ui/icons";
 import {
   celmiraDesignReferences,
@@ -41,6 +42,7 @@ import {
   getDefaultTemplateForCategory,
 } from "@/lib/measurement-studio";
 import { OrdersApiError, fetchCustomerOrdersApi, submitOrderApi } from "@/lib/orders-client";
+import { resolveBookingStepGuard } from "@/lib/site-nav";
 import { fetchMeasurementProfilesApi, fetchSavedDesignsApi } from "@/lib/studio-client";
 import {
   clearBookingDraft,
@@ -91,6 +93,7 @@ export function CustomerBookingFlow() {
   const [activeDetailSpecKey, setActiveDetailSpecKey] = useState<string | null>("fabric");
   const [submissionModal, setSubmissionModal] = useState<SubmissionModalState>(null);
   const [categorySwitchNotice, setCategorySwitchNotice] = useState<string | null>(null);
+  const [stepGuardNotice, setStepGuardNotice] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -233,6 +236,56 @@ export function CustomerBookingFlow() {
     if (!hydrated || submittedOrder) return;
     saveBookingDraft(draft);
   }, [draft, hydrated, submittedOrder]);
+
+  // Sinkronkan posisi langkah aktif ke sidebar (tanpa memicu loop searchParams)
+  useEffect(() => {
+    if (!hydrated || submittedOrder) return;
+    window.dispatchEvent(
+      new CustomEvent("celmira:booking-step-change", { detail: { step: currentStep } })
+    );
+  }, [currentStep, hydrated, submittedOrder]);
+
+  // Tangani deep-link ?langkah=1..5 & klik submenu sidebar tanpa melewati validasi
+  const requestedLangkahParam = searchParams.get("langkah");
+  useEffect(() => {
+    if (!hydrated || submittedOrder) return;
+
+    const applyRequestedStep = (requestedStep: number) => {
+      if (!Number.isInteger(requestedStep) || requestedStep < 1 || requestedStep > 5) return;
+      const guard = resolveBookingStepGuard(
+        requestedStep,
+        (step) => validateForStep(step, draft).valid
+      );
+      setCurrentStep(guard.allowedStep);
+      setHighestUnlockedStep((prev) => Math.max(prev, guard.allowedStep));
+      window.dispatchEvent(
+        new CustomEvent("celmira:booking-step-change", { detail: { step: guard.allowedStep } })
+      );
+      if (guard.blocked) {
+        setStepGuardNotice(guard.message);
+        setErrors(validateForStep(guard.allowedStep, draft).errors);
+      } else {
+        setStepGuardNotice(null);
+        setErrors({});
+      }
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
+    const rawParam = Number(requestedLangkahParam);
+    if (Number.isInteger(rawParam) && rawParam >= 1 && rawParam <= 5) {
+      applyRequestedStep(rawParam);
+    }
+
+    const onStepRequest = (event: Event) => {
+      const step = (event as CustomEvent<{ step?: number }>).detail?.step;
+      if (typeof step === "number") {
+        applyRequestedStep(step);
+      }
+    };
+    window.addEventListener("celmira:booking-step-request", onStepRequest);
+    return () => window.removeEventListener("celmira:booking-step-request", onStepRequest);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrated, submittedOrder, requestedLangkahParam]);
 
   useEffect(() => {
     const config = getCategorySpecificationConfig(draft.categoryId);
@@ -567,9 +620,16 @@ export function CustomerBookingFlow() {
         highestUnlockedStep={highestUnlockedStep}
         onSelectStep={(step) => {
           setErrors({});
+          setStepGuardNotice(null);
           setCurrentStep(step);
         }}
       />
+
+      {stepGuardNotice ? (
+        <div className="shell pt-4">
+          <StatusMessage variant="warning">{stepGuardNotice}</StatusMessage>
+        </div>
+      ) : null}
 
       <div className="shell py-6 sm:py-10 lg:py-12">
         {currentStep === 1 ? (

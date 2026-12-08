@@ -143,10 +143,7 @@ export default function TentangKamiPage() {
             </h2>
           </div>
           <div className="flex flex-wrap gap-3">
-            <ButtonLink
-              className="bg-ivory text-espresso hover:bg-blush"
-              href="/orders"
-            >
+            <ButtonLink href="/orders" variant="solid-inverse">
               Mulai Pesanan
               <ArrowRight className="h-4 w-4" />
             </ButtonLink>

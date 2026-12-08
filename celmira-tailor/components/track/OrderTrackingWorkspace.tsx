@@ -8,6 +8,7 @@ import { OrderHistoryLog } from "@/components/track/OrderHistoryLog";
 import { ProductionTimeline } from "@/components/track/ProductionTimeline";
 import { StatusBadge } from "@/components/track/StatusBadge";
 import { buttonClass } from "@/components/ui/ButtonLink";
+import { StatusMessage } from "@/components/ui/StatusMessage";
 import {
   ArrowRight,
   ChatIcon,
@@ -305,9 +306,9 @@ export function OrderTrackingWorkspace() {
             </div>
 
             {lookupError ? (
-              <p className="rounded-xl border border-red-800/20 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-900">
+              <StatusMessage id="track-lookup-error" variant="error">
                 {lookupError}
-              </p>
+              </StatusMessage>
             ) : null}
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">

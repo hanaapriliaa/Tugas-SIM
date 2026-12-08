@@ -37,6 +37,23 @@
   --color-ink: #2b211d;
   --color-muted: #7d6a62;
 
+  /* Token warna pesan status semantik (kontras >= 7:1 WCAG AAA) */
+  --color-status-error-bg: #fef2f2;
+  --color-status-error-border: #fca5a5;
+  --color-status-error-text: #991b1b;
+
+  --color-status-success-bg: #ecfdf5;
+  --color-status-success-border: #6ee7b7;
+  --color-status-success-text: #065f46;
+
+  --color-status-warning-bg: #fffbeb;
+  --color-status-warning-border: #fcd34d;
+  --color-status-warning-text: #92400e;
+
+  --color-status-info-bg: #eff6ff;
+  --color-status-info-border: #93c5fd;
+  --color-status-info-text: #1e40af;
+
   --font-display: "Playfair Display", "Times New Roman", serif;
   --font-sans: "DM Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 

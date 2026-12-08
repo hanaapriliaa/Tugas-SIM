@@ -31,7 +31,12 @@ export default function CaraPemesananPage() {
 
       <div className="shell space-y-16 pb-20">
         {/* 7 Langkah Pemesanan */}
-        <section aria-labelledby="langkah-pemesanan-heading">
+        <section
+          aria-labelledby="langkah-pemesanan-heading"
+          className="scroll-mt-24 focus:outline-none"
+          id="alur"
+          tabIndex={-1}
+        >
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <p className="eyebrow">Alur Utama</p>
@@ -119,7 +124,11 @@ export default function CaraPemesananPage() {
         </section>
 
         {/* Skema Penawaran & Pembayaran */}
-        <section className="rounded-[1.75rem] border border-cocoa/14 bg-cream/45 p-6 sm:p-9">
+        <section
+          className="scroll-mt-24 rounded-[1.75rem] border border-cocoa/14 bg-cream/45 p-6 focus:outline-none sm:p-9"
+          id="ketentuan"
+          tabIndex={-1}
+        >
           <p className="eyebrow">Penawaran &amp; Pembayaran</p>
           <h2 className="mt-1 font-[family-name:var(--font-display)] text-2xl text-espresso sm:text-3xl">
             Aturan Invoice DP 50% &amp; Pelunasan

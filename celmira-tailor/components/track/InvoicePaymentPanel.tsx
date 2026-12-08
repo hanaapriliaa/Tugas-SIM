@@ -3,6 +3,7 @@
 import { useState, type ChangeEvent } from "react";
 import { StatusBadge } from "@/components/track/StatusBadge";
 import { buttonClass } from "@/components/ui/ButtonLink";
+import { FieldErrorMessage, StatusMessage } from "@/components/ui/StatusMessage";
 import {
   AlertCircleIcon,
   CheckIcon,
@@ -191,9 +192,7 @@ function PaymentProofUploader({ stage, disabled, onUpload }: PaymentProofUploade
           />
         </div>
 
-        {fileError ? (
-          <p className="text-xs font-medium text-red-800">{fileError}</p>
-        ) : null}
+        <FieldErrorMessage message={fileError} />
 
         <div className="flex justify-end">
           <button
@@ -404,15 +403,11 @@ export function InvoicePaymentPanel({
       </div>
 
       {feedbackMessage ? (
-        <div className="rounded-2xl border border-emerald-800/20 bg-emerald-50/85 px-4 py-3 text-xs font-medium text-emerald-900">
-          {feedbackMessage}
-        </div>
+        <StatusMessage variant="success">{feedbackMessage}</StatusMessage>
       ) : null}
 
       {errorMessage ? (
-        <div className="rounded-2xl border border-red-800/20 bg-red-50/85 px-4 py-3 text-xs font-medium text-red-900">
-          {errorMessage}
-        </div>
+        <StatusMessage variant="error">{errorMessage}</StatusMessage>
       ) : null}
 
       {/* Status 0: Belum ada penawaran dari admin */}
