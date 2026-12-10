@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { CheckIcon, LockIcon } from "@/components/ui/icons";
 import {
   mapOrderStatusToDisplay,
   selectPrimaryGuestOrder,
@@ -11,10 +12,13 @@ import {
 import { fetchCustomerOrdersApi } from "@/lib/orders-client";
 import {
   SITE_NAV_GROUPS,
+  getLockedStepHint,
+  getMaxUnlockedStep,
   type SiteNavIconId,
   type SiteNavItem,
   type SiteNavSubItem,
 } from "@/lib/site-nav";
+import { loadBookingDraft } from "@/lib/storage/tailor-store";
 import type { SubmittedOrder } from "@/lib/types/tailor";
 
 // Cache ringan di memori klien (15 detik) agar perpindahan halaman tidak membebani GET /api/orders
@@ -189,6 +193,9 @@ export function SiteNavMenu({ collapsed = false, onNavigate, idPrefix }: SiteNav
 
   const [activeHash, setActiveHash] = useState<string>("");
   const [activeOrderStep, setActiveOrderStep] = useState<number>(1);
+  // Default 1 saat SSR (aman hydration); dihitung dari draf aktual setelah mount
+  const [maxUnlockedStep, setMaxUnlockedStep] = useState<number>(1);
+  const [lockedStepNotice, setLockedStepNotice] = useState<string | null>(null);
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   const [flyoutId, setFlyoutId] = useState<string | null>(null);
 
@@ -231,29 +238,43 @@ export function SiteNavMenu({ collapsed = false, onNavigate, idPrefix }: SiteNav
     };
   }, [loadGuestOrders]);
 
-  // Sinkronkan hash & langkah aktif Booking Flow
+  // Sinkronkan hash, langkah aktif, & maxUnlockedStep dari draf aktual
   useEffect(() => {
     const syncLocation = () => {
       setActiveHash(window.location.hash.replace(/^#/, ""));
+      const draftMax = getMaxUnlockedStep(loadBookingDraft());
+      setMaxUnlockedStep(draftMax);
       const params = new URLSearchParams(window.location.search);
       const rawStep = Number(params.get("langkah"));
       if (Number.isInteger(rawStep) && rawStep >= 1 && rawStep <= 5) {
-        setActiveOrderStep(rawStep);
+        setActiveOrderStep(Math.min(rawStep, draftMax));
       }
     };
     syncLocation();
 
     const onStepEvent = (event: Event) => {
-      const detail = (event as CustomEvent<{ step?: number }>).detail;
+      const detail = (
+        event as CustomEvent<{ step?: number; maxUnlockedStep?: number }>
+      ).detail;
       if (detail?.step && detail.step >= 1 && detail.step <= 5) {
         setActiveOrderStep(detail.step);
+      }
+      if (
+        detail?.maxUnlockedStep &&
+        detail.maxUnlockedStep >= 1 &&
+        detail.maxUnlockedStep <= 5
+      ) {
+        setMaxUnlockedStep(detail.maxUnlockedStep);
+        setLockedStepNotice(null);
       }
     };
 
     window.addEventListener("hashchange", syncLocation);
+    window.addEventListener("storage", syncLocation);
     window.addEventListener("celmira:booking-step-change", onStepEvent);
     return () => {
       window.removeEventListener("hashchange", syncLocation);
+      window.removeEventListener("storage", syncLocation);
       window.removeEventListener("celmira:booking-step-change", onStepEvent);
     };
   }, [pathname]);
@@ -438,47 +459,105 @@ export function SiteNavMenu({ collapsed = false, onNavigate, idPrefix }: SiteNav
     );
   };
 
-  const renderAccordionChildren = (item: Extract<SiteNavItem, { type: "accordion" }>) => (
-    <ul className="space-y-1">
-      {item.children.map((sub) => {
-        const subActive = isSubItemActive(sub);
-        return (
-          <li key={sub.id}>
-            <Link
-              aria-current={subActive ? "page" : undefined}
-              className={`flex min-h-[40px] items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors ${
-                subActive
-                  ? "bg-espresso text-ivory"
-                  : "text-muted hover:bg-ivory hover:text-espresso"
-              }`}
-              href={sub.href}
-              onClick={(event) => handleSubItemClick(event, sub)}
-            >
-              {sub.stepNumber ? (
-                <span
-                  className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[0.625rem] font-semibold ${
+  const renderAccordionChildren = (item: Extract<SiteNavItem, { type: "accordion" }>) => {
+    const lockedHint = getLockedStepHint(maxUnlockedStep);
+    const hasSteps = item.children.some((c) => Boolean(c.stepNumber));
+
+    return (
+      <div className="space-y-2">
+        <ul className="space-y-1">
+          {item.children.map((sub) => {
+            const subActive = isSubItemActive(sub);
+            const isStepLocked = Boolean(sub.stepNumber && sub.stepNumber > maxUnlockedStep);
+            const isStepDone = Boolean(
+              sub.stepNumber && sub.stepNumber < maxUnlockedStep && !subActive
+            );
+
+            if (isStepLocked) {
+              return (
+                <li key={sub.id}>
+                  <button
+                    aria-disabled="true"
+                    aria-label={`${sub.label} — Terkunci. ${lockedHint}`}
+                    className="flex min-h-[40px] w-full cursor-not-allowed items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-muted/65 opacity-70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cocoa"
+                    onClick={(event) => {
+                      event.preventDefault();
+                      setLockedStepNotice(lockedHint);
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        setLockedStepNotice(lockedHint);
+                      }
+                    }}
+                    title={lockedHint}
+                    type="button"
+                  >
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-cocoa/20 text-[0.625rem] font-semibold text-muted/70">
+                        {sub.stepNumber}
+                      </span>
+                      <span className="truncate">{sub.label}</span>
+                    </span>
+                    <LockIcon className="h-3.5 w-3.5 shrink-0 text-muted/70" />
+                  </button>
+                </li>
+              );
+            }
+
+            return (
+              <li key={sub.id}>
+                <Link
+                  aria-current={subActive ? "page" : undefined}
+                  className={`flex min-h-[40px] items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors ${
                     subActive
-                      ? "border-ivory/40 bg-ivory text-espresso"
-                      : "border-cocoa/30 text-cocoa"
+                      ? "bg-espresso text-ivory"
+                      : "text-muted hover:bg-ivory hover:text-espresso"
                   }`}
+                  href={sub.href}
+                  onClick={(event) => {
+                    setLockedStepNotice(null);
+                    handleSubItemClick(event, sub);
+                  }}
                 >
-                  {sub.stepNumber}
-                </span>
-              ) : (
-                <span
-                  aria-hidden="true"
-                  className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                    subActive ? "bg-blush" : "bg-cocoa/50"
-                  }`}
-                />
-              )}
-              <span className="truncate">{sub.label}</span>
-            </Link>
-          </li>
-        );
-      })}
-    </ul>
-  );
+                  {sub.stepNumber ? (
+                    <span
+                      className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[0.625rem] font-semibold ${
+                        subActive
+                          ? "border-ivory/40 bg-ivory text-espresso"
+                          : isStepDone
+                            ? "border-cocoa bg-cocoa text-ivory"
+                            : "border-cocoa/30 text-cocoa"
+                      }`}
+                    >
+                      {isStepDone ? <CheckIcon className="h-3 w-3" /> : sub.stepNumber}
+                    </span>
+                  ) : (
+                    <span
+                      aria-hidden="true"
+                      className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                        subActive ? "bg-blush" : "bg-cocoa/50"
+                      }`}
+                    />
+                  )}
+                  <span className="truncate">{sub.label}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+
+        {hasSteps && lockedStepNotice ? (
+          <p
+            className="rounded-lg border border-status-warning-border bg-status-warning-bg px-2.5 py-1.5 text-[0.6875rem] font-medium text-status-warning-text"
+            role="status"
+          >
+            {lockedStepNotice}
+          </p>
+        ) : null}
+      </div>
+    );
+  };
 
   return (
     <nav aria-label="Navigasi utama" className="space-y-5" ref={navRef}>

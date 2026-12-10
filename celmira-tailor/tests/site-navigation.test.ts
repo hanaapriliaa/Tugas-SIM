@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
+import { createInitialOrderDraft } from "../lib/booking-options.ts";
 import {
   mapOrderStatusToDisplay,
   selectPrimaryGuestOrder,
@@ -10,6 +11,8 @@ import { ORDER_STATUS_META, PRODUCTION_STAGES } from "../lib/order-tracking.ts";
 import {
   SITE_NAV_GROUPS,
   getAllSiteNavHrefs,
+  getLockedStepHint,
+  getMaxUnlockedStep,
   resolveBookingStepGuard,
 } from "../lib/site-nav.ts";
 import type { OrderStatus, SubmittedOrder } from "@/lib/types/tailor";
@@ -114,5 +117,63 @@ describe("Site Navigation Config, Anchors, Step Guard, & Order Status Display", 
     assert.equal(picked.primaryOrder?.id, "o-2");
     assert.equal(picked.activeCount, 1);
     assert.equal(picked.totalCount, 2);
+  });
+
+  it("getMaxUnlockedStep mengunci langkah secara berurutan berdasarkan validasi draf aktual", () => {
+    const emptyDraft = createInitialOrderDraft();
+    assert.equal(getMaxUnlockedStep(emptyDraft), 1);
+    assert.equal(getLockedStepHint(1), "Selesaikan langkah ① dulu");
+
+    // Langkah 1 & 2 selesai -> langkah 3 terbuka (langkah 4-5 terkunci)
+    const step12Done = {
+      ...emptyDraft,
+      categoryId: "gamis" as const,
+      designSource: "celmira" as const,
+      selectedCelmiraDesignId: "celmira-gamis-abaya-silk",
+    };
+    assert.equal(getMaxUnlockedStep(step12Done), 3);
+
+    // Langkah 1-4 selesai -> langkah 5 terbuka
+    const future = new Date(Date.now() + 21 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const step14Done = {
+      ...step12Done,
+      measurements: {
+        ...step12Done.measurements,
+        mode: "manual" as const,
+        values: {
+          bust: "92",
+          waist: "76",
+          hip: "98",
+          shoulderWidth: "38",
+          sleeveLength: "57",
+          garmentLength: "138",
+          neckCircumference: "36",
+        },
+      },
+      customer: {
+        fullName: "Nadia",
+        whatsapp: "081234567890",
+        email: "nadia@example.com",
+      },
+      delivery: {
+        method: "pickup" as const,
+        addressLine: "",
+        city: "",
+        postalCode: "",
+        courierNote: "",
+      },
+      targetDate: future,
+    };
+    assert.equal(getMaxUnlockedStep(step14Done), 5);
+
+    // Jika tanggal target diblokir jadwal admin -> langkah 5 terkunci di 4
+    assert.equal(getMaxUnlockedStep(step14Done, { blockedDates: [{ date: future }] }), 4);
+
+    // Mengubah langkah 2 menjadi tidak valid -> otomatis mengunci kembali langkah 3-5
+    const step2Broken = {
+      ...step14Done,
+      specifications: { ...step14Done.specifications, fabric: "" },
+    };
+    assert.equal(getMaxUnlockedStep(step2Broken), 2);
   });
 });

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { BookingStepper } from "@/components/orders/BookingStepper";
 import { OrderConfirmationView } from "@/components/orders/OrderConfirmationView";
 import { OrderMannequinPreview } from "@/components/orders/OrderMannequinPreview";
@@ -42,7 +42,7 @@ import {
   getDefaultTemplateForCategory,
 } from "@/lib/measurement-studio";
 import { OrdersApiError, fetchCustomerOrdersApi, submitOrderApi } from "@/lib/orders-client";
-import { resolveBookingStepGuard } from "@/lib/site-nav";
+import { getMaxUnlockedStep, resolveBookingStepGuard } from "@/lib/site-nav";
 import { fetchMeasurementProfilesApi, fetchSavedDesignsApi } from "@/lib/studio-client";
 import {
   clearBookingDraft,
@@ -80,7 +80,6 @@ export function CustomerBookingFlow() {
   const [draft, setDraft] = useState<OrderDraft>(createInitialOrderDraft);
   const [hydrated, setHydrated] = useState(false);
   const [currentStep, setCurrentStep] = useState(1);
-  const [highestUnlockedStep, setHighestUnlockedStep] = useState(1);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [savedDesigns, setSavedDesigns] = useState<DesignStudioSavedConfig[]>([]);
   const [measurementProfiles, setMeasurementProfiles] = useState<MeasurementProfile[]>([]);
@@ -237,15 +236,31 @@ export function CustomerBookingFlow() {
     saveBookingDraft(draft);
   }, [draft, hydrated, submittedOrder]);
 
-  // Sinkronkan posisi langkah aktif ke sidebar (tanpa memicu loop searchParams)
+  // Satu sumber kebenaran langkah tertinggi yang sah, dihitung langsung dari data draf aktual
+  const maxUnlockedStep = useMemo(
+    () => getMaxUnlockedStep(draft, { blockedDates: productionSchedule?.blockedDates }),
+    [draft, productionSchedule]
+  );
+
+  // Jika draf berubah menjadi tidak valid di langkah sebelumnya, kunci ulang & arahkan ke langkah sah
+  useEffect(() => {
+    if (!hydrated || submittedOrder) return;
+    if (currentStep > maxUnlockedStep) {
+      setCurrentStep(maxUnlockedStep);
+    }
+  }, [currentStep, maxUnlockedStep, hydrated, submittedOrder]);
+
+  // Sinkronkan posisi langkah aktif & batas terkunci ke sidebar/drawer
   useEffect(() => {
     if (!hydrated || submittedOrder) return;
     window.dispatchEvent(
-      new CustomEvent("celmira:booking-step-change", { detail: { step: currentStep } })
+      new CustomEvent("celmira:booking-step-change", {
+        detail: { step: currentStep, maxUnlockedStep },
+      })
     );
-  }, [currentStep, hydrated, submittedOrder]);
+  }, [currentStep, maxUnlockedStep, hydrated, submittedOrder]);
 
-  // Tangani deep-link ?langkah=1..5 & klik submenu sidebar tanpa melewati validasi
+  // Tangani deep-link ?langkah=1..5, klik submenu sidebar, dan tombol back/forward browser
   const requestedLangkahParam = searchParams.get("langkah");
   useEffect(() => {
     if (!hydrated || submittedOrder) return;
@@ -257,9 +272,10 @@ export function CustomerBookingFlow() {
         (step) => validateForStep(step, draft).valid
       );
       setCurrentStep(guard.allowedStep);
-      setHighestUnlockedStep((prev) => Math.max(prev, guard.allowedStep));
       window.dispatchEvent(
-        new CustomEvent("celmira:booking-step-change", { detail: { step: guard.allowedStep } })
+        new CustomEvent("celmira:booking-step-change", {
+          detail: { step: guard.allowedStep, maxUnlockedStep },
+        })
       );
       if (guard.blocked) {
         setStepGuardNotice(guard.message);
@@ -282,10 +298,20 @@ export function CustomerBookingFlow() {
         applyRequestedStep(step);
       }
     };
+    const onPopState = () => {
+      const urlStep = Number(new URLSearchParams(window.location.search).get("langkah"));
+      if (Number.isInteger(urlStep) && urlStep >= 1 && urlStep <= 5) {
+        applyRequestedStep(urlStep);
+      }
+    };
     window.addEventListener("celmira:booking-step-request", onStepRequest);
-    return () => window.removeEventListener("celmira:booking-step-request", onStepRequest);
+    window.addEventListener("popstate", onPopState);
+    return () => {
+      window.removeEventListener("celmira:booking-step-request", onStepRequest);
+      window.removeEventListener("popstate", onPopState);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hydrated, submittedOrder, requestedLangkahParam]);
+  }, [hydrated, submittedOrder, requestedLangkahParam, maxUnlockedStep]);
 
   useEffect(() => {
     const config = getCategorySpecificationConfig(draft.categoryId);
@@ -334,10 +360,10 @@ export function CustomerBookingFlow() {
     }
 
     setErrors({});
+    setStepGuardNotice(null);
     if (currentStep < 5) {
       const next = currentStep + 1;
       setCurrentStep(next);
-      setHighestUnlockedStep((prev) => Math.max(prev, next));
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
   }
@@ -392,7 +418,6 @@ export function CustomerBookingFlow() {
     setSubmissionModal(null);
     setCategorySwitchNotice(null);
     setCurrentStep(1);
-    setHighestUnlockedStep(1);
     setErrors({});
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -411,8 +436,7 @@ export function CustomerBookingFlow() {
     const config = getCategorySpecificationConfig(reconciled.nextDraft.categoryId);
     setActiveMeasurementKey(config.measurementFields[0]?.key ?? null);
 
-    if (reconciled.requiresConfirmation && highestUnlockedStep > 1) {
-      setHighestUnlockedStep(1);
+    if (reconciled.requiresConfirmation && maxUnlockedStep > 1) {
       const nextName = getCategoryById(categoryId)?.name ?? categoryId;
       setCategorySwitchNotice(
         `Kategori diubah ke ${nextName}. Pilihan spesifikasi dan ukuran disesuaikan otomatis.`
@@ -617,7 +641,11 @@ export function CustomerBookingFlow() {
 
       <BookingStepper
         currentStep={currentStep}
-        highestUnlockedStep={highestUnlockedStep}
+        highestUnlockedStep={maxUnlockedStep}
+        onLockedStepClick={(_, hint) => {
+          setStepGuardNotice(`Lengkapi langkah sebelumnya dulu (${hint}).`);
+          setErrors(validateForStep(maxUnlockedStep, draft).errors);
+        }}
         onSelectStep={(step) => {
           setErrors({});
           setStepGuardNotice(null);

@@ -1,3 +1,11 @@
+import {
+  validateStep1,
+  validateStep2,
+  validateStep3,
+  validateStep4,
+} from "./booking-validation.ts";
+import type { OrderDraft } from "@/lib/types/tailor";
+
 export type SiteNavIconId =
   | "home"
   | "catalog"
@@ -199,6 +207,38 @@ export function getAllSiteNavHrefs(): Array<{ id: string; href: string; anchorId
   return list;
 }
 
+const CIRCLED_NUMBERS = ["①", "②", "③", "④", "⑤"] as const;
+
+export function formatCircledStep(step: number): string {
+  return CIRCLED_NUMBERS[Math.max(0, Math.min(4, step - 1))] ?? String(step);
+}
+
+/**
+ * Satu sumber kebenaran untuk menghitung langkah tertinggi (1..5) yang boleh dibuka
+ * berdasarkan validasi data draf aktual (bukan dari state langkah terakhir).
+ * Langkah 1 selalu terbuka; langkah N terbuka hanya bila langkah 1..(N-1) valid.
+ */
+export function getMaxUnlockedStep(
+  draft: OrderDraft,
+  options?: { blockedDates?: ReadonlyArray<{ date: string }> }
+): number {
+  if (!validateStep1(draft).valid) return 1;
+  if (!validateStep2(draft).valid) return 2;
+  if (!validateStep3(draft).valid) return 3;
+
+  const step4 = validateStep4(draft);
+  const isBlockedDate = Boolean(
+    options?.blockedDates?.some((item) => item.date === draft.targetDate)
+  );
+  if (!step4.valid || isBlockedDate) return 4;
+
+  return 5;
+}
+
+export function getLockedStepHint(maxUnlockedStep: number): string {
+  return `Selesaikan langkah ${formatCircledStep(maxUnlockedStep)} dulu`;
+}
+
 /**
  * Menjaga validasi berurutan saat deep-link `?langkah=1..5` diakses di `/orders`.
  * Tidak mengizinkan melompati langkah yang prasyaratnya belum valid.
@@ -221,7 +261,7 @@ export function resolveBookingStepGuard(
       return {
         allowedStep: step,
         blocked: true,
-        message: "Lengkapi langkah sebelumnya dulu sebelum membuka tahap ini.",
+        message: `Lengkapi langkah sebelumnya dulu (${getLockedStepHint(step)}).`,
       };
     }
   }
