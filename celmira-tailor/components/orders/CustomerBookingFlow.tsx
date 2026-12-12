@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { BookingStepper } from "@/components/orders/BookingStepper";
+import { CustomerAccountOtpModal } from "@/components/orders/CustomerAccountOtpModal";
 import { OrderConfirmationView } from "@/components/orders/OrderConfirmationView";
 import { OrderMannequinPreview } from "@/components/orders/OrderMannequinPreview";
 import { StepCategoryDesign } from "@/components/orders/StepCategoryDesign";
@@ -43,6 +44,7 @@ import {
   getDefaultTemplateForCategory,
 } from "@/lib/measurement-studio";
 import { OrdersApiError, fetchCustomerOrdersApi, submitOrderApi } from "@/lib/orders-client";
+import type { CustomerAccountInfo } from "@/lib/orders-client";
 import { getMaxUnlockedStep, resolveBookingStepGuard } from "@/lib/site-nav";
 import {
   addWorkingDays,
@@ -99,6 +101,14 @@ export function CustomerBookingFlow() {
   const [submissionModal, setSubmissionModal] = useState<SubmissionModalState>(null);
   const [categorySwitchNotice, setCategorySwitchNotice] = useState<string | null>(null);
   const [stepGuardNotice, setStepGuardNotice] = useState<string | null>(null);
+  const [account, setAccount] = useState<CustomerAccountInfo | null>(null);
+  const [otpModalOpen, setOtpModalOpen] = useState(false);
+  const [authNotice, setAuthNotice] = useState<{ isNewAccount: boolean } | null>(null);
+  const [redirectCountdown, setRedirectCountdown] = useState<number | null>(null);
+  // Satu kunci idempotensi per pengajuan; dipakai ulang saat OTP diulang agar
+  // server tidak pernah membuat pesanan ganda.
+  const submissionKeyRef = useRef<string | null>(null);
+  const submitInFlightRef = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -108,12 +118,13 @@ export function CustomerBookingFlow() {
       let designs: DesignStudioSavedConfig[] = [];
       let profiles: MeasurementProfile[] = [];
       let sessionContact: { fullName: string; whatsapp: string; email: string } | null = null;
+      let accountInfo: CustomerAccountInfo | null = null;
 
       try {
         const [designsRes, profilesRes, ordersRes, scheduleRes] = await Promise.all([
           fetchSavedDesignsApi(),
           fetchMeasurementProfilesApi(),
-          fetchCustomerOrdersApi().catch(() => ({ orders: [], customerContact: null })),
+          fetchCustomerOrdersApi().catch(() => ({ orders: [], customerContact: null, account: null })),
           fetch("/api/site/production-schedule", { cache: "no-store" })
             .then((r) => (r.ok ? (r.json() as Promise<PublicProductionScheduleInfo>) : null))
             .catch(() => null),
@@ -122,6 +133,7 @@ export function CustomerBookingFlow() {
         designs = designsRes.designs;
         profiles = profilesRes.profiles;
         sessionContact = ordersRes.customerContact;
+        accountInfo = ordersRes.account ?? null;
         if (scheduleRes) {
           setProductionSchedule(scheduleRes);
         }
@@ -227,6 +239,7 @@ export function CustomerBookingFlow() {
 
       setSavedDesigns(designs);
       setMeasurementProfiles(profiles);
+      setAccount(accountInfo);
       setDraft(nextDraft);
       setHydrated(true);
     }
@@ -241,6 +254,26 @@ export function CustomerBookingFlow() {
     if (!hydrated || submittedOrder) return;
     saveBookingDraft(draft);
   }, [draft, hydrated, submittedOrder]);
+
+  // Arahkan otomatis ke Status Pesanan setelah nomor pesanan ditampilkan.
+  useEffect(() => {
+    if (submissionModal?.status !== "success") {
+      setRedirectCountdown(null);
+      return;
+    }
+    const orderCode = submissionModal.order.orderCode;
+    setRedirectCountdown(8);
+    const interval = window.setInterval(() => {
+      setRedirectCountdown((current) => (current === null ? null : Math.max(0, current - 1)));
+    }, 1000);
+    const timeout = window.setTimeout(() => {
+      window.location.href = `/track?code=${encodeURIComponent(orderCode)}`;
+    }, 8000);
+    return () => {
+      window.clearInterval(interval);
+      window.clearTimeout(timeout);
+    };
+  }, [submissionModal]);
 
   // Satu sumber kebenaran langkah tertinggi yang sah, dihitung langsung dari data draf aktual
   const maxUnlockedStep = useMemo(
@@ -515,13 +548,19 @@ export function CustomerBookingFlow() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  async function handleSubmit() {
-    const result = validateStep5(draft);
-    if (!result.valid) {
-      setErrors(result.errors);
-      window.scrollTo({ top: 0, behavior: "smooth" });
-      return;
+  function createSubmissionKey(): string {
+    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+      return `sub-${crypto.randomUUID()}`;
     }
+    return `sub-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  }
+
+  async function submitOrderWithAccount(orderDraft: OrderDraft = draft) {
+    // Cegah klik ganda: satu pengajuan hanya boleh berjalan sekali pada satu waktu.
+    if (submitInFlightRef.current) return;
+    submitInFlightRef.current = true;
+    const submissionKey = submissionKeyRef.current ?? createSubmissionKey();
+    submissionKeyRef.current = submissionKey;
 
     setIsSubmitting(true);
     setSubmitError(null);
@@ -529,15 +568,30 @@ export function CustomerBookingFlow() {
 
     try {
       const matchedStudio =
-        draft.designSource === "design-studio"
-          ? savedDesigns.find((item) => item.id === draft.selectedStudioDesignId)
+        orderDraft.designSource === "design-studio"
+          ? savedDesigns.find((item) => item.id === orderDraft.selectedStudioDesignId)
           : undefined;
-      const { order: created } = await submitOrderApi(draft, matchedStudio?.title);
+      const { order: created } = await submitOrderApi(
+        orderDraft,
+        matchedStudio?.title,
+        submissionKey
+      );
+      submissionKeyRef.current = null;
       saveSubmittedOrder(created);
       clearBookingDraft();
       setErrors({});
+      setSubmittedOrder(null);
+      setAuthNotice((prev) => prev ?? { isNewAccount: false });
       setSubmissionModal({ status: "success", order: created });
     } catch (err) {
+      if (err instanceof OrdersApiError && (err.status === 401 || err.code === "ACCOUNT_LOGIN_REQUIRED")) {
+        // Sesi akun berakhir di tengah pengajuan: minta verifikasi OTP lalu kirim
+        // ulang memakai kunci yang sama agar tidak terjadi pesanan ganda.
+        setAccount(null);
+        setSubmissionModal(null);
+        setOtpModalOpen(true);
+        return;
+      }
       if (err instanceof OrdersApiError && err.errors) {
         setErrors(err.errors);
       }
@@ -548,15 +602,56 @@ export function CustomerBookingFlow() {
       setSubmitError(message);
       setSubmissionModal({ status: "error", message });
     } finally {
+      submitInFlightRef.current = false;
       setIsSubmitting(false);
     }
   }
 
+  async function handleSubmit() {
+    const result = validateStep5(draft);
+    if (!result.valid) {
+      setErrors(result.errors);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+
+    if (!account) {
+      setSubmitError(null);
+      setOtpModalOpen(true);
+      return;
+    }
+
+    await submitOrderWithAccount();
+  }
+
+  function handleOtpAuthenticated(nextAccount: CustomerAccountInfo, isNewAccount: boolean) {
+    setAccount(nextAccount);
+    setAuthNotice({ isNewAccount });
+    setOtpModalOpen(false);
+    const nextDraft: OrderDraft = {
+      ...draft,
+      customer: {
+        ...draft.customer,
+        fullName: draft.customer.fullName || nextAccount.fullName || "",
+        whatsapp: nextAccount.phone || draft.customer.whatsapp,
+        email: draft.customer.email || nextAccount.email || "",
+      },
+    };
+    setDraft(nextDraft);
+    // Kirim pesanan yang tertunda setelah akun terverifikasi/dibuat.
+    window.setTimeout(() => {
+      void submitOrderWithAccount(nextDraft);
+    }, 0);
+  }
+
   function handleResetNewOrder() {
     clearBookingDraft();
+    submissionKeyRef.current = null;
+    submitInFlightRef.current = false;
     setDraft(createInitialOrderDraft());
     setSubmittedOrder(null);
     setSubmissionModal(null);
+    setAuthNotice(null);
     setCategorySwitchNotice(null);
     setCurrentStep(1);
     setErrors({});
@@ -1451,6 +1546,20 @@ export function CustomerBookingFlow() {
                 </div>
 
                 <div className="rounded-2xl border border-cocoa/15 bg-cream/55 p-4 text-sm">
+                  {authNotice ? (
+                    <div className="mb-3 rounded-xl border border-emerald-800/20 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
+                      <p className="font-semibold">
+                        {authNotice.isNewAccount
+                          ? "Akun Celmira berhasil dibuat."
+                          : "Berhasil masuk ke akun lama Anda."}
+                      </p>
+                      <p className="mt-0.5 leading-relaxed">
+                        {authNotice.isNewAccount
+                          ? "Pesanan ini otomatis tersimpan sebagai pesanan pertama pada akun nomor telepon Anda."
+                          : "Pesanan baru otomatis tersimpan pada akun yang sama — tidak ada akun baru yang dibuat."}
+                      </p>
+                    </div>
+                  ) : null}
                   <div className="flex flex-wrap items-baseline justify-between gap-3">
                     <div>
                       <p className="text-[0.625rem] uppercase tracking-[0.14em] text-muted">
@@ -1472,8 +1581,11 @@ export function CustomerBookingFlow() {
                 </div>
 
                 <p className="text-xs leading-relaxed text-muted sm:text-sm">
-                  Pengajuan pesanan Anda telah berhasil diterima. Silakan pantau proses
-                  konfirmasi dan perkembangan pesanan melalui menu Pesanan Saya.
+                  Pengajuan pesanan Anda telah berhasil diterima dan tersimpan di akun Celmira Anda.
+                  Seluruh pesanan aktif maupun selesai dapat dilihat kembali melalui Status Pesanan.
+                  {redirectCountdown !== null
+                    ? ` Membuka Status Pesanan otomatis dalam ${redirectCountdown} detik.`
+                    : ""}
                 </p>
 
                 <div className="flex flex-col gap-2.5 sm:flex-row sm:justify-end">
@@ -1492,7 +1604,7 @@ export function CustomerBookingFlow() {
                     className={buttonClass("solid")}
                     href={`/track?code=${encodeURIComponent(submissionModal.order.orderCode)}`}
                   >
-                    Lihat Pesanan Saya
+                    Buka Status Pesanan
                     <ArrowRight className="h-4 w-4" />
                   </Link>
                 </div>
@@ -1501,6 +1613,15 @@ export function CustomerBookingFlow() {
           </div>
         </div>
       ) : null}
+
+      <CustomerAccountOtpModal
+        initialEmail={draft.customer.email}
+        initialFullName={draft.customer.fullName}
+        initialPhone={draft.customer.whatsapp}
+        onAuthenticated={handleOtpAuthenticated}
+        onClose={() => setOtpModalOpen(false)}
+        open={otpModalOpen}
+      />
     </div>
   );
 }

@@ -59,11 +59,16 @@ export const ORDER_SCHEMA_STATEMENTS: readonly string[] = [
 const ORDER_SCHEMA_ALTER_STATEMENTS: readonly string[] = [
   `ALTER TABLE orders ADD COLUMN design_id TEXT`,
   `ALTER TABLE orders ADD COLUMN measurement_profile_id TEXT`,
+  `ALTER TABLE orders ADD COLUMN customer_account_id TEXT`,
+  `ALTER TABLE orders ADD COLUMN submission_key TEXT`,
 ];
 
 const ORDER_POST_ALTER_INDEXES: readonly string[] = [
   `CREATE INDEX IF NOT EXISTS idx_orders_design ON orders(design_id)`,
   `CREATE INDEX IF NOT EXISTS idx_orders_measurement_profile ON orders(measurement_profile_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_orders_account ON orders(customer_account_id, updated_at DESC)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_submission_key
+     ON orders(submission_key) WHERE submission_key IS NOT NULL`,
 ];
 
 const initializedOrderDbs = new WeakSet<D1Database>();

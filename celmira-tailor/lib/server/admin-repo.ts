@@ -264,6 +264,7 @@ type OrderMetaRow = {
   id: string;
   order_code: string;
   customer_session_id: string | null;
+  customer_account_id?: string | null;
   status: string;
   production_stage: string;
   category_id: string;
@@ -275,7 +276,10 @@ type OrderMetaRow = {
   updated_at: string;
 };
 
-function resolveOrderCustomerKey(row: Pick<OrderMetaRow, "customer_session_id" | "customer_whatsapp" | "id">): string {
+function resolveOrderCustomerKey(row: Pick<OrderMetaRow, "customer_account_id" | "customer_session_id" | "customer_whatsapp" | "id">): string {
+  if (row.customer_account_id && row.customer_account_id.trim()) {
+    return `acct:${row.customer_account_id.trim()}`;
+  }
   if (row.customer_session_id && row.customer_session_id.trim()) {
     return row.customer_session_id.trim();
   }
@@ -311,7 +315,7 @@ export async function listAdminCustomersInDb(db: D1Database): Promise<AdminCusto
         .all<SessionRow>(),
       db
         .prepare(
-          `SELECT id, order_code, customer_session_id, status, production_stage,
+          `SELECT id, order_code, customer_session_id, customer_account_id, status, production_stage,
                   category_id, customer_name, customer_whatsapp, target_date,
                   payload_json, created_at, updated_at
            FROM orders
@@ -390,7 +394,6 @@ export async function listAdminCustomersInDb(db: D1Database): Promise<AdminCusto
   }
 
   const customerMap = new Map<string, AdminCustomerRecord>();
-
   // 1. Seed dari chat_customer_sessions yang memang punya interaksi nyata (identitas, desain, ukuran, chat, atau order)
   for (const session of sessionsRes.results ?? []) {
     const dInfo = designCountMap.get(session.id);
@@ -507,6 +510,106 @@ export async function listAdminCustomersInDb(db: D1Database): Promise<AdminCusto
     }
   }
 
+  // 3. Konsolidasikan seluruh entri yang nomor teleponnya sama ke satu akun pelanggan.
+  //    Satu akun tetap satu pelanggan meskipun pelanggan berganti perangkat/sesi.
+  try {
+    const accountRes = await db
+      .prepare(
+        `SELECT id, phone_norm, full_name, email, created_at
+         FROM customer_accounts`
+      )
+      .all<{
+        id: string;
+        phone_norm: string;
+        full_name: string | null;
+        email: string | null;
+        created_at: string | null;
+      }>();
+    for (const account of accountRes.results ?? []) {
+      const phoneLocal = normalizeWhatsappForSession(account.phone_norm);
+      if (!phoneLocal) continue;
+      const targetKey = `acct:${account.id}`;
+      const matches: Array<[string, AdminCustomerRecord]> = [];
+      for (const [key, record] of customerMap.entries()) {
+        if (key === targetKey) continue;
+        if (!record.whatsapp) continue;
+        if (normalizeWhatsappForSession(record.whatsapp) === phoneLocal) {
+          matches.push([key, record]);
+        }
+      }
+
+      let target = customerMap.get(targetKey);
+      for (const [key, record] of matches) {
+        if (!target) {
+          target = { ...record, customerKey: targetKey };
+          customerMap.set(targetKey, target);
+        } else {
+          target.totalOrders += record.totalOrders;
+          target.activeOrders += record.activeOrders;
+          target.completedOrders += record.completedOrders;
+          target.totalQuotedValue += record.totalQuotedValue;
+          target.totalDesigns += record.totalDesigns;
+          target.totalMeasurementProfiles += record.totalMeasurementProfiles;
+          target.totalChatThreads += record.totalChatThreads;
+          target.unreadChatByAdmin += record.unreadChatByAdmin;
+          target.createdAt = minIso(target.createdAt, record.createdAt);
+          target.lastActivityAt = maxIso(target.lastActivityAt, record.lastActivityAt);
+          if (!target.latestOrderCode && record.latestOrderCode) {
+            target.latestOrderCode = record.latestOrderCode;
+            target.latestOrderStatus = record.latestOrderStatus;
+          }
+          if (!target.email && record.email) target.email = record.email;
+          if (!target.internalNote && record.internalNote) target.internalNote = record.internalNote;
+          if (
+            (!target.fullName || target.fullName === "Pelanggan Guest") &&
+            record.fullName &&
+            record.fullName !== "Pelanggan Guest"
+          ) {
+            target.fullName = record.fullName;
+          }
+        }
+        customerMap.delete(key);
+      }
+
+      // Akun pelanggan baru yang belum punya pesanan/sesi terhubung tetap harus
+      // muncul otomatis di dashboard admin.
+      if (!target) {
+        const createdAt = account.created_at || new Date().toISOString();
+        target = {
+          customerKey: targetKey,
+          sessionId: null,
+          fullName: account.full_name?.trim() || "Pelanggan",
+          whatsapp: account.phone_norm,
+          email: account.email?.trim() || "",
+          totalOrders: 0,
+          activeOrders: 0,
+          completedOrders: 0,
+          totalQuotedValue: 0,
+          totalDesigns: 0,
+          totalMeasurementProfiles: 0,
+          totalChatThreads: 0,
+          unreadChatByAdmin: 0,
+          internalNote: noteMap.get(targetKey) ?? "",
+          createdAt,
+          lastActivityAt: createdAt,
+        };
+        customerMap.set(targetKey, target);
+      }
+
+      if (target) {
+        if (!target.whatsapp) target.whatsapp = account.phone_norm;
+        if (account.full_name && (!target.fullName || target.fullName === "Pelanggan Guest")) {
+          target.fullName = account.full_name;
+        }
+        if (!target.email && account.email) target.email = account.email;
+        target.internalNote =
+          target.internalNote || noteMap.get(targetKey) || "";
+      }
+    }
+  } catch {
+    // Tabel akun mungkin belum tersedia pada database lama; abaikan konsolidasi.
+  }
+
   return Array.from(customerMap.values()).sort((a, b) =>
     b.lastActivityAt.localeCompare(a.lastActivityAt)
   );
@@ -523,30 +626,17 @@ export async function getAdminCustomerDetailInDb(
 
   const templates = await listMeasurementTemplatesInDb(db);
 
-  // Ambil pesanan pelanggan
-  const orderRowsRes = customer.sessionId
-    ? await db
-        .prepare(
-          `SELECT id, order_code, customer_session_id, status, production_stage,
-                  category_id, customer_name, customer_whatsapp, target_date,
-                  payload_json, created_at, updated_at
-           FROM orders
-           WHERE customer_session_id = ?
-           ORDER BY updated_at DESC
-           LIMIT 50`
-        )
-        .bind(customer.sessionId)
-        .all<OrderMetaRow>()
-    : await db
-        .prepare(
-          `SELECT id, order_code, customer_session_id, status, production_stage,
-                  category_id, customer_name, customer_whatsapp, target_date,
-                  payload_json, created_at, updated_at
-           FROM orders
-           ORDER BY updated_at DESC
-           LIMIT 200`
-        )
-        .all<OrderMetaRow>();
+  // Ambil pesanan pelanggan (semua sesi yang terhubung ke akun/nomor yang sama)
+  const orderRowsRes = await db
+    .prepare(
+      `SELECT id, order_code, customer_session_id, customer_account_id, status, production_stage,
+              category_id, customer_name, customer_whatsapp, target_date,
+              payload_json, created_at, updated_at
+       FROM orders
+       ORDER BY updated_at DESC
+       LIMIT 500`
+    )
+    .all<OrderMetaRow>();
 
   const matchedOrders = (orderRowsRes.results ?? []).filter(
     (row) => resolveOrderCustomerKey(row) === customerKey

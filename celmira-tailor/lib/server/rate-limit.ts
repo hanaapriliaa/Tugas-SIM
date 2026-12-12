@@ -2,7 +2,7 @@ import { ensureAdminModuleSchema } from "./admin-schema.ts";
 import { sha256Hex } from "./auth.ts";
 
 export type RateLimitConfig = {
-  scope: "admin_login" | "track_verify";
+  scope: "admin_login" | "track_verify" | "otp_request" | "otp_verify";
   maxAttempts: number;
   windowMs: number;
   lockoutMs: number;
@@ -24,6 +24,20 @@ export const TRACK_VERIFY_RATE_LIMIT: RateLimitConfig = {
   maxAttempts: 8,
   windowMs: 15 * 60 * 1000,
   lockoutMs: 15 * 60 * 1000,
+};
+
+export const OTP_REQUEST_RATE_LIMIT: RateLimitConfig = {
+  scope: "otp_request",
+  maxAttempts: 6,
+  windowMs: 10 * 60 * 1000,
+  lockoutMs: 10 * 60 * 1000,
+};
+
+export const OTP_VERIFY_RATE_LIMIT: RateLimitConfig = {
+  scope: "otp_verify",
+  maxAttempts: 10,
+  windowMs: 10 * 60 * 1000,
+  lockoutMs: 10 * 60 * 1000,
 };
 
 export function extractClientIp(request: Request): string {
