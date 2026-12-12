@@ -12,6 +12,7 @@ describe("Akun pelanggan Celmira — normalisasi nomor & skema", () => {
     assert.equal(normalizePhoneNumber("+62 812 3456 7890"), "6281234567890");
     assert.equal(normalizePhoneNumber("62 812 3456 7890"), "6281234567890");
     assert.equal(normalizePhoneNumber("0062 812 3456 7890"), "6281234567890");
+    assert.equal(normalizePhoneNumber("81234567890"), "6281234567890");
   });
 
   it("menolak nomor yang terlalu pendek atau kosong", () => {
