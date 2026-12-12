@@ -273,8 +273,8 @@ export async function createOrderInDb(
         id, order_code, tracking_access_code, customer_session_id,
         design_id, measurement_profile_id, status,
         production_stage, category_id, customer_name, customer_whatsapp,
-        target_date, payload_json, created_at, updated_at, submission_key
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        target_date, payload_json, created_at, updated_at, customer_account_id, submission_key
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .bind(
       order.id,
@@ -292,6 +292,7 @@ export async function createOrderInDb(
       JSON.stringify(order),
       order.createdAt,
       order.updatedAt,
+      params.customerAccountId ?? null,
       submissionKey
     )
     .run()
@@ -312,13 +313,8 @@ export async function createOrderInDb(
     }
   }
 
-  // Kolom akun ditambahkan lewat ALTER agar kompatibel dengan database lama.
-  if (params.customerAccountId) {
-    await db
-      .prepare(`UPDATE orders SET customer_account_id = ? WHERE id = ?`)
-      .bind(params.customerAccountId, order.id)
-      .run();
-  }
+  // Kolom akun sudah diisi pada INSERT sehingga kunci idempotensi dapat
+  // dicakupkan per akun tanpa pembaruan terpisah.
 
   return order;
 }
