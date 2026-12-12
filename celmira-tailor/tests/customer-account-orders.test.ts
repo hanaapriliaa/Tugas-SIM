@@ -101,6 +101,37 @@ describe("Pesanan akun pelanggan — idempotensi & visibilitas admin", () => {
     assert.equal(found?.customerAccountId, account.id);
   });
 
+  it("dua pengajuan hampir bersamaan dengan kunci yang sama hanya membuat satu pesanan", async () => {
+    const { db, raw } = createSqliteD1();
+    const account = await upsertCustomerAccountByPhone(db, {
+      phoneNorm: "6281234567890",
+      fullName: "Siti",
+      whatsapp: "081234567890",
+    });
+
+    const [first, second] = await Promise.all([
+      createOrderInDb(db, {
+        draft: makeDraft("Siti", "081234567890"),
+        customerSessionId: null,
+        customerAccountId: account.id,
+        submissionKey: "race-key-0001",
+      }),
+      createOrderInDb(db, {
+        draft: makeDraft("Siti", "081234567890"),
+        customerSessionId: null,
+        customerAccountId: account.id,
+        submissionKey: "race-key-0001",
+      }),
+    ]);
+
+    assert.equal(first.id, second.id, "kedua permintaan harus menerima pesanan yang sama");
+    assert.equal(first.orderCode, second.orderCode);
+    const count = raw.prepare(`SELECT COUNT(*) AS total FROM orders`).get() as {
+      total: number;
+    };
+    assert.equal(Number(count.total), 1, "balapan tidak boleh membuat pesanan kedua");
+  });
+
   it("kunci berbeda tetap membuat pesanan baru pada akun yang sama", async () => {
     const { db, raw } = createSqliteD1();
     const account = await upsertCustomerAccountByPhone(db, {
