@@ -132,6 +132,53 @@ describe("Pesanan akun pelanggan — idempotensi & visibilitas admin", () => {
     assert.equal(Number(count.total), 1, "balapan tidak boleh membuat pesanan kedua");
   });
 
+  it("kunci yang sama pada akun berbeda tidak mengembalikan pesanan akun lain", async () => {
+    const { db, raw } = createSqliteD1();
+    const accountA = await upsertCustomerAccountByPhone(db, {
+      phoneNorm: "628111222333",
+      fullName: "Akun A",
+      whatsapp: "08111222333",
+    });
+    const accountB = await upsertCustomerAccountByPhone(db, {
+      phoneNorm: "628444555666",
+      fullName: "Akun B",
+      whatsapp: "08444555666",
+    });
+
+    const orderA = await createOrderInDb(db, {
+      draft: makeDraft("Akun A", "08111222333"),
+      customerSessionId: null,
+      customerAccountId: accountA.id,
+      submissionKey: "shared-key-0001",
+    });
+    const orderB = await createOrderInDb(db, {
+      draft: makeDraft("Akun B", "08444555666"),
+      customerSessionId: null,
+      customerAccountId: accountB.id,
+      submissionKey: "shared-key-0001",
+    });
+
+    assert.notEqual(orderB.id, orderA.id, "akun lain tidak boleh menerima pesanan akun pertama");
+    assert.notEqual(orderB.orderCode, orderA.orderCode);
+
+    const foundA = await getOrderBySubmissionKeyInDb(db, "shared-key-0001", accountA.id);
+    const foundB = await getOrderBySubmissionKeyInDb(db, "shared-key-0001", accountB.id);
+    assert.equal(foundA?.order.id, orderA.id);
+    assert.equal(foundB?.order.id, orderB.id);
+
+    const unknownAccount = await getOrderBySubmissionKeyInDb(
+      db,
+      "shared-key-0001",
+      "acct-tidak-dikenal"
+    );
+    assert.equal(unknownAccount, null, "kunci akun lain tidak boleh bocor");
+
+    const count = raw.prepare(`SELECT COUNT(*) AS total FROM orders`).get() as {
+      total: number;
+    };
+    assert.equal(Number(count.total), 2);
+  });
+
   it("kunci berbeda tetap membuat pesanan baru pada akun yang sama", async () => {
     const { db, raw } = createSqliteD1();
     const account = await upsertCustomerAccountByPhone(db, {
