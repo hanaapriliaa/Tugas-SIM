@@ -29,4 +29,29 @@ describe("Pengiriman OTP — keamanan mode lokal", () => {
     assert.equal(result.mode, "local-display");
     assert.equal(result.devCode, "123456");
   });
+
+  it("mode penyedia mengirim kode ke webhook tanpa menyertakannya di hasil", async () => {
+    const originalFetch = globalThis.fetch;
+    let sentBody: { code?: string } | null = null;
+    globalThis.fetch = (async (_input: unknown, init?: { body?: unknown }) => {
+      sentBody = JSON.parse(String(init?.body ?? "{}")) as { code?: string };
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    }) as typeof fetch;
+
+    try {
+      const result = await deliverCustomerOtpCode(
+        {
+          OTP_DELIVERY_WEBHOOK_URL: "https://otp.example.test/send",
+          OTP_DELIVERY_WEBHOOK_TOKEN: "uji-token",
+        },
+        baseParams
+      );
+      assert.equal(result.delivered, true);
+      assert.equal(result.mode, "provider");
+      assert.equal(result.devCode, undefined);
+      assert.equal(sentBody?.code, "123456", "kode dikirim ke penyedia, bukan ke klien");
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
 });
