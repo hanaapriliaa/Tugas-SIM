@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { AddressCombobox } from "@/components/orders/AddressCombobox";
 import { CheckIcon } from "@/components/ui/icons";
 import { celmiraDesignReferences, getCategoryById } from "@/lib/booking-options";
 import { getCategorySpecificationConfig } from "@/lib/category-specifications";
@@ -630,16 +631,10 @@ export function StepCustomerDelivery({
                                       <label className="block text-xs font-medium text-espresso" htmlFor="cp3-country">
                                         Negara *
                                       </label>
-                                      <input
-                                        className={`mt-1 w-full rounded-xl border bg-cream/30 px-3 py-2 text-xs text-espresso focus:border-espresso focus:outline-none ${
-                                          showCheckpointErrors[3] && !selectedCountry.trim()
-                                            ? "border-red-500"
-                                            : "border-cocoa/25"
-                                        }`}
+                                      <AddressCombobox
+                                        hasError={Boolean(showCheckpointErrors[3] && !selectedCountry.trim())}
                                         id="cp3-country"
-                                        list="cp3-country-list"
-                                        onChange={(e) => {
-                                          const country = e.target.value;
+                                        onChange={(country) => {
                                           setSelectedCountry(country);
                                           onChangeDelivery({
                                             country,
@@ -665,15 +660,10 @@ export function StepCustomerDelivery({
                                                 }),
                                           });
                                         }}
+                                        options={COUNTRIES}
                                         placeholder="Pilih atau ketik negara"
-                                        type="text"
                                         value={selectedCountry}
                                       />
-                                      <datalist id="cp3-country-list">
-                                        {COUNTRIES.map((country) => (
-                                          <option key={country} value={country} />
-                                        ))}
-                                      </datalist>
                                       {showCheckpointErrors[3] && !selectedCountry.trim() ? (
                                         <p className="mt-1 text-xs text-red-600">
                                           Negara wajib diisi.
@@ -685,17 +675,11 @@ export function StepCustomerDelivery({
                                       <label className="block text-xs font-medium text-espresso" htmlFor="cp3-province">
                                         Provinsi *
                                       </label>
-                                      <input
-                                        className={`mt-1 w-full rounded-xl border bg-cream/30 px-3 py-2 text-xs text-espresso focus:border-espresso focus:outline-none disabled:opacity-60 ${
-                                          showCheckpointErrors[3] && !delivery.province?.trim()
-                                            ? "border-red-500"
-                                            : "border-cocoa/25"
-                                        }`}
+                                      <AddressCombobox
                                         disabled={!selectedCountry.trim()}
+                                        hasError={Boolean(showCheckpointErrors[3] && !delivery.province?.trim())}
                                         id="cp3-province"
-                                        list="cp3-province-list"
-                                        onChange={(e) => {
-                                          const province = e.target.value;
+                                        onChange={(province) => {
                                           onChangeDelivery({
                                             province,
                                             addressLine: composeAddress({
@@ -708,15 +692,10 @@ export function StepCustomerDelivery({
                                             }),
                                           });
                                         }}
+                                        options={INDONESIA_REGIONS.map((p) => p.province)}
                                         placeholder="Pilih atau ketik provinsi"
-                                        type="text"
                                         value={delivery.province ?? ""}
                                       />
-                                      <datalist id="cp3-province-list">
-                                        {INDONESIA_REGIONS.map((p) => (
-                                          <option key={p.province} value={p.province} />
-                                        ))}
-                                      </datalist>
                                       {showCheckpointErrors[3] && !delivery.province?.trim() ? (
                                         <p className="mt-1 text-xs text-red-600">
                                           Provinsi wajib diisi.
@@ -728,17 +707,11 @@ export function StepCustomerDelivery({
                                       <label className="block text-xs font-medium text-espresso" htmlFor="cp3-city">
                                         Kota/Kabupaten *
                                       </label>
-                                      <input
-                                        className={`mt-1 w-full rounded-xl border bg-cream/30 px-3 py-2 text-xs text-espresso focus:border-espresso focus:outline-none disabled:opacity-60 ${
-                                          showCheckpointErrors[3] && !delivery.city.trim()
-                                            ? "border-red-500"
-                                            : "border-cocoa/25"
-                                        }`}
+                                      <AddressCombobox
                                         disabled={!delivery.province?.trim()}
+                                        hasError={Boolean(showCheckpointErrors[3] && !delivery.city.trim())}
                                         id="cp3-city"
-                                        list="cp3-city-list"
-                                        onChange={(e) => {
-                                          const city = e.target.value;
+                                        onChange={(city) => {
                                           onChangeDelivery({
                                             city,
                                             addressLine: composeAddress({
@@ -751,15 +724,10 @@ export function StepCustomerDelivery({
                                             }),
                                           });
                                         }}
+                                        options={cities.map((c) => c.city)}
                                         placeholder="Pilih atau ketik kota/kabupaten"
-                                        type="text"
                                         value={delivery.city}
                                       />
-                                      <datalist id="cp3-city-list">
-                                        {cities.map((c) => (
-                                          <option key={c.city} value={c.city} />
-                                        ))}
-                                      </datalist>
                                       {showCheckpointErrors[3] && !delivery.city.trim() ? (
                                         <p className="mt-1 text-xs text-red-600">
                                           Kota/Kabupaten wajib diisi.
@@ -771,17 +739,11 @@ export function StepCustomerDelivery({
                                       <label className="block text-xs font-medium text-espresso" htmlFor="cp3-district">
                                         Kecamatan *
                                       </label>
-                                      <input
-                                        className={`mt-1 w-full rounded-xl border bg-cream/30 px-3 py-2 text-xs text-espresso focus:border-espresso focus:outline-none disabled:opacity-60 ${
-                                          showCheckpointErrors[3] && !delivery.district?.trim()
-                                            ? "border-red-500"
-                                            : "border-cocoa/25"
-                                        }`}
+                                      <AddressCombobox
                                         disabled={!delivery.city.trim()}
+                                        hasError={Boolean(showCheckpointErrors[3] && !delivery.district?.trim())}
                                         id="cp3-district"
-                                        list="cp3-district-list"
-                                        onChange={(e) => {
-                                          const district = e.target.value;
+                                        onChange={(district) => {
                                           onChangeDelivery({
                                             district,
                                             addressLine: composeAddress({
@@ -794,15 +756,10 @@ export function StepCustomerDelivery({
                                             }),
                                           });
                                         }}
+                                        options={districts.map((d) => d.district)}
                                         placeholder="Pilih atau ketik kecamatan"
-                                        type="text"
                                         value={delivery.district ?? ""}
                                       />
-                                      <datalist id="cp3-district-list">
-                                        {districts.map((d) => (
-                                          <option key={d.district} value={d.district} />
-                                        ))}
-                                      </datalist>
                                       {showCheckpointErrors[3] && !delivery.district?.trim() ? (
                                         <p className="mt-1 text-xs text-red-600">
                                           Kecamatan wajib diisi.
@@ -814,17 +771,11 @@ export function StepCustomerDelivery({
                                       <label className="block text-xs font-medium text-espresso" htmlFor="cp3-subdistrict">
                                         Kelurahan/Desa *
                                       </label>
-                                      <input
-                                        className={`mt-1 w-full rounded-xl border bg-cream/30 px-3 py-2 text-xs text-espresso focus:border-espresso focus:outline-none disabled:opacity-60 ${
-                                          showCheckpointErrors[3] && !delivery.subdistrict?.trim()
-                                            ? "border-red-500"
-                                            : "border-cocoa/25"
-                                        }`}
+                                      <AddressCombobox
                                         disabled={!delivery.district?.trim()}
+                                        hasError={Boolean(showCheckpointErrors[3] && !delivery.subdistrict?.trim())}
                                         id="cp3-subdistrict"
-                                        list="cp3-subdistrict-list"
-                                        onChange={(e) => {
-                                          const subdistrict = e.target.value;
+                                        onChange={(subdistrict) => {
                                           const match = subdistricts.find(
                                             (s) => s.subdistrict.toLowerCase() === subdistrict.trim().toLowerCase()
                                           );
@@ -842,15 +793,10 @@ export function StepCustomerDelivery({
                                             }),
                                           });
                                         }}
+                                        options={subdistricts.map((s) => s.subdistrict)}
                                         placeholder="Pilih atau ketik kelurahan/desa"
-                                        type="text"
                                         value={delivery.subdistrict ?? ""}
                                       />
-                                      <datalist id="cp3-subdistrict-list">
-                                        {subdistricts.map((s) => (
-                                          <option key={s.subdistrict} value={s.subdistrict} />
-                                        ))}
-                                      </datalist>
                                       {showCheckpointErrors[3] && !delivery.subdistrict?.trim() ? (
                                         <p className="mt-1 text-xs text-red-600">
                                           Kelurahan/Desa wajib diisi.
@@ -862,21 +808,17 @@ export function StepCustomerDelivery({
                                       <label className="block text-xs font-medium text-espresso" htmlFor="cp3-postal">
                                         Kode Pos *
                                       </label>
-                                      <input
-                                        className={`mt-1 w-full rounded-xl border bg-cream/30 px-3 py-2 text-xs text-espresso focus:border-espresso focus:outline-none disabled:opacity-60 ${
+                                      <AddressCombobox
+                                        disabled={!delivery.subdistrict?.trim()}
+                                        hasError={Boolean(
                                           (delivery.postalCode &&
                                             !/^[0-9]{5}$/.test(delivery.postalCode.trim())) ||
-                                          (showCheckpointErrors[3] && !delivery.postalCode.trim())
-                                            ? "border-red-500"
-                                            : "border-cocoa/25"
-                                        }`}
-                                        disabled={!delivery.subdistrict?.trim()}
+                                            (showCheckpointErrors[3] && !delivery.postalCode.trim())
+                                        )}
                                         id="cp3-postal"
                                         inputMode="numeric"
-                                        list="cp3-postal-list"
                                         maxLength={5}
-                                        onChange={(e) => {
-                                          const postalCode = e.target.value;
+                                        onChange={(postalCode) => {
                                           onChangeDelivery({
                                             postalCode,
                                             addressLine: composeAddress({
@@ -889,15 +831,10 @@ export function StepCustomerDelivery({
                                             }),
                                           });
                                         }}
+                                        options={postalOptions}
                                         placeholder="Pilih atau ketik kode pos (5 digit)"
-                                        type="text"
                                         value={delivery.postalCode}
                                       />
-                                      <datalist id="cp3-postal-list">
-                                        {postalOptions.map((code) => (
-                                          <option key={code} value={code} />
-                                        ))}
-                                      </datalist>
                                       {delivery.postalCode &&
                                       !/^[0-9]{5}$/.test(delivery.postalCode.trim()) ? (
                                         <p className="mt-1 text-xs text-red-600">
