@@ -101,6 +101,34 @@ describe("Pesanan akun pelanggan — idempotensi & visibilitas admin", () => {
     assert.equal(found?.customerAccountId, account.id);
   });
 
+  it("indeks unik kunci pengajuan dicakupkan per akun, bukan global", async () => {
+    const { db, raw } = createSqliteD1();
+    const account = await upsertCustomerAccountByPhone(db, {
+      phoneNorm: "6281234567890",
+      fullName: "Siti",
+      whatsapp: "081234567890",
+    });
+    await createOrderInDb(db, {
+      draft: makeDraft("Siti", "081234567890"),
+      customerSessionId: null,
+      customerAccountId: account.id,
+      submissionKey: "schema-key-0001",
+    });
+
+    const indexes = raw
+      .prepare(
+        `SELECT name, sql FROM sqlite_master WHERE type = 'index' AND name LIKE 'idx_orders%'`
+      )
+      .all() as Array<{ name: string; sql: string | null }>;
+    const names = indexes.map((row) => row.name);
+    assert.ok(names.includes("idx_orders_account_submission_key"));
+    assert.ok(!names.includes("idx_orders_submission_key"), "indeks global lama harus hilang");
+
+    const scoped = indexes.find((row) => row.name === "idx_orders_account_submission_key");
+    assert.match(String(scoped?.sql), /customer_account_id/);
+    assert.match(String(scoped?.sql), /submission_key/);
+  });
+
   it("dua pengajuan hampir bersamaan dengan kunci yang sama hanya membuat satu pesanan", async () => {
     const { db, raw } = createSqliteD1();
     const account = await upsertCustomerAccountByPhone(db, {
