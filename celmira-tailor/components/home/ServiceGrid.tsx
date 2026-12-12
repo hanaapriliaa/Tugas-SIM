@@ -19,9 +19,6 @@ export function ServiceGrid() {
           }
         />
         <div className="flex flex-wrap items-center gap-3">
-          <Link className={buttonClass("outline", "w-fit shrink-0")} href="/layanan">
-            Info Layanan
-          </Link>
           <Link className={buttonClass("outline", "w-fit shrink-0")} href="/catalog">
             Lihat Katalog Jahit
             <ArrowRight className="h-4 w-4" />

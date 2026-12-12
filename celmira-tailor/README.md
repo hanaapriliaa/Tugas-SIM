@@ -5,7 +5,7 @@ Platform pemesanan jahit custom end-to-end untuk **Celmira Boutique** (Yogyakart
 ## Fitur Utama
 
 ### Halaman Pelanggan (Pure Guest Experience — Tanpa Login/Registrasi)
-- **Beranda & Halaman Informasi:** `/`, `/layanan`, `/catalog`, `/cara-pemesanan`, `/tentang-kami`, `/kontak`, `/kebijakan-privasi`, `/syarat-ketentuan`
+- **Beranda & Halaman Informasi:** `/`, `/catalog`, `/cara-pemesanan`, `/tentang-kami`, `/kontak`, `/kebijakan-privasi`, `/syarat-ketentuan`
 - **Design Studio (`/design-studio`):** Kustomisasi siluet, bahan, warna, lengan, kerah, panjang, detail finishing, dan upload referensi biner (R2 privat) dengan auto-sync ke D1.
 - **Measurement Studio (`/measurement-studio`):** Mannequin SVG 2D adaptif 5 template (`hijab`, `atasan`, `gamis`, `busana-formal`, `bawahan`) yang tersinkron dengan konfigurasi template admin di D1, panduan mengukur, validasi cm, dan simpan multi-profil.
 - **Customer Booking Flow (`/orders`):** Alur 5 langkah terintegrasi dengan desain studio, profil ukuran (snapshot terkunci saat checkout), serta jadwal libur & estimasi pengerjaan dari admin.

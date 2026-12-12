@@ -70,7 +70,7 @@ export function Footer() {
             {serviceCategories.slice(0, 6).map((service) => (
               <Link
                 className="text-sm text-ivory/80 transition-colors duration-300 hover:text-ivory"
-                href="/layanan"
+                href="/catalog"
                 key={service.name}
               >
                 {service.name}

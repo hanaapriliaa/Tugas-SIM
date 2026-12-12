@@ -35,7 +35,6 @@ export type NavIconKey =
 
 export const navigation: ReadonlyArray<{ label: string; href: string; icon: NavIconKey }> = [
   { label: "Beranda", href: "/", icon: "home" },
-  { label: "Layanan", href: "/layanan", icon: "services" },
   { label: "Katalog Jahit", href: "/catalog", icon: "catalog" },
   { label: "Cara Pemesanan", href: "/cara-pemesanan", icon: "steps" },
   { label: "Lacak Pesanan", href: "/track", icon: "track" },
@@ -52,7 +51,6 @@ export const studioNavigation: ReadonlyArray<{ label: string; href: string; icon
 
 export const infoNavigation = [
   { label: "Tentang Kami", href: "/tentang-kami" },
-  { label: "Informasi Layanan", href: "/layanan" },
   { label: "Cara Pemesanan", href: "/cara-pemesanan" },
   { label: "Kontak & Lokasi", href: "/kontak" },
 ] as const;

@@ -3,7 +3,6 @@ import { site } from "@/lib/site";
 
 const PUBLIC_ROUTES = [
   "",
-  "/layanan",
   "/catalog",
   "/design-studio",
   "/measurement-studio",
