@@ -5,3 +5,10 @@
 ADMIN_EMAIL=admin@celmira.local
 ADMIN_PASSWORD_HASH=
 AUTH_SIGNING_SECRET=
+
+# Pengiriman OTP akun pelanggan (WhatsApp/SMS).
+# Kosongkan saat pengembangan lokal: kode OTP akan ditampilkan di layar dengan label mode lokal.
+# Isi dengan endpoint webhook penyedia Anda agar kode benar-benar dikirim. Webhook menerima JSON:
+# { phone, phoneDisplay, channel: "whatsapp"|"sms", code, purpose: "celmira-customer-login" }
+OTP_DELIVERY_WEBHOOK_URL=
+OTP_DELIVERY_WEBHOOK_TOKEN=

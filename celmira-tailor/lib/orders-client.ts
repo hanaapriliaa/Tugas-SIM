@@ -16,15 +16,28 @@ export type GuestCustomerContact = {
   email: string;
 };
 
+export type CustomerAccountInfo = {
+  id: string;
+  phone: string;
+  phoneNorm: string;
+  fullName: string | null;
+  email: string | null;
+  createdAt?: string;
+};
+
+export type OtpChannel = "whatsapp" | "sms";
+
 export class OrdersApiError extends Error {
   status: number;
   errors?: Record<string, string>;
+  code?: string;
 
-  constructor(message: string, status: number, errors?: Record<string, string>) {
+  constructor(message: string, status: number, errors?: Record<string, string>, code?: string) {
     super(message);
     this.name = "OrdersApiError";
     this.status = status;
     this.errors = errors;
+    this.code = code;
   }
 }
 
@@ -37,11 +50,16 @@ async function parseJsonResponse<T>(res: Response): Promise<T> {
   }
 
   if (!res.ok) {
-    const errObj = (data ?? {}) as { error?: string; errors?: Record<string, string> };
+    const errObj = (data ?? {}) as {
+      error?: string;
+      errors?: Record<string, string>;
+      code?: string;
+    };
     throw new OrdersApiError(
       errObj.error ?? `Permintaan gagal dengan status ${res.status}.`,
       res.status,
-      errObj.errors
+      errObj.errors,
+      errObj.code
     );
   }
 
@@ -51,6 +69,7 @@ async function parseJsonResponse<T>(res: Response): Promise<T> {
 export async function fetchCustomerOrdersApi(): Promise<{
   orders: SubmittedOrder[];
   customerContact: GuestCustomerContact | null;
+  account?: CustomerAccountInfo | null;
   serverTime: string;
 }> {
   const res = await fetch("/api/orders", {
@@ -61,19 +80,84 @@ export async function fetchCustomerOrdersApi(): Promise<{
   return parseJsonResponse<{
     orders: SubmittedOrder[];
     customerContact: GuestCustomerContact | null;
+    account?: CustomerAccountInfo | null;
     serverTime: string;
   }>(res);
 }
 
+export async function fetchCustomerAccountApi(): Promise<{
+  authenticated: boolean;
+  account: CustomerAccountInfo | null;
+}> {
+  const res = await fetch("/api/customer/auth/me", {
+    method: "GET",
+    credentials: "same-origin",
+    cache: "no-store",
+  });
+  return parseJsonResponse<{ authenticated: boolean; account: CustomerAccountInfo | null }>(res);
+}
+
+export async function requestCustomerOtpApi(payload: {
+  phone: string;
+  channel: OtpChannel;
+}): Promise<{
+  ok: boolean;
+  phone: string;
+  channel: OtpChannel;
+  expiresAt: string;
+  deliveryMode: "provider" | "local-display";
+  deliveryMessage: string;
+  isRegistered: boolean;
+  devCode?: string;
+}> {
+  const res = await fetch("/api/customer/auth/otp/request", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return parseJsonResponse(res);
+}
+
+export async function verifyCustomerOtpApi(payload: {
+  phone: string;
+  channel: OtpChannel;
+  code: string;
+  fullName?: string;
+  email?: string;
+}): Promise<{
+  ok: boolean;
+  isNewAccount: boolean;
+  message: string;
+  account: CustomerAccountInfo;
+}> {
+  const res = await fetch("/api/customer/auth/otp/verify", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return parseJsonResponse(res);
+}
+
+export async function logoutCustomerAccountApi(): Promise<{ authenticated: boolean }> {
+  const res = await fetch("/api/customer/auth/logout", {
+    method: "POST",
+    credentials: "same-origin",
+  });
+  return parseJsonResponse<{ authenticated: boolean }>(res);
+}
+
 export async function submitOrderApi(
   draft: OrderDraft,
-  studioDesignTitle?: string
+  studioDesignTitle?: string,
+  submissionKey?: string
 ): Promise<{ order: SubmittedOrder }> {
   const res = await fetch("/api/orders", {
     method: "POST",
     credentials: "same-origin",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ draft, studioDesignTitle }),
+    body: JSON.stringify({ draft, studioDesignTitle, submissionKey }),
   });
   return parseJsonResponse<{ order: SubmittedOrder }>(res);
 }

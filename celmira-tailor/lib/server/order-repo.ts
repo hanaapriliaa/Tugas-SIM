@@ -30,12 +30,14 @@ type OrderRow = {
   order_code: string;
   tracking_access_code: string;
   customer_session_id: string | null;
+  customer_account_id?: string | null;
   payload_json: string;
 };
 
 function parseOrderRow(row: OrderRow): {
   order: SubmittedOrder;
   customerSessionId: string | null;
+  customerAccountId: string | null;
 } {
   const parsed = JSON.parse(row.payload_json) as SubmittedOrder;
   return {
@@ -44,6 +46,7 @@ function parseOrderRow(row: OrderRow): {
       persistenceMode: "cloudflare-d1",
     }),
     customerSessionId: row.customer_session_id,
+    customerAccountId: row.customer_account_id ?? null,
   };
 }
 
@@ -135,9 +138,12 @@ export async function createOrderInDb(
   params: {
     draft: OrderDraft;
     customerSessionId: string | null;
+    customerAccountId?: string | null;
     studioDesignTitle?: string;
     studioDesignModelName?: string;
     storedAttachments?: ReferenceAttachment[];
+    /** Kunci idempotensi dari klien; satu kunci = satu pesanan. */
+    submissionKey?: string | null;
     now?: Date;
   }
 ): Promise<SubmittedOrder> {
@@ -145,6 +151,14 @@ export async function createOrderInDb(
   const { draft, customerSessionId } = params;
   if (!draft.categoryId) {
     throw new Error("Kategori busana wajib dipilih sebelum membuat pesanan.");
+  }
+
+  // Idempotensi: bila kunci pengajuan sudah pernah dipakai, kembalikan pesanan
+  // yang sama agar klik berulang / OTP ulang tidak membuat pesanan ganda.
+  const submissionKey = params.submissionKey?.trim() || null;
+  if (submissionKey) {
+    const existingRow = await findOrderRowBySubmissionKey(db, submissionKey);
+    if (existingRow) return parseOrderRow(existingRow).order;
   }
 
   const now = params.now ?? new Date();
@@ -259,8 +273,8 @@ export async function createOrderInDb(
         id, order_code, tracking_access_code, customer_session_id,
         design_id, measurement_profile_id, status,
         production_stage, category_id, customer_name, customer_whatsapp,
-        target_date, payload_json, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        target_date, payload_json, created_at, updated_at, submission_key
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .bind(
       order.id,
@@ -277,9 +291,34 @@ export async function createOrderInDb(
       order.targetDate,
       JSON.stringify(order),
       order.createdAt,
-      order.updatedAt
+      order.updatedAt,
+      submissionKey
     )
-    .run();
+    .run()
+    .catch(async (error: unknown) => {
+      // Balapan dua pengajuan dengan kunci sama: indeks unik menolak insert
+      // kedua, lalu kembalikan pesanan yang sudah ada.
+      if (submissionKey) {
+        const racedRow = await findOrderRowBySubmissionKey(db, submissionKey);
+        if (racedRow) return;
+      }
+      throw error;
+    });
+
+  if (submissionKey) {
+    const racedRow = await findOrderRowBySubmissionKey(db, submissionKey);
+    if (racedRow && racedRow.id !== order.id) {
+      return parseOrderRow(racedRow).order;
+    }
+  }
+
+  // Kolom akun ditambahkan lewat ALTER agar kompatibel dengan database lama.
+  if (params.customerAccountId) {
+    await db
+      .prepare(`UPDATE orders SET customer_account_id = ? WHERE id = ?`)
+      .bind(params.customerAccountId, order.id)
+      .run();
+  }
 
   return order;
 }
@@ -324,11 +363,15 @@ export async function saveOrderInDb(
 export async function getOrderById(
   db: D1Database,
   orderId: string
-): Promise<{ order: SubmittedOrder; customerSessionId: string | null } | null> {
+): Promise<{
+  order: SubmittedOrder;
+  customerSessionId: string | null;
+  customerAccountId: string | null;
+} | null> {
   await ensureOrderSchema(db);
   const row = await db
     .prepare(
-      `SELECT id, order_code, tracking_access_code, customer_session_id, payload_json
+      `SELECT id, order_code, tracking_access_code, customer_session_id, customer_account_id, payload_json
        FROM orders WHERE id = ?`
     )
     .bind(orderId)
@@ -340,17 +383,51 @@ export async function getOrderById(
 export async function getOrderByCode(
   db: D1Database,
   orderCode: string
-): Promise<{ order: SubmittedOrder; customerSessionId: string | null } | null> {
+): Promise<{
+  order: SubmittedOrder;
+  customerSessionId: string | null;
+  customerAccountId: string | null;
+} | null> {
   await ensureOrderSchema(db);
   const row = await db
     .prepare(
-      `SELECT id, order_code, tracking_access_code, customer_session_id, payload_json
+      `SELECT id, order_code, tracking_access_code, customer_session_id, customer_account_id, payload_json
        FROM orders WHERE order_code = ?`
     )
     .bind(orderCode.trim().toUpperCase())
     .first<OrderRow>();
   if (!row) return null;
   return parseOrderRow(row);
+}
+
+async function findOrderRowBySubmissionKey(
+  db: D1Database,
+  submissionKey: string
+): Promise<OrderRow | null> {
+  const row = await db
+    .prepare(
+      `SELECT id, order_code, tracking_access_code, customer_session_id, customer_account_id, payload_json
+       FROM orders WHERE submission_key = ? LIMIT 1`
+    )
+    .bind(submissionKey)
+    .first<OrderRow>();
+  return row ?? null;
+}
+
+/** Cari pesanan berdasarkan kunci idempotensi pengajuan. */
+export async function getOrderBySubmissionKeyInDb(
+  db: D1Database,
+  submissionKey: string
+): Promise<{
+  order: SubmittedOrder;
+  customerSessionId: string | null;
+  customerAccountId: string | null;
+} | null> {
+  const key = submissionKey.trim();
+  if (!key) return null;
+  await ensureOrderSchema(db);
+  const row = await findOrderRowBySubmissionKey(db, key);
+  return row ? parseOrderRow(row) : null;
 }
 
 export async function listOrdersByCustomerSessionInDb(
@@ -360,7 +437,7 @@ export async function listOrdersByCustomerSessionInDb(
   await ensureOrderSchema(db);
   const res = await db
     .prepare(
-      `SELECT id, order_code, tracking_access_code, customer_session_id, payload_json
+      `SELECT id, order_code, tracking_access_code, customer_session_id, customer_account_id, payload_json
        FROM orders
        WHERE customer_session_id = ?
        ORDER BY updated_at DESC
@@ -368,10 +445,64 @@ export async function listOrdersByCustomerSessionInDb(
     )
     .bind(customerSessionId)
     .all<OrderRow>();
+  return parseOrdersWithOverdueCheck(db, res.results ?? []);
+}
 
+function phoneLookupVariants(phoneNorm: string): string[] {
+  const digits = (phoneNorm ?? "").replace(/\D/g, "");
+  if (!digits) return [];
+  const variants = new Set<string>([digits]);
+  if (digits.startsWith("62")) {
+    const rest = digits.slice(2);
+    variants.add(`0${rest}`);
+    variants.add(`+62${rest}`);
+  } else if (digits.startsWith("0")) {
+    variants.add(`62${digits.slice(1)}`);
+    variants.add(`+62${digits.slice(1)}`);
+  } else {
+    variants.add(`+${digits}`);
+  }
+  return Array.from(variants);
+}
+
+/**
+ * Riwayat pesanan milik satu akun pelanggan. Pesanan lama yang belum memiliki
+ * customer_account_id tetap ikut terbaca selama nomor teleponnya cocok.
+ */
+export async function listOrdersByAccountInDb(
+  db: D1Database,
+  params: { accountId: string; phoneNorm: string }
+): Promise<SubmittedOrder[]> {
+  await ensureOrderSchema(db);
+  const variants = phoneLookupVariants(params.phoneNorm);
+  const phonePlaceholders = variants.map(() => "?").join(", ");
+  const wherePhone =
+    variants.length > 0
+      ? ` OR REPLACE(REPLACE(REPLACE(customer_whatsapp, ' ', ''), '-', ''), '+', '') IN (${phonePlaceholders})`
+      : "";
+  const res = await db
+    .prepare(
+      `SELECT id, order_code, tracking_access_code, customer_session_id, customer_account_id, payload_json
+       FROM orders
+       WHERE customer_account_id = ?${wherePhone}
+       ORDER BY updated_at DESC
+       LIMIT 100`
+    )
+    .bind(params.accountId, ...variants)
+    .all<OrderRow>();
+  return parseOrdersWithOverdueCheck(db, res.results ?? []);
+}
+
+/**
+ * Tandai pesanan yang melewati tenggat DP agar admin meninjaunya.
+ */
+async function parseOrdersWithOverdueCheck(
+  db: D1Database,
+  rows: OrderRow[]
+): Promise<SubmittedOrder[]> {
   const now = new Date();
   const orders: SubmittedOrder[] = [];
-  for (const row of res.results ?? []) {
+  for (const row of rows) {
     const parsed = parseOrderRow(row);
     const evaluated = evaluateDpOverdueForReview(parsed.order, now);
     if (evaluated.ok && evaluated.order.status !== parsed.order.status) {
@@ -432,16 +563,32 @@ export async function getAdminOrderContextInDb(
   const found = await getOrderById(db, orderId);
   if (!found) return null;
 
-  const { order, customerSessionId } = found;
+  const { order, customerSessionId, customerAccountId } = found;
   let totalOrders = 1;
   let totalDesigns = 0;
   let totalMeasurementProfiles = 0;
   let relatedOrders: AdminOrderIntegratedContext["relatedOrders"] = [];
 
-  if (customerSessionId) {
-    const sessionOrders = await listOrdersByCustomerSessionInDb(db, customerSessionId);
-    totalOrders = Math.max(1, sessionOrders.length);
-    relatedOrders = sessionOrders
+  if (customerAccountId || customerSessionId) {
+    const accountOrders =
+      customerAccountId && order.customer.whatsapp
+        ? await listOrdersByAccountInDb(db, {
+            accountId: customerAccountId,
+            phoneNorm: order.customer.whatsapp,
+          })
+        : [];
+    const sessionOrders = customerSessionId
+      ? await listOrdersByCustomerSessionInDb(db, customerSessionId)
+      : [];
+    const merged = new Map<string, SubmittedOrder>();
+    for (const item of accountOrders) merged.set(item.id, item);
+    for (const item of sessionOrders) if (!merged.has(item.id)) merged.set(item.id, item);
+    const allOrders = Array.from(merged.values()).sort((a, b) =>
+      b.updatedAt.localeCompare(a.updatedAt)
+    );
+
+    totalOrders = Math.max(1, allOrders.length);
+    relatedOrders = allOrders
       .filter((item) => item.id !== order.id)
       .slice(0, 10)
       .map((item) => ({
@@ -454,21 +601,23 @@ export async function getAdminOrderContextInDb(
         tailoringFee: item.invoice.tailoringFee,
       }));
 
-    try {
-      const [designCountRow, profileCountRow] = await Promise.all([
-        db
-          .prepare(`SELECT COUNT(*) AS total FROM design_configs WHERE customer_session_id = ?`)
-          .bind(customerSessionId)
-          .first<{ total: number }>(),
-        db
-          .prepare(`SELECT COUNT(*) AS total FROM measurement_profiles WHERE customer_session_id = ?`)
-          .bind(customerSessionId)
-          .first<{ total: number }>(),
-      ]);
-      totalDesigns = Number(designCountRow?.total ?? 0);
-      totalMeasurementProfiles = Number(profileCountRow?.total ?? 0);
-    } catch {
-      // Tabel studio mungkin belum diinisialisasi pada lingkungan test minimal.
+    if (customerSessionId) {
+      try {
+        const [designCountRow, profileCountRow] = await Promise.all([
+          db
+            .prepare(`SELECT COUNT(*) AS total FROM design_configs WHERE customer_session_id = ?`)
+            .bind(customerSessionId)
+            .first<{ total: number }>(),
+          db
+            .prepare(`SELECT COUNT(*) AS total FROM measurement_profiles WHERE customer_session_id = ?`)
+            .bind(customerSessionId)
+            .first<{ total: number }>(),
+        ]);
+        totalDesigns = Number(designCountRow?.total ?? 0);
+        totalMeasurementProfiles = Number(profileCountRow?.total ?? 0);
+      } catch {
+        // Tabel studio mungkin belum diinisialisasi pada lingkungan test minimal.
+      }
     }
   }
 

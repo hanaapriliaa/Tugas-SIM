@@ -5,10 +5,17 @@ import {
   getOrCreateCustomerSession,
   updateCustomerSessionIdentity,
 } from "@/lib/server/auth";
+import {
+  getCustomerAccountSession,
+  normalizePhoneNumber,
+  upsertCustomerAccountByPhone,
+} from "@/lib/server/customer-account";
 import { broadcastChatEvent, getChatEnv } from "@/lib/server/cf-env";
 import {
   createOrderInDb,
+  getOrderBySubmissionKeyInDb,
   grantTrackingAccessCookie,
+  listOrdersByAccountInDb,
   listOrdersByCustomerSessionInDb,
   saveOrderInDb,
 } from "@/lib/server/order-repo";
@@ -22,12 +29,43 @@ import type { OrderDraft, ReferenceAttachment } from "@/lib/types/tailor";
 
 export async function GET(request: Request) {
   const env = getChatEnv();
+  const account = await getCustomerAccountSession(request, env.DB);
   const session = await getCustomerSession(request, env.DB);
+
+  if (account) {
+    const orders = await listOrdersByAccountInDb(env.DB, {
+      accountId: account.id,
+      phoneNorm: account.phoneNorm,
+    });
+    const latestOrder = orders[0];
+    return Response.json(
+      {
+        orders,
+        customerContact: {
+          fullName: account.fullName ?? latestOrder?.customer.fullName ?? "",
+          whatsapp: account.phoneDisplay ?? latestOrder?.customer.whatsapp ?? "",
+          email: account.email ?? latestOrder?.customer.email ?? "",
+        },
+        account: {
+          id: account.id,
+          phone: account.phoneDisplay,
+          phoneNorm: account.phoneNorm,
+          fullName: account.fullName,
+          email: account.email,
+          createdAt: account.createdAt,
+        },
+        serverTime: new Date().toISOString(),
+      },
+      { status: 200, headers: { "cache-control": "no-store" } }
+    );
+  }
+
   if (!session) {
     return Response.json(
       {
         orders: [],
         customerContact: null,
+        account: null,
         serverTime: new Date().toISOString(),
       },
       { status: 200, headers: { "cache-control": "no-store" } }
@@ -49,6 +87,7 @@ export async function GET(request: Request) {
     {
       orders,
       customerContact,
+      account: null,
       serverTime: new Date().toISOString(),
     },
     { status: 200, headers: { "cache-control": "no-store" } }
@@ -74,6 +113,18 @@ function decodeDataUrlToBytes(dataUrl: string): Uint8Array | null {
 
 export async function POST(request: Request) {
   const env = getChatEnv();
+
+  const account = await getCustomerAccountSession(request, env.DB);
+  if (!account) {
+    return Response.json(
+      {
+        error: "Verifikasi nomor telepon diperlukan sebelum pesanan diajukan.",
+        code: "ACCOUNT_LOGIN_REQUIRED",
+      },
+      { status: 401 }
+    );
+  }
+
   const { session, setCookieHeader: customerCookie } = await getOrCreateCustomerSession(
     request,
     env.DB
@@ -82,6 +133,7 @@ export async function POST(request: Request) {
   const contentType = request.headers.get("content-type") ?? "";
   let draft: OrderDraft | null = null;
   let studioDesignTitle: string | undefined;
+  let submissionKey: string | null = null;
   const multipartFiles: File[] = [];
 
   if (contentType.includes("multipart/form-data")) {
@@ -99,9 +151,11 @@ export async function POST(request: Request) {
       const parsed = JSON.parse(rawPayload) as {
         draft?: OrderDraft;
         studioDesignTitle?: string;
+        submissionKey?: string;
       };
       draft = parsed.draft ?? null;
       studioDesignTitle = parsed.studioDesignTitle;
+      submissionKey = parsed.submissionKey?.trim() || null;
     } catch {
       return Response.json({ error: "Format JSON payload pesanan tidak valid." }, { status: 400 });
     }
@@ -115,11 +169,53 @@ export async function POST(request: Request) {
       const body = (await request.json()) as {
         draft?: OrderDraft;
         studioDesignTitle?: string;
+        submissionKey?: string;
       };
       draft = body.draft ?? null;
       studioDesignTitle = body.studioDesignTitle;
+      submissionKey = body.submissionKey?.trim() || null;
     } catch {
       return Response.json({ error: "Payload JSON tidak valid." }, { status: 400 });
+    }
+  }
+
+  // Idempotensi: kunci pengajuan yang sama selalu mengembalikan pesanan yang
+  // sudah ada, sehingga klik berulang / OTP ulang tidak membuat pesanan ganda.
+  if (submissionKey) {
+    const existing = await getOrderBySubmissionKeyInDb(env.DB, submissionKey);
+    if (existing) {
+      if (existing.customerAccountId && existing.customerAccountId !== account.id) {
+        return Response.json(
+          { error: "Kunci pengajuan tidak cocok dengan akun ini.", code: "SUBMISSION_KEY_CONFLICT" },
+          { status: 409 }
+        );
+      }
+      const trackingCookie = await grantTrackingAccessCookie(
+        request,
+        env.DB,
+        existing.order.orderCode
+      );
+      const headers = new Headers({
+        "content-type": "application/json",
+        "cache-control": "no-store",
+      });
+      if (customerCookie) headers.append("set-cookie", customerCookie);
+      if (trackingCookie) headers.append("set-cookie", trackingCookie);
+      return new Response(
+        JSON.stringify({
+          order: existing.order,
+          account: {
+            id: account.id,
+            phone: account.phoneDisplay,
+            phoneNorm: account.phoneNorm,
+            fullName: account.fullName,
+            email: account.email,
+            createdAt: account.createdAt,
+          },
+          idempotentReplay: true,
+        }),
+        { status: 200, headers }
+      );
     }
   }
 
@@ -134,6 +230,13 @@ export async function POST(request: Request) {
       { error: firstError, errors: validation.errors },
       { status: 400 }
     );
+  }
+
+  const draftPhoneNorm = normalizePhoneNumber(draft.customer.whatsapp);
+  if (!draftPhoneNorm || draftPhoneNorm !== account.phoneNorm) {
+    const msg =
+      "Nomor WhatsApp pada pesanan harus sama dengan nomor akun yang sudah diverifikasi. Perbarui nomor pada langkah Identitas.";
+    return Response.json({ error: msg, errors: { whatsapp: msg } }, { status: 400 });
   }
 
   // Periksa tanggal libur / blokir jadwal yang ditetapkan admin di D1
@@ -217,9 +320,11 @@ export async function POST(request: Request) {
   let order = await createOrderInDb(env.DB, {
     draft: resolvedDraft,
     customerSessionId: session.id,
+    customerAccountId: account.id,
     studioDesignTitle: resolvedStudioTitle,
     studioDesignModelName: resolvedStudioModelName,
     storedAttachments: [],
+    submissionKey,
   });
 
   const storedAttachments: ReferenceAttachment[] = [];
@@ -361,6 +466,14 @@ export async function POST(request: Request) {
     email: order.customer.email,
   });
 
+  // Simpan profil terbaru pada akun agar tidak perlu diisi ulang pada pesanan berikutnya.
+  const updatedAccount = await upsertCustomerAccountByPhone(env.DB, {
+    phoneNorm: account.phoneNorm,
+    fullName: order.customer.fullName,
+    whatsapp: order.customer.whatsapp,
+    email: order.customer.email,
+  });
+
   const trackingCookie = await grantTrackingAccessCookie(request, env.DB, order.orderCode);
 
   await broadcastChatEvent(env.CHAT_HUB, ["role:admin", `customer:${session.id}`], {
@@ -378,5 +491,5 @@ export async function POST(request: Request) {
   if (customerCookie) headers.append("set-cookie", customerCookie);
   if (trackingCookie) headers.append("set-cookie", trackingCookie);
 
-  return new Response(JSON.stringify({ order }), { status: 201, headers });
+  return new Response(JSON.stringify({ order, account: updatedAccount }), { status: 201, headers });
 }
