@@ -67,8 +67,9 @@ const ORDER_POST_ALTER_INDEXES: readonly string[] = [
   `CREATE INDEX IF NOT EXISTS idx_orders_design ON orders(design_id)`,
   `CREATE INDEX IF NOT EXISTS idx_orders_measurement_profile ON orders(measurement_profile_id)`,
   `CREATE INDEX IF NOT EXISTS idx_orders_account ON orders(customer_account_id, updated_at DESC)`,
-  `CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_submission_key
-     ON orders(submission_key) WHERE submission_key IS NOT NULL`,
+  `DROP INDEX IF EXISTS idx_orders_submission_key`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_account_submission_key
+     ON orders(customer_account_id, submission_key) WHERE submission_key IS NOT NULL`,
 ];
 
 const initializedOrderDbs = new WeakSet<D1Database>();
