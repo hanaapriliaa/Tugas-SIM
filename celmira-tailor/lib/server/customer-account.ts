@@ -440,16 +440,47 @@ export async function verifyCustomerOtpCode(
 }
 
 /**
+ * Mode tampilan OTP lokal hanya diizinkan pada build pengembangan.
+ * `import.meta.env.PROD` diganti oleh Vite saat build. Bila status build tidak
+ * diketahui (mis. dijalankan langsung di Node), kita gagal-tertutup dan
+ * menganggapnya produksi agar kode OTP tidak pernah bocor ke klien.
+ */
+export function isLocalOtpDisplayAllowed(): boolean {
+  try {
+    return import.meta.env.PROD !== true;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Kirim kode OTP melalui webhook penyedia WhatsApp/SMS yang dikonfigurasi admin.
- * Bila webhook belum diatur, kode dikembalikan sebagai mode pengembangan lokal
- * (ditampilkan di UI) — sistem tidak mengklaim pesan benar-benar terkirim.
+ * Bila webhook belum diatur DAN build masih pengembangan, kode dikembalikan
+ * sebagai mode lokal (ditampilkan di UI). Di produksi kode tidak pernah
+ * dikembalikan, meskipun webhook lupa dikonfigurasi.
  */
 export async function deliverCustomerOtpCode(
   env: Pick<ChatWorkerEnv, "OTP_DELIVERY_WEBHOOK_URL" | "OTP_DELIVERY_WEBHOOK_TOKEN">,
-  params: { phoneNorm: string; phoneDisplay: string; code: string; channel: OtpChannel }
+  params: {
+    phoneNorm: string;
+    phoneDisplay: string;
+    code: string;
+    channel: OtpChannel;
+    /** Hanya untuk pengujian; default mengikuti status build. */
+    allowLocalDisplay?: boolean;
+  }
 ): Promise<OtpDeliveryResult> {
   const webhookUrl = env.OTP_DELIVERY_WEBHOOK_URL?.trim();
   if (!webhookUrl) {
+    const allowLocalDisplay = params.allowLocalDisplay ?? isLocalOtpDisplayAllowed();
+    if (!allowLocalDisplay) {
+      return {
+        delivered: false,
+        mode: "provider",
+        message:
+          "Pengiriman OTP belum dikonfigurasi pada server produksi. Hubungi admin Celmira.",
+      };
+    }
     return {
       delivered: false,
       mode: "local-display",
