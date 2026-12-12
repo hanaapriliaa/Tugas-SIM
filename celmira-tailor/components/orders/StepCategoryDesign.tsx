@@ -109,7 +109,9 @@ export function StepCategoryDesign({
       ? "Desain Sendiri"
       : draft.designSource === "design-studio"
         ? "Rancangan Tersimpan"
-        : "Desain Koleksi (Katalog)";
+        : draft.designSource === "celmira"
+          ? "Desain Koleksi (Katalog)"
+          : "Belum dipilih";
 
   const summaryDesignLabel =
     draft.designSource === "celmira"
@@ -122,7 +124,9 @@ export function StepCategoryDesign({
             : draft.customDesignTitle.trim()
           : draft.attachments.length > 0
             ? draft.attachments.map((f) => f.name).join(", ")
-            : "Belum diunggah";
+            : draft.designSource === "custom-upload"
+              ? ""
+              : "Belum dipilih";
 
   const sourceOptions: Array<{
     id: "celmira" | "custom-upload";
@@ -132,7 +136,7 @@ export function StepCategoryDesign({
     {
       id: "celmira",
       label: "Desain Koleksi (Katalog)",
-      hint: "Pilih desain dari koleksi katalog Celmira Tailor sesuai kategori yang Anda pilih.",
+      hint: "Pilih desain dari koleksi katalog Celmira sesuai yang Anda inginkan.",
     },
     {
       id: "custom-upload",
@@ -192,7 +196,23 @@ export function StepCategoryDesign({
         >
           {garmentCategories.map((category) => {
             const isSelected = draft.categoryId === category.id;
-            const cardSpecs = getCategoryDefaultSpecifications(category.id);
+            const baseSpecs = getCategoryDefaultSpecifications(category.id);
+            const cardSpecs = {
+              ...baseSpecs,
+              fabric: "Polos",
+              colorName: "Putih",
+              colorHex: "#ffffff",
+              selectedColors: [{ name: "Putih", hex: "#ffffff" }],
+              motif: "Polos",
+              collarStyle: "",
+              laceDetail: "Tanpa renda tambahan",
+              embroideryDetail: "Tanpa bordir tambahan",
+              buttonStyle: "",
+              zipperStyle: "",
+              ...(category.id === "kebaya"
+                ? { lengthOption: "Pinggul / Tunik Pendek" }
+                : {}),
+            };
 
             return (
               <button
@@ -245,10 +265,11 @@ export function StepCategoryDesign({
       {!draft.categoryId ? (
         <div className="rounded-2xl border border-dashed border-cocoa/30 bg-cream/40 px-6 py-8 text-center">
           <p className="font-[family-name:var(--font-display)] text-lg text-espresso">
-            Pilih salah satu kategori di atas
+            Pilih kategori di atas
           </p>
           <p className="mt-1.5 text-sm text-muted">
-            Visualisasi manekin dan pilihan desain akan langsung muncul setelah kategori dipilih.
+            Setelah kategori dipilih, visualisasi desain akan langsung ditampilkan sesuai pilihan
+            Anda.
           </p>
         </div>
       ) : (
@@ -312,36 +333,18 @@ export function StepCategoryDesign({
               </div>
 
               {/* Konten Sumber Desain Terpilih */}
+              {draft.designSource ? (
               <div className="mt-5">
                 {draft.designSource === "custom-upload" ? (
                   <div className="flex flex-col gap-4 rounded-2xl border border-cocoa/15 bg-ivory p-5">
-                    <div>
-                      <label
-                        className="block text-xs font-semibold uppercase tracking-[0.16em] text-cocoa"
-                        htmlFor="custom-design-title"
-                      >
-                        Nama / Konsep Desain *
-                      </label>
-                      <input
-                        aria-invalid={Boolean(errors.customDesignTitle)}
-                        className="mt-2 w-full rounded-xl border border-cocoa/25 bg-cream/35 px-4 py-2.5 text-sm text-espresso placeholder:text-muted/60 focus:border-espresso focus:outline-none"
-                        id="custom-design-title"
-                        onChange={(e) => onUpdateCustomTitle(e.target.value)}
-                        placeholder={`Contoh: ${selectedCategory?.name ?? "Busana"} desain pribadi`}
-                        type="text"
-                        value={draft.customDesignTitle}
-                      />
-                      {errors.customDesignTitle ? (
-                        <p className="mt-1.5 text-xs text-espresso" role="alert">
-                          {errors.customDesignTitle}
-                        </p>
-                      ) : null}
+                    <div className="rounded-2xl border border-cocoa/30 bg-cream px-4 py-3.5 text-sm font-medium leading-relaxed text-espresso">
+                      Anda akan membuat desain sendiri dengan memilih berbagai detail yang tersedia sesuai keinginan dengan visualisasi secara langsung pada tahap berikutnya.
                     </div>
 
                     <div>
                       <div className="flex items-baseline justify-between gap-2">
                         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-cocoa">
-                          Unggah Gambar atau Referensi Desain *
+                          Unggah Gambar atau Referensi Desain (Opsional)
                         </p>
                         <span className="text-[0.6875rem] text-muted">
                           {draft.attachments.length}/{MAX_ATTACHMENTS_COUNT} file
@@ -367,7 +370,7 @@ export function StepCategoryDesign({
                           Klik untuk memilih atau seret file ke area ini
                         </span>
                         <span className="text-xs text-muted">
-                          JPG, PNG, WEBP, atau PDF (maks. 5 MB per file).
+                          JPG, PNG, WEBP, atau PDF.
                         </span>
                         <input
                           accept="image/jpeg,image/png,image/webp,application/pdf"
@@ -460,6 +463,16 @@ export function StepCategoryDesign({
                         const designSpecs = {
                           ...createInitialSpecifications(),
                           ...design.defaults,
+                          fabric: "Polos",
+                          colorName: "Putih",
+                          colorHex: "#ffffff",
+                          selectedColors: [{ name: "Putih", hex: "#ffffff" }],
+                          motif: "Polos",
+                          buttonStyle: "",
+                          zipperStyle: "",
+                          laceDetail: "Tanpa renda tambahan",
+                          embroideryDetail: "Tanpa bordir tambahan",
+                          notes: design.title,
                         };
                         return (
                           <button
@@ -511,6 +524,7 @@ export function StepCategoryDesign({
                   </div>
                 )}
               </div>
+              ) : null}
             </section>
 
             {/* Ringkasan (Catatan Pesanan) */}
@@ -536,27 +550,29 @@ export function StepCategoryDesign({
               </div>
 
               <dl className="divide-y divide-cocoa/10 px-5 text-sm">
-                <div className="flex items-baseline justify-between gap-4 py-3">
-                  <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-cocoa">
-                    Kategori
-                  </dt>
-                  <dd className="text-right font-medium text-espresso">
-                    {selectedCategory?.name ?? "Belum dipilih"}
-                  </dd>
-                </div>
-                <div className="flex flex-col gap-1.5 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-                  <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-cocoa">
-                    Desain
-                  </dt>
-                  <dd className="text-left sm:text-right">
-                    <p className="text-xs text-muted">{summarySourceLabel}</p>
-                    <p className="mt-0.5 font-medium text-espresso">
-                      {draft.designSource === "custom-upload" && !draft.customDesignTitle.trim()
-                        ? "Desain sesuai referensi pelanggan."
-                        : summaryDesignLabel}
-                    </p>
-                  </dd>
-                </div>
+                {selectedCategory ? (
+                  <div className="flex items-baseline justify-between gap-4 py-3">
+                    <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-cocoa">
+                      Kategori
+                    </dt>
+                    <dd className="text-right font-medium text-espresso">
+                      {selectedCategory.name}
+                    </dd>
+                  </div>
+                ) : null}
+                {draft.designSource ? (
+                  <div className="flex flex-col gap-1.5 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+                    <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-cocoa">
+                      Desain
+                    </dt>
+                    <dd className="text-left sm:text-right">
+                      <p className="text-xs text-muted">{summarySourceLabel}</p>
+                      {summaryDesignLabel ? (
+                        <p className="mt-0.5 font-medium text-espresso">{summaryDesignLabel}</p>
+                      ) : null}
+                    </dd>
+                  </div>
+                ) : null}
               </dl>
             </section>
 

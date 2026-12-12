@@ -17,7 +17,7 @@ export type GarmentCategoryOption = {
   defaultLengthLabel: string;
 };
 
-export type DesignSourceType = "celmira" | "custom-upload" | "design-studio";
+export type DesignSourceType = "" | "celmira" | "custom-upload" | "design-studio";
 
 export type CelmiraDesignReference = {
   id: string;
@@ -35,6 +35,7 @@ export type CelmiraDesignReference = {
     sleeveStyle: string;
     collarStyle: string;
     lengthOption: string;
+  customLengthNote?: string;
   };
 };
 
@@ -63,6 +64,7 @@ export type GarmentSpecifications = {
   collarStyle: string;
   customCollarNote?: string;
   lengthOption: string;
+  customLengthNote?: string;
   laceDetail: string;
   customLaceNote?: string;
   embroideryDetail: string;
@@ -213,10 +215,12 @@ export type DeliveryDetails = {
   district?: string;
   city: string;
   province?: string;
+  country?: string;
   postalCode: string;
   landmark?: string;
   mapLat?: number;
   mapLng?: number;
+  settlementMethod?: "Transfer" | "COD";
   courierNote: string;
 };
 

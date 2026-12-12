@@ -607,7 +607,7 @@ export function StepGarmentDetails({
       <section className="rounded-2xl border border-cocoa/15 bg-ivory p-5">
         <div className="mb-4 border-b border-cocoa/10 pb-3">
           <h2 className="font-[family-name:var(--font-display)] text-xl text-espresso">
-            Detail (Tambahan)
+            Detail Tambahan (Opsional)
           </h2>
         </div>
 
@@ -619,11 +619,16 @@ export function StepGarmentDetails({
                   Renda / Lace
                 </label>
                 <select
-                  className="mt-1.5 w-full rounded-xl border border-cocoa/25 bg-cream/35 px-3.5 py-2.5 text-sm text-espresso focus:border-espresso focus:outline-none"
+                  className={`mt-1.5 w-full rounded-xl border border-cocoa/25 bg-cream/35 px-3.5 py-2.5 text-sm focus:border-espresso focus:outline-none [&>option]:text-espresso ${
+                    specifications.laceDetail ? "text-espresso" : "text-muted/60"
+                  }`}
                   id="spec-lace"
                   onChange={(e) => onChange({ laceDetail: e.target.value })}
                   value={specifications.laceDetail}
                 >
+                  <option disabled hidden value="">
+                    Pilih Renda / Lace
+                  </option>
                   {details.laceOptions.map((opt) => (
                     <option key={opt.value} value={opt.value}>
                       {opt.label}
@@ -653,11 +658,16 @@ export function StepGarmentDetails({
                   Bordir / Payet
                 </label>
                 <select
-                  className="mt-1.5 w-full rounded-xl border border-cocoa/25 bg-cream/35 px-3.5 py-2.5 text-sm text-espresso focus:border-espresso focus:outline-none"
+                  className={`mt-1.5 w-full rounded-xl border border-cocoa/25 bg-cream/35 px-3.5 py-2.5 text-sm focus:border-espresso focus:outline-none [&>option]:text-espresso ${
+                    specifications.embroideryDetail ? "text-espresso" : "text-muted/60"
+                  }`}
                   id="spec-embroidery"
                   onChange={(e) => onChange({ embroideryDetail: e.target.value })}
                   value={specifications.embroideryDetail}
                 >
+                  <option disabled hidden value="">
+                    Pilih Bordir / Payet
+                  </option>
                   {details.embroideryOptions.map((opt) => (
                     <option key={opt.value} value={opt.value}>
                       {opt.label}
@@ -684,11 +694,16 @@ export function StepGarmentDetails({
                   Model Kancing
                 </label>
                 <select
-                  className="mt-1.5 w-full rounded-xl border border-cocoa/25 bg-cream/35 px-3.5 py-2.5 text-sm text-espresso focus:border-espresso focus:outline-none"
+                  className={`mt-1.5 w-full rounded-xl border border-cocoa/25 bg-cream/35 px-3.5 py-2.5 text-sm focus:border-espresso focus:outline-none [&>option]:text-espresso ${
+                    specifications.buttonStyle ? "text-espresso" : "text-muted/60"
+                  }`}
                   id="spec-buttons"
                   onChange={(e) => onChange({ buttonStyle: e.target.value })}
                   value={specifications.buttonStyle}
                 >
+                  <option disabled hidden value="">
+                    Pilih Model Kancing
+                  </option>
                   {details.buttonOptions.map((opt) => (
                     <option key={opt.value} value={opt.value}>
                       {opt.label}
@@ -715,11 +730,16 @@ export function StepGarmentDetails({
                   Model Resleting
                 </label>
                 <select
-                  className="mt-1.5 w-full rounded-xl border border-cocoa/25 bg-cream/35 px-3.5 py-2.5 text-sm text-espresso focus:border-espresso focus:outline-none"
+                  className={`mt-1.5 w-full rounded-xl border border-cocoa/25 bg-cream/35 px-3.5 py-2.5 text-sm focus:border-espresso focus:outline-none [&>option]:text-espresso ${
+                    specifications.zipperStyle ? "text-espresso" : "text-muted/60"
+                  }`}
                   id="spec-zipper"
                   onChange={(e) => onChange({ zipperStyle: e.target.value })}
                   value={specifications.zipperStyle}
                 >
+                  <option disabled hidden value="">
+                    Pilih Model Resleting
+                  </option>
                   {details.zipperOptions.map((opt) => (
                     <option key={opt.value} value={opt.value}>
                       {opt.label}
@@ -743,7 +763,7 @@ export function StepGarmentDetails({
 
           <div>
             <label className="block text-xs font-medium text-espresso" htmlFor="spec-notes">
-              Catatan Tambahan
+              Catatan Tambahan (Opsional)
             </label>
             <textarea
               className="mt-1.5 min-h-[4.5rem] w-full rounded-xl border border-cocoa/25 bg-cream/35 px-3.5 py-2.5 text-sm text-espresso placeholder:text-muted/60 focus:border-espresso focus:outline-none"
@@ -779,27 +799,47 @@ export function StepGarmentDetails({
         </div>
 
         <dl className="divide-y divide-cocoa/10 px-5 text-sm">
-          <div className="flex items-baseline justify-between gap-4 py-2.5">
-            <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-cocoa">
-              Kategori
-            </dt>
-            <dd className="text-right font-medium text-espresso">{category?.name ?? "-"}</dd>
-          </div>
-          <div className="flex items-baseline justify-between gap-4 py-2.5">
-            <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-cocoa">
-              Desain
-            </dt>
-            <dd className="text-right font-medium text-espresso">{designLabel}</dd>
-          </div>
-          <div className="flex items-baseline justify-between gap-4 py-2.5">
-            <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-cocoa">
-              Kain / Material
-            </dt>
-            <dd className="text-right font-medium text-espresso">
-              {specifications.fabric}
-              {specifications.customFabricNote ? ` (${specifications.customFabricNote})` : ""}
-            </dd>
-          </div>
+          {category ? (
+            <div className="flex items-baseline justify-between gap-4 py-2.5">
+              <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-cocoa">
+                Kategori
+              </dt>
+              <dd className="text-right font-medium text-espresso">{category.name}</dd>
+            </div>
+          ) : null}
+          {draft.designSource ? (
+            <div className="flex flex-col gap-1.5 py-2.5 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+              <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-cocoa">
+                Desain
+              </dt>
+              <dd className="text-left sm:text-right">
+                <p className="text-xs text-muted">
+                  {draft.designSource === "custom-upload"
+                    ? "Desain Sendiri"
+                    : draft.designSource === "design-studio"
+                      ? "Rancangan Tersimpan"
+                      : "Desain Koleksi (Katalog)"}
+                </p>
+                {designLabel &&
+                designLabel !== "Belum dipilih" &&
+                designLabel !== "Desain Sendiri" &&
+                !(draft.designSource === "custom-upload" && !draft.customDesignTitle.trim() && draft.attachments.length === 0) ? (
+                  <p className="mt-0.5 font-medium text-espresso">{designLabel}</p>
+                ) : null}
+              </dd>
+            </div>
+          ) : null}
+          {specifications.fabric ? (
+            <div className="flex items-baseline justify-between gap-4 py-2.5">
+              <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-cocoa">
+                Kain / Material
+              </dt>
+              <dd className="text-right font-medium text-espresso">
+                {specifications.fabric}
+                {specifications.customFabricNote ? ` (${specifications.customFabricNote})` : ""}
+              </dd>
+            </div>
+          ) : null}
           {specifications.useFuring ? (
             <div className="flex items-baseline justify-between gap-4 py-2.5">
               <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-cocoa">
@@ -808,49 +848,87 @@ export function StepGarmentDetails({
               <dd className="text-right font-medium text-espresso">Menggunakan Furing</dd>
             </div>
           ) : null}
-          <div className="flex items-center justify-between gap-4 py-2.5">
-            <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-cocoa">
-              Warna
-            </dt>
-            <dd className="flex items-center gap-1.5 font-medium text-espresso">
-              <span
-                className="inline-block h-3 w-3 rounded-full border border-cocoa/25"
-                style={{ backgroundColor: specifications.colorHex || "#d9bdb2" }}
-              />
-              {specifications.colorName}
-            </dd>
-          </div>
-          <div className="flex items-baseline justify-between gap-4 py-2.5">
-            <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-cocoa">
-              Motif
-            </dt>
-            <dd className="text-right font-medium text-espresso">
-              {specifications.motif || details.motifs[0]?.label || "-"}
-              {specifications.motif === "Lainnya" && specifications.customMotifNote
-                ? ` (${specifications.customMotifNote})`
-                : ""}
-            </dd>
-          </div>
-          <div className="flex items-baseline justify-between gap-4 py-2.5">
-            <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-cocoa">
-              Model Pakaian
-            </dt>
-            <dd className="text-right text-xs text-espresso sm:text-sm">
-              {[
-                specifications.sleeveStyle === "Lainnya" && specifications.customSleeveNote
-                  ? `Lainnya (${specifications.customSleeveNote})`
-                  : specifications.sleeveStyle,
-                details.supportsCollar ? specifications.collarStyle : "",
-                specifications.lengthOption,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </dd>
-          </div>
+          {specifications.colorName || specifications.colorHex ? (
+            <div className="flex items-center justify-between gap-4 py-2.5">
+              <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-cocoa">
+                Warna
+              </dt>
+              <dd className="flex flex-wrap items-center justify-end gap-1.5 font-medium text-espresso">
+                {specifications.selectedColors && specifications.selectedColors.length > 0 ? (
+                  specifications.selectedColors.map((col, idx) => (
+                    <span className="inline-flex items-center gap-1.5" key={`${col.hex}-${idx}`}>
+                      {idx > 0 ? <span className="text-muted">+</span> : null}
+                      <span
+                        className="inline-block h-3 w-3 rounded-full border border-cocoa/25"
+                        style={{ backgroundColor: col.hex }}
+                      />
+                      <span>{col.name}</span>
+                    </span>
+                  ))
+                ) : (
+                  <span className="inline-flex items-center gap-1.5">
+                    <span
+                      className="inline-block h-3 w-3 rounded-full border border-cocoa/25"
+                      style={{ backgroundColor: specifications.colorHex || "#ffffff" }}
+                    />
+                    <span>{specifications.colorName || specifications.colorHex}</span>
+                  </span>
+                )}
+              </dd>
+            </div>
+          ) : null}
+          {specifications.motif ? (
+            <div className="flex items-baseline justify-between gap-4 py-2.5">
+              <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-cocoa">
+                Motif
+              </dt>
+              <dd className="text-right font-medium text-espresso">
+                {specifications.motif}
+                {specifications.motif === "Lainnya" && specifications.customMotifNote
+                  ? ` (${specifications.customMotifNote})`
+                  : ""}
+              </dd>
+            </div>
+          ) : null}
+          {[
+            specifications.sleeveStyle === "Lainnya" && specifications.customSleeveNote
+              ? `Lainnya (${specifications.customSleeveNote})`
+              : specifications.sleeveStyle,
+            details.supportsCollar ? specifications.collarStyle : "",
+            specifications.lengthOption,
+          ].filter(Boolean).length > 0 ? (
+            <div className="flex items-baseline justify-between gap-4 py-2.5">
+              <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-cocoa">
+                Model Pakaian
+              </dt>
+              <dd className="flex flex-wrap justify-end gap-1.5 text-xs text-espresso sm:text-sm">
+                {[
+                  specifications.sleeveStyle === "Lainnya" && specifications.customSleeveNote
+                    ? `Lainnya (${specifications.customSleeveNote})`
+                    : specifications.sleeveStyle,
+                  details.supportsCollar
+                    ? specifications.collarStyle === "Lainnya" && specifications.customCollarNote
+                      ? `Lainnya (${specifications.customCollarNote})`
+                      : specifications.collarStyle
+                    : "",
+                  specifications.lengthOption,
+                ]
+                  .filter(Boolean)
+                  .map((item, idx) => (
+                    <span
+                      className="rounded-full bg-cream px-2.5 py-0.5 text-xs text-cocoa"
+                      key={`${item}-${idx}`}
+                    >
+                      {item}
+                    </span>
+                  ))}
+              </dd>
+            </div>
+          ) : null}
           {finishingSummary ? (
             <div className="flex items-baseline justify-between gap-4 py-2.5">
               <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-cocoa">
-                Detail (Tambahan)
+                Detail Tambahan (Opsional)
               </dt>
               <dd className="text-right text-xs text-espresso sm:text-sm">
                 {finishingSummary}
@@ -860,7 +938,7 @@ export function StepGarmentDetails({
           {specifications.notes.trim() ? (
             <div className="flex items-baseline justify-between gap-4 py-2.5">
               <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-cocoa">
-                Catatan Tambahan
+                Catatan Tambahan (Opsional)
               </dt>
               <dd className="text-right text-xs text-espresso sm:text-sm">
                 {specifications.notes}

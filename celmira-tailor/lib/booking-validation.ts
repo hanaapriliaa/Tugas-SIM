@@ -54,13 +54,9 @@ export function validateStep1(draft: OrderDraft): StepValidationResult {
       errors.design = "Pilih konfigurasi tersimpan dari Design Studio atau ganti sumber desain.";
     }
   } else if (draft.designSource === "custom-upload") {
-    if (draft.attachments.length === 0) {
-      errors.attachments =
-        "Unggah minimal 1 foto referensi, sketsa, atau PDF untuk desain custom Anda.";
-    }
-    if (!draft.customDesignTitle.trim()) {
-      errors.customDesignTitle = "Berikan nama singkat model yang Anda inginkan.";
-    }
+    // Nama desain dan lampiran bersifat opsional pada Desain Sendiri
+  } else {
+    errors.design = "Silakan pilih desain terlebih dahulu sebelum melanjutkan.";
   }
 
   return {
@@ -75,22 +71,47 @@ export function validateStep2(draft: OrderDraft): StepValidationResult {
 
   if (!specs.fabric.trim()) {
     errors.fabric = "Pilih jenis kain atau pilih opsi konsultasi.";
+  } else if (
+    (specs.fabric === "Kain dari Pelanggan" || specs.fabric === "Lainnya") &&
+    !specs.customFabricNote?.trim()
+  ) {
+    errors.fabric = "Silakan isi catatan kain terlebih dahulu.";
   }
 
   if (!specs.colorName.trim()) {
     errors.colorName = "Tentukan warna utama busana.";
   }
 
+  if (specs.motif === "Lainnya" && !specs.customMotifNote?.trim()) {
+    errors.motif = "Silakan isi catatan motif terlebih dahulu.";
+  }
+
   if (!specs.sleeveStyle.trim()) {
     errors.sleeveStyle = "Pilih model lengan.";
+  } else if (specs.sleeveStyle === "Lainnya" && !specs.customSleeveNote?.trim()) {
+    errors.sleeveStyle = "Silakan isi catatan model lengan terlebih dahulu.";
   }
 
   if (!specs.collarStyle.trim()) {
     errors.collarStyle = "Pilih model kerah.";
+  } else if (specs.collarStyle === "Lainnya" && !specs.customCollarNote?.trim()) {
+    errors.collarStyle = "Silakan isi catatan model kerah terlebih dahulu.";
   }
 
-  if (!specs.lengthOption.trim()) {
-    errors.lengthOption = "Pilih panjang busana.";
+  if (specs.laceDetail === "Lainnya" && !specs.customLaceNote?.trim()) {
+    errors.laceDetail = "Silakan isi catatan renda / lace terlebih dahulu.";
+  }
+
+  if (specs.embroideryDetail === "Lainnya" && !specs.customEmbroideryNote?.trim()) {
+    errors.embroideryDetail = "Silakan isi catatan bordir / payet terlebih dahulu.";
+  }
+
+  if (specs.buttonStyle === "Lainnya" && !specs.customButtonNote?.trim()) {
+    errors.buttonStyle = "Silakan isi catatan model kancing terlebih dahulu.";
+  }
+
+  if (specs.zipperStyle === "Lainnya" && !specs.customZipperNote?.trim()) {
+    errors.zipperStyle = "Silakan isi catatan model resleting terlebih dahulu.";
   }
 
   return {

@@ -39,7 +39,7 @@ export function CTASection() {
             </ButtonLink>
           </div>
           <p className="mt-2 text-[0.625rem] uppercase tracking-[0.2em] text-ivory/65">
-            Design Studio · Measurement Studio · Pemesanan &amp; Chat Aktif
+            Konsultasi Jahit · Custom Busana · Pemesanan &amp; Chat Aktif
           </p>
         </div>
       </div>

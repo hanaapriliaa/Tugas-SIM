@@ -76,11 +76,11 @@ export const garmentCategories: GarmentCategoryOption[] = [
 export const celmiraDesignReferences: CelmiraDesignReference[] = [
   {
     id: "celmira-kebaya-brokat-panjang",
-    title: "Kebaya Brokat Panjang",
+    title: "Kebaya Kerah Shanghai",
     categoryId: "kebaya",
     subtitle: "Desain Koleksi Celmira",
     description:
-      "Kebaya panjang bawah lutut dengan potongan fitted, kerah Shanghai, lengan panjang scallop, dan detail brokat floral.",
+      "Kebaya dengan potongan fitted, kerah Shanghai, dan lengan panjang scallop yang rapi.",
     sourceNote: "Koleksi Celmira Tailor",
     defaults: {
       fabric: "Brokat & Lace + Furing",
@@ -97,7 +97,7 @@ export const celmiraDesignReferences: CelmiraDesignReference[] = [
     categoryId: "kebaya",
     subtitle: "Desain Koleksi Celmira",
     description:
-      "Kebaya panjang pinggul dengan lengan puff lembut, kerah Kartini V-Neck, dan detail brokat lace.",
+      "Kebaya dengan lengan puff lembut dan kerah Kartini V-Neck yang anggun.",
     sourceNote: "Koleksi Celmira Tailor",
     defaults: {
       fabric: "Brokat & Lace + Furing",
@@ -110,11 +110,11 @@ export const celmiraDesignReferences: CelmiraDesignReference[] = [
   },
   {
     id: "celmira-gamis-layer-flowy",
-    title: "Gamis Flowy Detail Layer",
+    title: "Gamis Lengan Balon",
     categoryId: "gamis",
     subtitle: "Desain Koleksi Celmira",
     description:
-      "Gamis panjang hingga mata kaki dengan aksen layer lembut, lengan balon manset, dan kerah bulat yang anggun.",
+      "Gamis dengan siluet flowy, lengan balon manset, dan kerah bulat yang anggun.",
     sourceNote: "Koleksi Celmira Tailor",
     defaults: {
       fabric: "Ceruti / Chiffon + Furing",
@@ -127,11 +127,11 @@ export const celmiraDesignReferences: CelmiraDesignReference[] = [
   },
   {
     id: "celmira-gamis-aline-klasik",
-    title: "Gamis A-Line Polos",
+    title: "Gamis Kerah Shanghai",
     categoryId: "gamis",
     subtitle: "Desain Koleksi Celmira",
     description:
-      "Gamis panjang hingga mata kaki dengan desain polos yang sederhana, kerah Shanghai, dan lengan lurus rapi.",
+      "Gamis dengan potongan A-line sederhana, kerah Shanghai, dan lengan lurus rapi.",
     sourceNote: "Koleksi Celmira Tailor",
     defaults: {
       fabric: "Wollycrepe / Crape",
@@ -144,11 +144,11 @@ export const celmiraDesignReferences: CelmiraDesignReference[] = [
   },
   {
     id: "celmira-kemeja-klasik",
-    title: "Kemeja Formal Lengan Panjang",
+    title: "Kemeja Kerah Klasik",
     categoryId: "kemeja-pria",
     subtitle: "Desain Koleksi Celmira",
     description:
-      "Potongan kemeja formal pria dengan kerah klasik, plaket kancing rapi, dan manset presisi.",
+      "Potongan kemeja formal dengan kerah klasik dan lengan manset presisi.",
     sourceNote: "Koleksi Celmira Tailor",
     defaults: {
       fabric: "Katun / Dobby",
@@ -195,11 +195,11 @@ export const celmiraDesignReferences: CelmiraDesignReference[] = [
   },
   {
     id: "celmira-blazer-modern",
-    title: "Blazer Semi-Panjang",
+    title: "Blazer Lapel Modern",
     categoryId: "blazer",
     subtitle: "Desain Koleksi Celmira",
     description:
-      "Potongan blazer semi-panjang berstruktur dengan lapel rapi untuk acara resmi.",
+      "Potongan blazer berstruktur dengan kerah lapel rapi dan lengan jas untuk acara resmi.",
     sourceNote: "Koleksi Celmira Tailor",
     defaults: {
       fabric: "Katun / Linen",
@@ -212,11 +212,11 @@ export const celmiraDesignReferences: CelmiraDesignReference[] = [
   },
   {
     id: "celmira-mukena-adem",
-    title: "Mukena Renda Lembut",
+    title: "Mukena Setelan",
     categoryId: "mukena",
     subtitle: "Desain Koleksi Celmira",
     description:
-      "Set mukena dua bagian dengan lingkar wajah nyaman dan finishing renda halus.",
+      "Set mukena dua bagian dengan lingkar wajah nyaman dan potongan klasik.",
     sourceNote: "Koleksi Celmira Tailor",
     defaults: {
       fabric: "Katun Premium Adem",
@@ -229,11 +229,11 @@ export const celmiraDesignReferences: CelmiraDesignReference[] = [
   },
   {
     id: "celmira-mukena-terusan",
-    title: "Mukena Terusan Adem",
+    title: "Mukena Terusan",
     categoryId: "mukena",
     subtitle: "Desain Koleksi Celmira",
     description:
-      "Mukena terusan praktis dengan bahan ringan dan tepi renda keliling yang rapi.",
+      "Mukena terusan praktis dengan lingkar wajah rapi dan siluet mengalir.",
     sourceNote: "Koleksi Celmira Tailor",
     defaults: {
       fabric: "Silk Lembut",
@@ -263,11 +263,11 @@ export const celmiraDesignReferences: CelmiraDesignReference[] = [
   },
   {
     id: "celmira-wisuda-pendamping",
-    title: "Busana Pendamping Wisuda",
+    title: "Kebaya Wisuda Kerah Shanghai",
     categoryId: "busana-wisuda",
     subtitle: "Desain Koleksi Celmira",
     description:
-      "Koordinasi busana wisuda panjang dengan detail bordir halus dan palet warna senada.",
+      "Busana wisuda dengan kerah Shanghai dan lengan scallop yang rapi.",
     sourceNote: "Koleksi Celmira Tailor",
     defaults: {
       fabric: "Satin / Silk",
@@ -280,11 +280,11 @@ export const celmiraDesignReferences: CelmiraDesignReference[] = [
   },
   {
     id: "celmira-pernikahan-sakral",
-    title: "Kebaya Akad & Ekor",
+    title: "Kebaya Akad Kerah Shanghai",
     categoryId: "busana-pernikahan",
     subtitle: "Desain Koleksi Celmira",
     description:
-      "Busana akad sakral dengan siluet anggun, detail bordir brokat, dan potongan panjang.",
+      "Busana akad sakral dengan siluet anggun, kerah Shanghai, dan lengan scallop.",
     sourceNote: "Koleksi Celmira Tailor",
     defaults: {
       fabric: "Brokat & Lace + Furing",
@@ -297,11 +297,11 @@ export const celmiraDesignReferences: CelmiraDesignReference[] = [
   },
   {
     id: "celmira-pernikahan-resepsi",
-    title: "Gaun Resepsi Brokat",
+    title: "Gaun Resepsi Lengan Puff",
     categoryId: "busana-pernikahan",
     subtitle: "Desain Koleksi Celmira",
     description:
-      "Gaun pernikahan dengan siluet mengembang elegan dan aplikasi renda halus.",
+      "Gaun pernikahan dengan siluet mengembang elegan, lengan puff, dan kerah bulat.",
     sourceNote: "Koleksi Celmira Tailor",
     defaults: {
       fabric: "Tulle / Organza + Furing",

@@ -1,53 +1,74 @@
-import { processSteps } from "@/lib/process";
+import Link from "next/link";
 import { SectionHeading } from "@/components/ui/SectionHeading";
-import { ButtonLink } from "@/components/ui/ButtonLink";
-import { ArrowRight } from "@/components/ui/icons";
+import { ArrowUpRight } from "@/components/ui/icons";
+
+const timelineSteps = [
+  "Pilih Kategori & Desain",
+  "Lengkapi Detail Pesanan",
+  "Konfirmasi & Pembayaran DP",
+  "Proses Produksi",
+  "Pelunasan & Penerimaan",
+] as const;
 
 export function ProcessSteps() {
   return (
-    <section aria-labelledby="cara-pemesanan-title" className="shell py-20 sm:py-24 lg:py-28" id="cara-pemesanan">
-      <div className="grid gap-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-16">
-        <div className="flex flex-col gap-8 lg:sticky lg:top-28 lg:self-start">
-          <SectionHeading
-            description="Tujuh langkah yang membuat pesanan custom tetap terukur — dari ide awal sampai busana diterima."
-            eyebrow="Cara Pemesanan"
-            title={<span id="cara-pemesanan-title">Alur yang jelas, dari ide sampai selesai.</span>}
-          />
-          <div className="flex flex-col gap-4">
-            <div className="flex flex-wrap items-center gap-3">
-              <ButtonLink className="w-fit" href="/orders">
-                Mulai Pesanan
-                <ArrowRight className="h-4 w-4 transition-transform duration-500 group-hover:translate-x-1" />
-              </ButtonLink>
-              <ButtonLink className="w-fit" href="/cara-pemesanan" variant="outline">
-                Panduan Lengkap
-              </ButtonLink>
-            </div>
-            <p className="max-w-sm text-xs leading-relaxed text-muted/90">
-              Belum ada tagihan saat pengajuan. Penawaran harga akhir, verifikasi DP 50%, dan
-              pelacakan 10 tahap produksi tersedia langsung di platform ini.
-            </p>
-          </div>
-        </div>
+    <section
+      aria-labelledby="cara-pemesanan-title"
+      className="shell py-20 sm:py-24 lg:py-28"
+      id="cara-pemesanan"
+    >
+      <header className="max-w-2xl">
+        <SectionHeading
+          description="Ayo wujudkan busana impian Anda."
+          eyebrow="How to Order"
+          title={<span id="cara-pemesanan-title">Alur Pemesanan</span>}
+        />
+      </header>
 
-        <ol className="grid gap-x-10 gap-y-0 sm:grid-cols-2">
-          {processSteps.map((step, index) => (
+      <ol className="mt-14 grid border-t border-cocoa/15 sm:mt-16 lg:grid-cols-5 lg:divide-x lg:divide-cocoa/12">
+        {timelineSteps.map((title, index) => {
+          const number = String(index + 1).padStart(2, "0");
+          const isActive = index === 0;
+
+          return (
             <li
-              className={`group flex flex-col gap-2 border-t border-cocoa/12 py-6 transition-colors duration-300 hover:border-cocoa/30 ${
-                index === processSteps.length - 1 ? "sm:col-span-2" : ""
-              }`}
-              key={step.step}
+              className="group flex items-baseline gap-5 border-b border-cocoa/10 py-7 last:border-b-0 sm:gap-8 sm:py-8 lg:flex-col lg:items-start lg:gap-0 lg:border-b-0 lg:py-10 lg:pl-6 lg:first:pl-0 lg:last:pr-0"
+              key={number}
             >
-              <div className="flex items-baseline gap-4">
-                <span className="font-[family-name:var(--font-display)] text-lg italic text-rose">
-                  {step.step}
-                </span>
-                <h3 className="text-[1.05rem] font-medium text-espresso">{step.title}</h3>
-              </div>
-              <p className="pl-8 text-[0.875rem] leading-[1.8] text-muted">{step.description}</p>
+              <span
+                className={`shrink-0 font-[family-name:var(--font-display)] text-[1.9rem] leading-none tracking-[-0.02em] sm:text-[2.25rem] lg:text-[2.6rem] ${
+                  isActive ? "text-espresso" : "text-cocoa/65"
+                }`}
+              >
+                {number}
+              </span>
+
+              <span
+                aria-hidden="true"
+                className={`hidden h-px w-10 lg:mt-7 lg:block ${
+                  isActive ? "bg-cocoa/30" : "bg-cocoa/15"
+                }`}
+              />
+
+              <h3 className="text-[0.95rem] leading-[1.45] text-espresso lg:mt-5 lg:max-w-[11rem] lg:text-[1.05rem]">
+                {title}
+              </h3>
             </li>
-          ))}
-        </ol>
+          );
+        })}
+      </ol>
+
+      <div className="flex flex-col gap-3 border-t border-cocoa/15 pt-6 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+        <p className="text-[0.625rem] uppercase tracking-[0.2em] text-muted">
+          Klik tombol di samping untuk informasi lengkap.
+        </p>
+        <Link
+          className="group inline-flex w-fit items-center gap-2 rounded-md bg-espresso px-5 py-2.5 text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-ivory shadow-[0_12px_26px_-18px_rgba(59,43,37,0.9)] transition-colors duration-300 hover:bg-cocoa focus-visible:bg-cocoa active:bg-espresso/90"
+          href="/cara-pemesanan"
+        >
+          Cara Pemesanan
+          <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+        </Link>
       </div>
     </section>
   );

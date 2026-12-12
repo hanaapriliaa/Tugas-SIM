@@ -18,6 +18,8 @@ type StepOrderReviewProps = {
   errors: Record<string, string>;
   onJumpToStep: (step: number) => void;
   onToggleAgreed: (agreed: boolean) => void;
+  onChangeAdditionalNote?: (notes: string) => void;
+  mannequinSlot?: React.ReactNode;
 };
 
 export function StepOrderReview({
@@ -26,6 +28,7 @@ export function StepOrderReview({
   errors,
   onJumpToStep,
   onToggleAgreed,
+  mannequinSlot,
 }: StepOrderReviewProps) {
   const category = getCategoryById(draft.categoryId);
   const celmiraRef = celmiraDesignReferences.find(
@@ -89,8 +92,7 @@ export function StepOrderReview({
           Periksa Ringkasan Pesanan
         </h2>
         <p className="text-sm leading-relaxed text-muted">
-          Periksa kembali seluruh detail pesanan pada lembar konfirmasi di bawah ini sebelum
-          mengajukan pesanan ke Celmira Tailor.
+          Pastikan seluruh informasi pesanan sudah sesuai sebelum mengajukan pesanan.
         </p>
       </div>
 
@@ -330,7 +332,7 @@ export function StepOrderReview({
                     <span className="font-medium">{draft.customer.fullName || "-"}</span>
                   </li>
                   <li>
-                    <span className="text-muted">WhatsApp:</span>{" "}
+                    <span className="text-muted">Nomor Aktif (WhatsApp):</span>{" "}
                     <span className="font-medium">{draft.customer.whatsapp || "-"}</span>
                   </li>
                   {draft.customer.email ? (
@@ -342,11 +344,16 @@ export function StepOrderReview({
                   {draft.customer.alternativeContact ? (
                     <li>
                       <span className="text-muted">Kontak Alternatif:</span>{" "}
-                      <span>{draft.customer.alternativeContact}</span>
+                      <span>
+                        {draft.customer.alternativeContactType
+                          ? `${draft.customer.alternativeContactType} — `
+                          : ""}
+                        {draft.customer.alternativeContact}
+                      </span>
                     </li>
                   ) : null}
                   <li>
-                    <span className="text-muted">Target Selesai:</span>{" "}
+                    <span className="text-muted">Batas Waktu Pesanan:</span>{" "}
                     <span className="font-medium">
                       {draft.targetDate ? formatDateOnlyId(draft.targetDate) : "-"}
                     </span>
@@ -355,12 +362,28 @@ export function StepOrderReview({
                     <span className="text-muted">Penyerahan:</span>{" "}
                     <span>
                       {draft.delivery.method === "pickup"
-                        ? "Ambil langsung di Butik Celmira (Yogyakarta)"
-                        : `Kirim ke ${draft.delivery.addressLine}, ${draft.delivery.city}${
-                            draft.delivery.postalCode ? ` ${draft.delivery.postalCode}` : ""
-                          }`}
+                        ? "Pick Up (Ambil langsung di Butik Resmi Celmira)"
+                        : [
+                            draft.delivery.recipientName
+                              ? `Penerima: ${draft.delivery.recipientName}`
+                              : "",
+                            draft.delivery.recipientPhone
+                              ? `(${draft.delivery.recipientPhone})`
+                              : "",
+                            draft.delivery.addressLine
+                              ? `— ${draft.delivery.addressLine}`
+                              : "",
+                          ]
+                            .filter(Boolean)
+                            .join(" ")}
                     </span>
                   </li>
+                  {draft.delivery.settlementMethod ? (
+                    <li>
+                      <span className="text-muted">Metode Pelunasan:</span>{" "}
+                      <span className="font-medium">{draft.delivery.settlementMethod}</span>
+                    </li>
+                  ) : null}
                 </ul>
                 <button
                   className="shrink-0 cursor-pointer text-xs font-normal text-cocoa underline underline-offset-4 hover:text-espresso"
@@ -400,15 +423,36 @@ export function StepOrderReview({
         </div>
       </article>
 
-      {/* B. Ketentuan Penawaran dan Pembayaran */}
+      {draft.specifications.notes.trim() ? (
+        <section className="rounded-2xl border border-cocoa/15 bg-ivory p-5">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-cocoa">
+            Catatan Tambahan
+          </p>
+          <p className="mt-2 text-sm text-espresso">{draft.specifications.notes}</p>
+        </section>
+      ) : null}
+
+      {mannequinSlot ? <div className="lg:hidden">{mannequinSlot}</div> : null}
+
+      {/* B. Informasi Pesanan: Pesanan Custom -> Penawaran Harga -> Pembayaran */}
       <section className="grid gap-3 rounded-2xl border border-cocoa/15 bg-cream/55 p-5 sm:grid-cols-3">
         <div className="rounded-xl border border-cocoa/10 bg-ivory/85 p-3.5">
           <p className="text-[0.625rem] font-semibold uppercase tracking-[0.16em] text-cocoa">
-            Pesanan (Custom)
+            Pesanan Custom
           </p>
-          <p className="mt-1.5 text-xs leading-relaxed text-muted">
-            Tim Celmira memeriksa kesesuaian desain, ketersediaan kain, serta jadwal produksi
-            sebelum memulai penjahitan.
+          <p className="mt-1.5 text-xs leading-relaxed text-espresso">
+            <strong>{category?.name ?? "-"}</strong> · {designTitle}
+          </p>
+          <p className="mt-1 text-xs leading-relaxed text-muted">
+            {[
+              draft.specifications.fabric,
+              draft.specifications.colorName,
+              draft.specifications.motif,
+              draft.specifications.sleeveStyle,
+              details.supportsCollar ? draft.specifications.collarStyle : "",
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </p>
         </div>
 
@@ -417,8 +461,8 @@ export function StepOrderReview({
             Penawaran Harga
           </p>
           <p className="mt-1.5 text-xs leading-relaxed text-muted">
-            Admin mengirimkan penawaran biaya resmi untuk Anda setujui. Belum ada tagihan saat
-            mengirim pengajuan ini.
+            Tim Celmira meninjau detail pesanan dan mengirimkan penawaran harga resmi untuk Anda
+            setujui sebelum penjahitan dimulai.
           </p>
         </div>
 
@@ -427,8 +471,12 @@ export function StepOrderReview({
             Pembayaran
           </p>
           <p className="mt-1.5 text-xs leading-relaxed text-muted">
-            Setelah penawaran disetujui, DP 50% dibayarkan via QRIS (verifikasi manual admin), dan
-            pelunasan 50% + ongkir (bila dikirim) setelah jahitan selesai.
+            DP 50% dibayarkan via Transfer setelah harga disepakati. Pelunasan 50% +{" "}
+            {costEstimate.shippingFeeLabel} dibayarkan melalui{" "}
+            <strong className="text-espresso">
+              {draft.delivery.settlementMethod ?? "Transfer / COD"}
+            </strong>
+            . Total biaya: <strong className="text-espresso">{costEstimate.totalEstimateLabel}</strong>.
           </p>
         </div>
       </section>
