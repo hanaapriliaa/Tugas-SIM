@@ -32,9 +32,9 @@ describe("Pengiriman OTP — keamanan mode lokal", () => {
 
   it("mode penyedia mengirim kode ke webhook tanpa menyertakannya di hasil", async () => {
     const originalFetch = globalThis.fetch;
-    let sentBody: { code?: string } | null = null;
+    const sentBodies: Array<{ code?: string }> = [];
     globalThis.fetch = (async (_input: unknown, init?: { body?: unknown }) => {
-      sentBody = JSON.parse(String(init?.body ?? "{}")) as { code?: string };
+      sentBodies.push(JSON.parse(String(init?.body ?? "{}")) as { code?: string });
       return new Response(JSON.stringify({ ok: true }), { status: 200 });
     }) as typeof fetch;
 
@@ -49,7 +49,7 @@ describe("Pengiriman OTP — keamanan mode lokal", () => {
       assert.equal(result.delivered, true);
       assert.equal(result.mode, "provider");
       assert.equal(result.devCode, undefined);
-      assert.equal(sentBody?.code, "123456", "kode dikirim ke penyedia, bukan ke klien");
+      assert.equal(sentBodies[0]?.code, "123456", "kode dikirim ke penyedia, bukan ke klien");
     } finally {
       globalThis.fetch = originalFetch;
     }
