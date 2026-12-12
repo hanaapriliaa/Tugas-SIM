@@ -222,6 +222,7 @@ export async function POST(request: Request) {
             createdAt: account.createdAt,
           },
           idempotentReplay: true,
+          duplicate: true,
         }),
         { status: 200, headers }
       );
