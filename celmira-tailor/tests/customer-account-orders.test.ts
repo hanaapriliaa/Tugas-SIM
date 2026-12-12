@@ -96,7 +96,7 @@ describe("Pesanan akun pelanggan — idempotensi & visibilitas admin", () => {
     };
     assert.equal(Number(count.total), 1, "tidak boleh ada pesanan ganda");
 
-    const found = await getOrderBySubmissionKeyInDb(db, "submission-key-1");
+    const found = await getOrderBySubmissionKeyInDb(db, "submission-key-1", account.id);
     assert.equal(found?.order.id, first.id);
     assert.equal(found?.customerAccountId, account.id);
   });

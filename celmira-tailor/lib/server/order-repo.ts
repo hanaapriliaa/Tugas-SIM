@@ -156,8 +156,9 @@ export async function createOrderInDb(
   // Idempotensi: bila kunci pengajuan sudah pernah dipakai, kembalikan pesanan
   // yang sama agar klik berulang / OTP ulang tidak membuat pesanan ganda.
   const submissionKey = params.submissionKey?.trim() || null;
+  const accountScope = params.customerAccountId ?? null;
   if (submissionKey) {
-    const existingRow = await findOrderRowBySubmissionKey(db, submissionKey);
+    const existingRow = await findOrderRowBySubmissionKey(db, submissionKey, accountScope);
     if (existingRow) return parseOrderRow(existingRow).order;
   }
 
@@ -300,14 +301,14 @@ export async function createOrderInDb(
       // Balapan dua pengajuan dengan kunci sama: indeks unik menolak insert
       // kedua, lalu kembalikan pesanan yang sudah ada.
       if (submissionKey) {
-        const racedRow = await findOrderRowBySubmissionKey(db, submissionKey);
+        const racedRow = await findOrderRowBySubmissionKey(db, submissionKey, accountScope);
         if (racedRow) return;
       }
       throw error;
     });
 
   if (submissionKey) {
-    const racedRow = await findOrderRowBySubmissionKey(db, submissionKey);
+    const racedRow = await findOrderRowBySubmissionKey(db, submissionKey, accountScope);
     if (racedRow && racedRow.id !== order.id) {
       return parseOrderRow(racedRow).order;
     }
@@ -398,22 +399,30 @@ export async function getOrderByCode(
 
 async function findOrderRowBySubmissionKey(
   db: D1Database,
-  submissionKey: string
+  submissionKey: string,
+  customerAccountId: string | null
 ): Promise<OrderRow | null> {
+  const sql = customerAccountId
+    ? `SELECT id, order_code, tracking_access_code, customer_session_id, customer_account_id, payload_json
+       FROM orders WHERE submission_key = ? AND customer_account_id = ? LIMIT 1`
+    : `SELECT id, order_code, tracking_access_code, customer_session_id, customer_account_id, payload_json
+       FROM orders WHERE submission_key = ? AND customer_account_id IS NULL LIMIT 1`;
+  const binds = customerAccountId ? [submissionKey, customerAccountId] : [submissionKey];
   const row = await db
-    .prepare(
-      `SELECT id, order_code, tracking_access_code, customer_session_id, customer_account_id, payload_json
-       FROM orders WHERE submission_key = ? LIMIT 1`
-    )
-    .bind(submissionKey)
+    .prepare(sql)
+    .bind(...binds)
     .first<OrderRow>();
   return row ?? null;
 }
 
-/** Cari pesanan berdasarkan kunci idempotensi pengajuan. */
+/**
+ * Cari pesanan berdasarkan kunci idempotensi pengajuan, dicakupkan pada akun
+ * pemilik. Pesanan milik akun lain tidak pernah dikembalikan.
+ */
 export async function getOrderBySubmissionKeyInDb(
   db: D1Database,
-  submissionKey: string
+  submissionKey: string,
+  customerAccountId: string | null
 ): Promise<{
   order: SubmittedOrder;
   customerSessionId: string | null;
@@ -422,7 +431,7 @@ export async function getOrderBySubmissionKeyInDb(
   const key = submissionKey.trim();
   if (!key) return null;
   await ensureOrderSchema(db);
-  const row = await findOrderRowBySubmissionKey(db, key);
+  const row = await findOrderRowBySubmissionKey(db, key, customerAccountId);
   return row ? parseOrderRow(row) : null;
 }
 

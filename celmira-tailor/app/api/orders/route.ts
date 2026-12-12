@@ -191,7 +191,7 @@ export async function POST(request: Request) {
   // Idempotensi: kunci pengajuan yang sama selalu mengembalikan pesanan yang
   // sudah ada, sehingga klik berulang / OTP ulang tidak membuat pesanan ganda.
   if (submissionKey) {
-    const existing = await getOrderBySubmissionKeyInDb(env.DB, submissionKey);
+    const existing = await getOrderBySubmissionKeyInDb(env.DB, submissionKey, account.id);
     if (existing) {
       if (existing.customerAccountId && existing.customerAccountId !== account.id) {
         return Response.json(
