@@ -25,6 +25,7 @@ import {
   getMeasurementProfileByIdInDb,
 } from "@/lib/server/studio-repo";
 import { extractStudioFileIdFromUrl, getStudioFileById } from "@/lib/server/studio-storage";
+import { parseSubmissionKey } from "@/lib/server/submission-key";
 import type { OrderDraft, ReferenceAttachment } from "@/lib/types/tailor";
 
 export async function GET(request: Request) {
@@ -155,7 +156,11 @@ export async function POST(request: Request) {
       };
       draft = parsed.draft ?? null;
       studioDesignTitle = parsed.studioDesignTitle;
-      submissionKey = parsed.submissionKey?.trim() || null;
+      const parsedKey = parseSubmissionKey(parsed.submissionKey);
+      if (!parsedKey.ok) {
+        return Response.json({ error: parsedKey.error }, { status: 400 });
+      }
+      submissionKey = parsedKey.key;
     } catch {
       return Response.json({ error: "Format JSON payload pesanan tidak valid." }, { status: 400 });
     }
@@ -173,7 +178,11 @@ export async function POST(request: Request) {
       };
       draft = body.draft ?? null;
       studioDesignTitle = body.studioDesignTitle;
-      submissionKey = body.submissionKey?.trim() || null;
+      const parsedKey = parseSubmissionKey(body.submissionKey);
+      if (!parsedKey.ok) {
+        return Response.json({ error: parsedKey.error }, { status: 400 });
+      }
+      submissionKey = parsedKey.key;
     } catch {
       return Response.json({ error: "Payload JSON tidak valid." }, { status: 400 });
     }
