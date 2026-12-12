@@ -179,6 +179,32 @@ describe("Pesanan akun pelanggan — idempotensi & visibilitas admin", () => {
     assert.equal(Number(count.total), 2);
   });
 
+  it("pengajuan tanpa kunci idempotensi tetap membuat pesanan baru", async () => {
+    const { db, raw } = createSqliteD1();
+    const account = await upsertCustomerAccountByPhone(db, {
+      phoneNorm: "628777888999",
+      fullName: "Tanpa Kunci",
+      whatsapp: "08777888999",
+    });
+
+    const first = await createOrderInDb(db, {
+      draft: makeDraft("Tanpa Kunci", "08777888999"),
+      customerSessionId: null,
+      customerAccountId: account.id,
+    });
+    const second = await createOrderInDb(db, {
+      draft: makeDraft("Tanpa Kunci", "08777888999"),
+      customerSessionId: null,
+      customerAccountId: account.id,
+    });
+
+    assert.notEqual(first.id, second.id);
+    const count = raw.prepare(`SELECT COUNT(*) AS total FROM orders`).get() as {
+      total: number;
+    };
+    assert.equal(Number(count.total), 2, "tanpa kunci, dua pengajuan adalah dua pesanan");
+  });
+
   it("kunci berbeda tetap membuat pesanan baru pada akun yang sama", async () => {
     const { db, raw } = createSqliteD1();
     const account = await upsertCustomerAccountByPhone(db, {
