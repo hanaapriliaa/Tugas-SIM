@@ -23,6 +23,7 @@ import { ArrowLeft, ArrowRight, CheckIcon } from "@/components/ui/icons";
 import {
   celmiraDesignReferences,
   createInitialOrderDraft,
+  createInitialSpecifications,
   getCategoryById,
   getCategoryDefaultSpecifications,
 } from "@/lib/booking-options";
@@ -43,6 +44,11 @@ import {
 } from "@/lib/measurement-studio";
 import { OrdersApiError, fetchCustomerOrdersApi, submitOrderApi } from "@/lib/orders-client";
 import { resolveBookingStepGuard } from "@/lib/site-nav";
+import {
+  addWorkingDays,
+  findFirstStage4Issue,
+  type Stage4Issue,
+} from "@/lib/stage4-validation";
 import { fetchMeasurementProfilesApi, fetchSavedDesignsApi } from "@/lib/studio-client";
 import {
   clearBookingDraft,
@@ -325,14 +331,149 @@ export function CustomerBookingFlow() {
     }
   }
 
+  const [validationToast, setValidationToast] = useState<string | null>(null);
+  const [stage4ValidationSignal, setStage4ValidationSignal] = useState<
+    (Stage4Issue & { nonce: number }) | null
+  >(null);
+
+  useEffect(() => {
+    if (!validationToast) return;
+    const timer = window.setTimeout(() => setValidationToast(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [validationToast]);
+
   function handleNext() {
-    const result = validateForStep(currentStep, draft);
-    if (!result.valid) {
-      setErrors(result.errors);
+    if (currentStep === 4) {
+      const minWorkingDate = addWorkingDays(new Date(), 7);
+      const stage4Issue = findFirstStage4Issue(draft, minWorkingDate);
+      if (stage4Issue) {
+        setStage4ValidationSignal({ ...stage4Issue, nonce: Date.now() });
+        setValidationToast(stage4Issue.message);
+        return;
+      }
+      setValidationToast(null);
+      setErrors({});
+      setCurrentStep(5);
+      setHighestUnlockedStep((prev) => Math.max(prev, 5));
       window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
 
+    if (currentStep === 3) {
+      const missingMannequinField = activeCategoryConfig.measurementFields.find((f) => {
+        const val =
+          f.storageTarget === "standard" && f.standardKey
+            ? draft.measurements.values[f.standardKey]?.trim()
+            : draft.measurements.extraValues?.[f.key]?.trim();
+        return !val;
+      });
+      if (missingMannequinField) {
+        const mannequinEl = document.querySelector(
+          'svg[aria-label^="Visualisasi manekin"]'
+        );
+        if (mannequinEl) {
+          mannequinEl.scrollIntoView({ behavior: "smooth", block: "center" });
+        } else {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+        setValidationToast(
+          "Silakan lengkapi seluruh ukuran pada manekin terlebih dahulu."
+        );
+        return;
+      }
+      const prefOpt = draft.measurements.fitPreferenceOption;
+      const prefNote = draft.measurements.fitPreferenceNote?.trim();
+      if (!prefOpt || (prefOpt === "Lainnya" && !prefNote)) {
+        const prefEl = document.getElementById("section-preferensi-ukuran");
+        if (prefEl) {
+          prefEl.scrollIntoView({ behavior: "smooth", block: "center" });
+        } else {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+        setValidationToast(
+          prefOpt === "Lainnya"
+            ? "Silakan lengkapi catatan pada bagian Lainnya di Preferensi Ukuran terlebih dahulu."
+            : "Preferensi ukuran belum lengkap. Silakan pilih preferensi ukuran terlebih dahulu."
+        );
+        return;
+      }
+    }
+
+    const result = validateForStep(currentStep, draft);
+    if (!result.valid) {
+      setErrors(result.errors);
+      if (currentStep === 1) {
+        const targetId = result.errors.categoryId
+          ? "step1-category-heading"
+          : "step1-design-heading";
+        const targetEl = document.getElementById(targetId);
+        if (targetEl) {
+          targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+        } else {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+        setValidationToast("Silakan pilih desain terlebih dahulu sebelum melanjutkan.");
+      } else if (currentStep === 2) {
+        const detailTargetId = result.errors.laceDetail
+          ? "spec-lace"
+          : result.errors.embroideryDetail
+            ? "spec-embroidery"
+            : result.errors.buttonStyle
+              ? "spec-buttons"
+              : result.errors.zipperStyle
+                ? "spec-zipper"
+                : null;
+        const targetEl = detailTargetId
+          ? document.getElementById(detailTargetId)
+          : document.querySelector('svg[aria-label^="Visualisasi manekin"]');
+        if (targetEl) {
+          targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+        } else {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+        const hasMissingOtherNote =
+          ((draft.specifications.fabric === "Lainnya" ||
+            draft.specifications.fabric === "Kain dari Pelanggan") &&
+            !draft.specifications.customFabricNote?.trim()) ||
+          (draft.specifications.motif === "Lainnya" &&
+            !draft.specifications.customMotifNote?.trim()) ||
+          (draft.specifications.sleeveStyle === "Lainnya" &&
+            !draft.specifications.customSleeveNote?.trim()) ||
+          (draft.specifications.collarStyle === "Lainnya" &&
+            !draft.specifications.customCollarNote?.trim()) ||
+          (draft.specifications.laceDetail === "Lainnya" &&
+            !draft.specifications.customLaceNote?.trim()) ||
+          (draft.specifications.embroideryDetail === "Lainnya" &&
+            !draft.specifications.customEmbroideryNote?.trim()) ||
+          (draft.specifications.buttonStyle === "Lainnya" &&
+            !draft.specifications.customButtonNote?.trim()) ||
+          (draft.specifications.zipperStyle === "Lainnya" &&
+            !draft.specifications.customZipperNote?.trim());
+        setValidationToast(
+          hasMissingOtherNote
+            ? "Silakan lengkapi catatan pada bagian Lainnya terlebih dahulu."
+            : "Silakan lengkapi seluruh detail desain terlebih dahulu."
+        );
+      } else if (currentStep === 3) {
+        const mannequinEl = document.querySelector(
+          'svg[aria-label^="Visualisasi manekin"]'
+        );
+        if (mannequinEl) {
+          mannequinEl.scrollIntoView({ behavior: "smooth", block: "center" });
+        } else {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+        setValidationToast(
+          Object.values(result.errors)[0] ??
+            "Silakan lengkapi seluruh data ukuran terlebih dahulu."
+        );
+      } else {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+      return;
+    }
+
+    setValidationToast(null);
     setErrors({});
     if (currentStep < 5) {
       const next = currentStep + 1;
@@ -405,8 +546,40 @@ export function CustomerBookingFlow() {
       return next;
     });
 
+    if (draft.categoryId === categoryId) {
+      setCategorySwitchNotice(null);
+      setDraft((prev) => ({
+        ...prev,
+        categoryId: "",
+        selectedCelmiraDesignId: "",
+      }));
+      return;
+    }
+
     const reconciled = reconcileDraftForCategorySwitch(draft, categoryId);
-    setDraft(reconciled.nextDraft);
+    setDraft({
+      ...reconciled.nextDraft,
+      designSource: "",
+      selectedCelmiraDesignId: "",
+      customDesignTitle: "",
+      attachments: [],
+      specifications: {
+        ...reconciled.nextDraft.specifications,
+        fabric: "",
+        customFabricNote: "",
+        colorName: "",
+        colorHex: "#ffffff",
+        selectedColors: [],
+        motif: "",
+        sleeveStyle: "",
+        collarStyle: "",
+        lengthOption: "",
+        laceDetail: "",
+        embroideryDetail: "",
+        buttonStyle: "",
+        zipperStyle: "",
+      },
+    });
 
     const config = getCategorySpecificationConfig(reconciled.nextDraft.categoryId);
     setActiveMeasurementKey(config.measurementFields[0]?.key ?? null);
@@ -431,15 +604,31 @@ export function CustomerBookingFlow() {
     });
 
     setDraft((prev) => {
+      if (prev.selectedCelmiraDesignId === design.id) {
+        return {
+          ...prev,
+          selectedCelmiraDesignId: "",
+        };
+      }
       const nextCategoryId = prev.categoryId || design.categoryId;
       return {
         ...prev,
         categoryId: nextCategoryId,
         selectedCelmiraDesignId: design.id,
         specifications: {
-          ...prev.specifications,
-          ...getCategoryDefaultSpecifications(nextCategoryId),
-          ...design.defaults,
+          ...createInitialSpecifications(),
+          fabric: "",
+          colorName: "",
+          colorHex: "",
+          selectedColors: [],
+          motif: "",
+          lengthOption: "",
+          laceDetail: "",
+          embroideryDetail: "",
+          buttonStyle: "",
+          zipperStyle: "",
+          sleeveStyle: design.defaults.sleeveStyle,
+          collarStyle: design.defaults.collarStyle,
         },
       };
     });
@@ -491,10 +680,14 @@ export function CustomerBookingFlow() {
 
   const selectedDesignLabel =
     draft.designSource === "celmira"
-      ? selectedCelmiraDesign?.title ?? "Belum memilih desain"
+      ? selectedCelmiraDesign
+        ? `Desain Koleksi (Katalog) · ${selectedCelmiraDesign.title}`
+        : "Desain Koleksi (Katalog)"
       : draft.designSource === "custom-upload"
-        ? draft.customDesignTitle.trim() || "Desain sesuai referensi pelanggan"
-        : "Rancangan Design Studio";
+        ? draft.customDesignTitle.trim()
+          ? `Desain Sendiri · ${draft.customDesignTitle.trim()}`
+          : "Desain Sendiri"
+        : "Pilihlah Desain";
 
   const mannequinMeta = {
     stageBadge: "Visualisasi",
@@ -504,14 +697,7 @@ export function CustomerBookingFlow() {
     showMeasurementOverlay: currentStep === 3,
   };
 
-  const nextCtaLabel =
-    currentStep === 1
-      ? "Lanjutkan"
-      : currentStep === 2
-        ? "Lanjut ke Ukuran"
-        : currentStep === 3
-          ? "Lanjut ke Identitas"
-          : "Lanjut ke Ringkasan";
+  const nextCtaLabel = "Lanjutkan";
 
   const activeCategoryConfig = getCategorySpecificationConfig(draft.categoryId);
 
@@ -535,6 +721,7 @@ export function CustomerBookingFlow() {
           measurements: {
             ...prev.measurements,
             mode: nextMode,
+            sizeReference: undefined,
             values: {
               ...prev.measurements.values,
               [field.standardKey]: value,
@@ -547,6 +734,7 @@ export function CustomerBookingFlow() {
         measurements: {
           ...prev.measurements,
           mode: nextMode,
+          sizeReference: undefined,
           extraValues: {
             ...(prev.measurements.extraValues ?? {}),
             [field.key]: value,
@@ -574,16 +762,46 @@ export function CustomerBookingFlow() {
       onUpdateMeasurementQuick={
         currentStep === 3 ? handleQuickUpdateMeasurement : undefined
       }
-      onUpdateSpecificationsQuick={(patch) =>
-        setDraft((prev) => ({
-          ...prev,
-          specifications: { ...prev.specifications, ...patch },
-        }))
+      lockedSpecKeys={
+        currentStep === 2 && draft.designSource === "celmira"
+          ? ["sleeve", "collar"]
+          : []
+      }
+      onUpdateSpecificationsQuick={
+        currentStep === 2
+          ? (patch) =>
+              setDraft((prev) => ({
+                ...prev,
+                specifications: { ...prev.specifications, ...patch },
+              }))
+          : undefined
       }
       proportionMode={mannequinMeta.proportionMode}
       selectedCelmiraDesign={selectedCelmiraDesign}
       showMeasurementOverlay={mannequinMeta.showMeasurementOverlay}
-      specifications={draft.specifications}
+      specifications={
+        isStep1
+          ? {
+              ...(selectedCelmiraDesign
+                ? draft.specifications
+                : getCategoryDefaultSpecifications(draft.categoryId)),
+              ...(!selectedCelmiraDesign
+                ? {
+                    fabric: "Polos",
+                    collarStyle: "",
+                  }
+                : {}),
+              laceDetail: "Tanpa renda tambahan",
+              embroideryDetail: "Tanpa bordir tambahan",
+              buttonStyle: "",
+              zipperStyle: "",
+              colorName: "Putih",
+              colorHex: "#ffffff",
+              selectedColors: [{ name: "Putih", hex: "#ffffff" }],
+              motif: "Polos",
+            }
+          : draft.specifications
+      }
       stageBadge={mannequinMeta.stageBadge}
       subtitle={mannequinMeta.subtitle}
       title={mannequinMeta.title}
@@ -593,6 +811,41 @@ export function CustomerBookingFlow() {
 
   return (
     <div>
+      {validationToast ? (
+        <div
+          className="fixed bottom-6 left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center justify-between gap-3 rounded-2xl border border-rose/40 bg-espresso px-5 py-3.5 text-sm font-medium text-ivory shadow-xl"
+          role="alert"
+        >
+          <span>{validationToast}</span>
+          <div className="flex shrink-0 items-center gap-2">
+            {currentStep === 4 && stage4ValidationSignal ? (
+              <button
+                className="cursor-pointer rounded-full bg-ivory px-3 py-1 text-xs font-semibold text-espresso transition-colors hover:bg-cream"
+                onClick={() => {
+                  const targetEl = document.getElementById(stage4ValidationSignal.fieldId);
+                  if (targetEl) {
+                    targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+                    if ("focus" in targetEl && typeof (targetEl as HTMLElement).focus === "function") {
+                      (targetEl as HTMLElement).focus();
+                    }
+                  }
+                }}
+                type="button"
+              >
+                Lengkapi Data
+              </button>
+            ) : null}
+            <button
+              aria-label="Tutup pemberitahuan"
+              className="shrink-0 rounded-full px-2 py-0.5 text-xs text-ivory/80 transition-colors hover:bg-ivory/15 hover:text-ivory"
+              onClick={() => setValidationToast(null)}
+              type="button"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      ) : null}
       <section className="shell pb-8 pt-10 sm:pt-14">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div className="flex flex-col gap-2.5">
@@ -601,8 +854,8 @@ export function CustomerBookingFlow() {
               Buat Pesanan Jahit Anda.
             </h1>
             <p className="max-w-2xl text-sm leading-relaxed text-muted sm:text-[0.95rem]">
-              Silakan ikuti 5 tahapan berikut dengan panduan visualisasi yang telah disediakan
-              untuk menyelesaikan pesanan jahitan Anda.
+              Silahkan ikuti 5 tahapan berikut dengan visualisasi yang telah disediakan
+              untuk menyelesaikan pesanan jahit Anda.
             </p>
           </div>
           <button
@@ -651,7 +904,29 @@ export function CustomerBookingFlow() {
             }}
             onChangeDesignSource={(designSource: DesignSourceType) => {
               setErrors({});
-              setDraft((prev) => ({ ...prev, designSource }));
+              setValidationToast(null);
+              setDraft((prev) => ({
+                ...prev,
+                designSource: prev.designSource === designSource ? "" : designSource,
+                selectedCelmiraDesignId: "",
+                selectedStudioDesignId: "",
+                customDesignTitle: "",
+                specifications: {
+                  ...createInitialSpecifications(),
+                  fabric: "",
+                  colorName: "",
+                  colorHex: "",
+                  selectedColors: [],
+                  motif: "",
+                  sleeveStyle: "",
+                  collarStyle: "",
+                  lengthOption: "",
+                  laceDetail: "",
+                  embroideryDetail: "",
+                  buttonStyle: "",
+                  zipperStyle: "",
+                },
+              }));
             }}
             onRemoveAttachment={(id) =>
               setDraft((prev) => ({
@@ -688,7 +963,9 @@ export function CustomerBookingFlow() {
                     Acuan Ukuran
                   </h2>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    {SIZE_REFERENCE_OPTIONS.map((opt) => {
+                    {SIZE_REFERENCE_OPTIONS.filter(
+                      (opt) => opt.code !== "Tidak Menggunakan Acuan"
+                    ).map((opt) => {
                       const active = selectedRefCode === opt.code;
                       return (
                         <button
@@ -701,28 +978,60 @@ export function CustomerBookingFlow() {
                           key={opt.code}
                           onClick={() => {
                             setErrors({});
-                            setDraft((prev) => ({
-                              ...prev,
-                              measurements: {
-                                ...prev.measurements,
-                                mode:
-                                  opt.code === "Tidak Menggunakan Acuan"
-                                    ? "sample_garment"
-                                    : "manual",
-                                sizeReference: opt.code,
-                                values: opt.values
-                                  ? { ...prev.measurements.values, ...opt.values }
-                                  : {
-                                      bust: "",
-                                      waist: "",
-                                      hip: "",
-                                      shoulderWidth: "",
-                                      sleeveLength: "",
-                                      garmentLength: "",
-                                      neckCircumference: "",
-                                    },
-                              },
-                            }));
+                            setDraft((prev) => {
+                              const isTogglingOff = prev.measurements.sizeReference === opt.code;
+                              return {
+                                ...prev,
+                                measurements: {
+                                  ...prev.measurements,
+                                  mode:
+                                    isTogglingOff || opt.code === "Tidak Menggunakan Acuan"
+                                      ? "sample_garment"
+                                      : "manual",
+                                  sizeReference: isTogglingOff ? undefined : opt.code,
+                                  values:
+                                    !isTogglingOff && opt.values
+                                      ? (() => {
+                                          const cat = prev.categoryId.toLowerCase();
+                                          const categoryLengthByPreset: Record<string, string> =
+                                            cat === "kebaya"
+                                              ? { S: "80", M: "83", L: "86", XL: "89", XXL: "92" }
+                                              : cat === "atasan" || cat === "kemeja" || cat === "jas-blazer"
+                                                ? { S: "64", M: "67", L: "70", XL: "73", XXL: "76" }
+                                                : {};
+                                          const adjustedLength = categoryLengthByPreset[opt.code];
+                                          return {
+                                            ...prev.measurements.values,
+                                            ...opt.values,
+                                            ...(adjustedLength ? { garmentLength: adjustedLength } : {}),
+                                          };
+                                        })()
+                                      : {
+                                          bust: "",
+                                          waist: "",
+                                          hip: "",
+                                          shoulderWidth: "",
+                                          sleeveLength: "",
+                                          garmentLength: "",
+                                          neckCircumference: "",
+                                          extraValues:
+                                    !isTogglingOff && opt.extraValues
+                                      ? {
+                                          ...(prev.measurements.extraValues ?? {}),
+                                          ...opt.extraValues,
+                                        }
+                                      : undefined,
+                                },
+                                  extraValues:
+                                    !isTogglingOff && opt.extraValues
+                                      ? {
+                                          ...(prev.measurements.extraValues ?? {}),
+                                          ...opt.extraValues,
+                                        }
+                                      : undefined,
+                                },
+                              };
+                            });
                           }}
                           type="button"
                         >
@@ -734,24 +1043,14 @@ export function CustomerBookingFlow() {
                   {selectedRefInfo &&
                   selectedRefInfo.weightRange &&
                   selectedRefInfo.heightRange ? (
-                    <div className="mt-4 rounded-xl border border-cocoa/15 bg-cream/45 p-4 text-xs">
-                      <p className="font-semibold text-espresso">
-                        Ukuran {selectedRefInfo.code}
+                    <div className="mt-4 rounded-xl border border-cocoa/15 bg-cream/45 px-4 py-3 text-xs text-espresso">
+                      <p className="font-medium">
+                        Ukuran {selectedRefInfo.code}{" "}
+                        <span className="font-normal text-muted">
+                          (Berat badan: {selectedRefInfo.weightRange}, Tinggi badan:{" "}
+                          {selectedRefInfo.heightRange})
+                        </span>
                       </p>
-                      <ul className="mt-1.5 space-y-1 text-muted">
-                        <li>
-                          Berat Badan:{" "}
-                          <strong className="font-medium text-espresso">
-                            {selectedRefInfo.weightRange}
-                          </strong>
-                        </li>
-                        <li>
-                          Tinggi Badan:{" "}
-                          <strong className="font-medium text-espresso">
-                            {selectedRefInfo.heightRange}
-                          </strong>
-                        </li>
-                      </ul>
                     </div>
                   ) : null}
                 </section>
@@ -759,7 +1058,7 @@ export function CustomerBookingFlow() {
             })() : null}
           <div className="grid gap-7 sm:gap-8 lg:grid-cols-[minmax(0,1fr)_22.5rem] lg:gap-10">
             {/* Kolom Formulir: Di bawah manekin pada mobile/tablet, di sebelah kiri pada desktop */}
-            <div className="order-2 min-w-0 lg:order-1">
+            <div className={`${currentStep === 4 || currentStep === 5 ? "order-1" : "order-2"} min-w-0 lg:order-1`}>
               {currentStep === 2 ? (
                 <StepGarmentDetails
                   activeSpecId={activeDetailSpecKey}
@@ -841,7 +1140,13 @@ export function CustomerBookingFlow() {
                   onChangeFitPreferenceOption={(fitPreferenceOption) =>
                     setDraft((prev) => ({
                       ...prev,
-                      measurements: { ...prev.measurements, fitPreferenceOption },
+                      measurements: {
+                        ...prev.measurements,
+                        fitPreferenceOption:
+                          prev.measurements.fitPreferenceOption === fitPreferenceOption
+                            ? ""
+                            : fitPreferenceOption,
+                      },
                     }))
                   }
                   onChangeMode={(mode: MeasurementInputMode) => {
@@ -913,6 +1218,7 @@ export function CustomerBookingFlow() {
                   onChangeTargetDate={(targetDate) => setDraft((prev) => ({ ...prev, targetDate }))}
                   productionSchedule={productionSchedule}
                   savedDesigns={savedDesigns}
+                  validationSignal={stage4ValidationSignal}
                 />
               ) : null}
 
@@ -920,6 +1226,13 @@ export function CustomerBookingFlow() {
                 <StepOrderReview
                   draft={draft}
                   errors={errors}
+                  mannequinSlot={renderMannequin(false)}
+                  onChangeAdditionalNote={(notes) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      specifications: { ...prev.specifications, notes },
+                    }))
+                  }
                   onJumpToStep={(step) => {
                     setErrors({});
                     setCurrentStep(step);
@@ -940,8 +1253,8 @@ export function CustomerBookingFlow() {
                 </div>
               ) : null}
 
-              {/* Navigasi Bawah */}
-              <div className="mt-8 flex flex-col-reverse gap-3 border-t border-cocoa/12 pt-6 sm:flex-row sm:items-center sm:justify-between">
+              {/* Navigasi Bawah (Desktop: di bawah form kiri) */}
+              <div className="mt-8 hidden flex-col-reverse gap-3 border-t border-cocoa/12 pt-6 sm:flex-row sm:items-center sm:justify-between lg:flex">
                 <button
                   className={buttonClass("outline")}
                   disabled={isSubmitting}
@@ -972,7 +1285,41 @@ export function CustomerBookingFlow() {
             </div>
 
             {/* Kolom Kanan: Visualisasi Manekin Terintegrasi */}
-            {renderMannequin(false)}
+            {currentStep === 5 ? (
+              <div className="order-2 hidden lg:block">{renderMannequin(false)}</div>
+            ) : (
+              renderMannequin(false)
+            )}
+          </div>
+
+          {/* Navigasi Bawah (Mobile/Tablet: di bawah visualisasi manekin) */}
+          <div className="mt-8 flex flex-col-reverse gap-3 border-t border-cocoa/12 pt-6 sm:flex-row sm:items-center sm:justify-between lg:hidden">
+            <button
+              className={buttonClass("outline")}
+              disabled={isSubmitting}
+              onClick={handleBack}
+              type="button"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Kembali
+            </button>
+
+            {currentStep < 5 ? (
+              <button className={buttonClass("solid")} onClick={handleNext} type="button">
+                {nextCtaLabel}
+                <ArrowRight className="h-4 w-4 transition-transform duration-500 group-hover:translate-x-1" />
+              </button>
+            ) : (
+              <button
+                className={buttonClass("solid")}
+                disabled={isSubmitting}
+                onClick={() => void handleSubmit()}
+                type="button"
+              >
+                {isSubmitting ? "Mengajukan Pesanan..." : "Ajukan Pesanan Custom"}
+                <ArrowRight className="h-4 w-4 transition-transform duration-500 group-hover:translate-x-1" />
+              </button>
+            )}
           </div>
           </>
         )}

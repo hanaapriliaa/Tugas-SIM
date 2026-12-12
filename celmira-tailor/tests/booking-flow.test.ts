@@ -39,7 +39,7 @@ test("validateAttachmentFile menerima JPG/PNG/WEBP/PDF <= 5 MB dan menolak selai
   );
 });
 
-test("validateStep1 mewajibkan kategori dan acuan desain atau lampiran upload", () => {
+test("validateStep1 mewajibkan kategori dan nama desain untuk Desain Sendiri (lampiran opsional)", () => {
   const draft = createInitialOrderDraft();
   const emptyResult = validateStep1(draft);
   assert.equal(emptyResult.valid, false);
@@ -48,12 +48,8 @@ test("validateStep1 mewajibkan kategori dan acuan desain atau lampiran upload", 
 
   draft.categoryId = "kebaya";
   draft.designSource = "custom-upload";
-  const uploadMissing = validateStep1(draft);
-  assert.equal(uploadMissing.valid, false);
-  assert.ok(uploadMissing.errors.attachments);
-  assert.ok(uploadMissing.errors.customDesignTitle);
-
-  draft.customDesignTitle = "Kebaya Akad Payet";
+  const validWithoutAttachment = validateStep1(draft);
+  assert.equal(validWithoutAttachment.valid, true);
   draft.attachments.push({
     id: "att-1",
     name: "referensi.png",
