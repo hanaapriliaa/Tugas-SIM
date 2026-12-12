@@ -239,6 +239,33 @@ describe("Pesanan akun pelanggan — idempotensi & visibilitas admin", () => {
     assert.equal(entry.totalOrders, 2, "riwayat pesanan akun yang sama harus terkonsolidasi");
   });
 
+  it("pesanan lama dengan nomor sama digabung ke akun tanpa duplikasi", async () => {
+    const { db } = createSqliteD1();
+    const account = await upsertCustomerAccountByPhone(db, {
+      phoneNorm: "6281234567890",
+      fullName: "Siti",
+      whatsapp: "081234567890",
+    });
+
+    // Pesanan lama sebelum akun OTP ada: tidak punya customer_account_id.
+    await createOrderInDb(db, {
+      draft: makeDraft("Siti", "081234567890"),
+      customerSessionId: "sess-lama-001",
+      customerAccountId: null,
+    });
+
+    const customers = await listAdminCustomersInDb(db);
+    const entry = customers.find((c) => c.customerKey === `acct:${account.id}`);
+    assert.ok(entry, "akun harus menjadi kunci pelanggan utama");
+    assert.equal(entry.totalOrders, 1, "pesanan lama harus ikut terhitung di akun");
+
+    const normalize = (value: string) => value.replace(/\D/g, "").replace(/^0/, "62");
+    const samePhone = customers.filter(
+      (c) => normalize(c.whatsapp) === normalize(account.phoneNorm)
+    );
+    assert.equal(samePhone.length, 1, "satu nomor hanya boleh tampil satu kali");
+  });
+
   it("akun baru tanpa pesanan tetap tercatat di daftar pelanggan admin", async () => {
     const { db } = createSqliteD1();
     const account = await upsertCustomerAccountByPhone(db, {
