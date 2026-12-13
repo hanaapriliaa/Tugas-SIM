@@ -29,6 +29,7 @@ import {
   maskOrderContact,
 } from "@/lib/order-tracking";
 import {
+  fetchCustomerAccountApi,
   fetchCustomerOrdersApi,
   fetchTrackedOrderApi,
   respondToQuoteApi,
@@ -57,6 +58,7 @@ export function OrderTrackingWorkspace() {
     createDefaultAdminPaymentConfig
   );
   const [hydrated, setHydrated] = useState(false);
+  const [accountPhone, setAccountPhone] = useState<string | null>(null);
 
   const [orderCodeInput, setOrderCodeInput] = useState("");
   const [verifierInput, setVerifierInput] = useState("");
@@ -101,29 +103,61 @@ export function OrderTrackingWorkspace() {
   }, [loadMergedSessionOrders]);
 
   useEffect(() => {
-    void loadMergedSessionOrders().finally(() => setHydrated(true));
+    let active = true;
 
-    const urlCode =
-      searchParams.get("code") ??
-      (typeof window !== "undefined"
-        ? new URLSearchParams(window.location.search).get("code")
-        : null);
-    if (urlCode) {
-      const cleanCode = urlCode.trim().toUpperCase();
-      setOrderCodeInput(cleanCode);
-      // Jika pelanggan baru saja membuat pesanan atau sudah memiliki sesi tracking server, langsung muat
-      void fetchTrackedOrderApi(cleanCode)
-        .then((data) => {
+    void (async () => {
+      await loadMergedSessionOrders().catch(() => undefined);
+      if (!active) return;
+      setHydrated(true);
+
+      const urlCode =
+        searchParams.get("code") ??
+        (typeof window !== "undefined"
+          ? new URLSearchParams(window.location.search).get("code")
+          : null);
+
+      if (urlCode) {
+        const cleanCode = urlCode.trim().toUpperCase();
+        setOrderCodeInput(cleanCode);
+        // Pesanan milik akun yang sedang masuk akan langsung terbuka tanpa 2FA.
+        try {
+          const data = await fetchTrackedOrderApi(cleanCode);
+          if (!active) return;
           setActiveOrder(data.order);
           setPaymentConfig(data.paymentConfig);
           markOrderVerifiedInSession(data.order.orderCode);
           updateSubmittedOrder(data.order);
           void loadMergedSessionOrders();
-        })
-        .catch(() => {
+        } catch {
           // Belum terverifikasi: biarkan form 2FA tampil dengan kode terisi
-        });
-    }
+        }
+        return;
+      }
+
+      // Tanpa kode pesanan: pemilik sesi akun langsung melihat pesanan terbaru
+      // milik akunnya karena GET /api/track/[orderCode] mengizinkan akses akun.
+      try {
+        const me = await fetchCustomerAccountApi();
+        if (!active || !me.authenticated || !me.account) return;
+        setAccountPhone(me.account.phone);
+        const res = await fetchCustomerOrdersApi();
+        if (!active) return;
+        const latest = res.orders[0];
+        if (!latest) return;
+        const data = await fetchTrackedOrderApi(latest.orderCode);
+        if (!active) return;
+        setActiveOrder(data.order);
+        setPaymentConfig(data.paymentConfig);
+        markOrderVerifiedInSession(data.order.orderCode);
+        updateSubmittedOrder(data.order);
+      } catch {
+        // Akun tanpa pesanan atau pesanan lama tanpa customer_account_id.
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
   }, [searchParams, loadMergedSessionOrders]);
 
   // Sinkronisasi real-time saat admin mengirim penawaran, memverifikasi DP, atau memperbarui tahap produksi
@@ -250,6 +284,18 @@ export function OrderTrackingWorkspace() {
           jahitan Anda.
         </p>
       </div>
+
+      {accountPhone ? (
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-800/20 bg-emerald-50/70 px-4 py-3 text-xs text-emerald-900">
+          <p className="leading-relaxed">
+            Anda masuk sebagai <strong>{accountPhone}</strong>. Pesanan milik akun ini terbuka
+            tanpa verifikasi ulang; pengunjung tanpa sesi akun tetap wajib 2FA.
+          </p>
+          <Link className="font-medium underline underline-offset-4" href="/akun">
+            Kelola Akun &amp; Semua Pesanan
+          </Link>
+        </div>
+      ) : null}
 
       {/* Form verifikasi akses tracking yang aman */}
       <div className="mt-10 grid gap-6 lg:grid-cols-12">
