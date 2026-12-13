@@ -12,6 +12,7 @@ export type SiteNavIconId =
   | "guide"
   | "order"
   | "status"
+  | "account"
   | "contact"
   | "about"
   | "privacy";
@@ -146,6 +147,13 @@ export const SITE_NAV_GROUPS: readonly SiteNavGroup[] = [
         label: "Status Pesanan",
         icon: "status",
         basePaths: ["/track"],
+      },
+      {
+        id: "akun-pelanggan",
+        type: "link",
+        label: "Akun Saya",
+        icon: "account",
+        href: "/akun",
       },
     ],
   },

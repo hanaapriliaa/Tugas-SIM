@@ -1,4 +1,4 @@
-import { getProductionStageMeta } from "./order-tracking.ts";
+import { getOrderJourney, getOrderJourneyForStatus } from "./order-journey.ts";
 import type { OrderStatus, ProductionStage, SubmittedOrder } from "@/lib/types/tailor";
 
 export type CustomerOrderBadge =
@@ -24,103 +24,20 @@ const HELPER_TEXT = "Status mengikuti perkembangan pesanan.";
  */
 export function mapOrderStatusToDisplay(
   status: OrderStatus,
-  productionStage: ProductionStage
+  productionStage: ProductionStage,
+  order?: SubmittedOrder
 ): OrderStatusDisplay {
-  switch (status) {
-    case "menunggu_penawaran":
-      return {
-        badge: "Berlangsung",
-        tone: "info",
-        stageLabel: "Konfirmasi Pesanan",
-        helperText: HELPER_TEXT,
-      };
-    case "penawaran_dikirim":
-      return {
-        badge: "Perlu Tindakan",
-        tone: "warning",
-        stageLabel: "Persetujuan Penawaran",
-        helperText: HELPER_TEXT,
-      };
-    case "penawaran_ditolak":
-      return {
-        badge: "Perlu Tindakan",
-        tone: "warning",
-        stageLabel: "Penawaran Ditolak",
-        helperText: HELPER_TEXT,
-      };
-    case "menunggu_dp":
-      return {
-        badge: "Perlu Tindakan",
-        tone: "warning",
-        stageLabel: "Pembayaran DP 50%",
-        helperText: HELPER_TEXT,
-      };
-    case "menunggu_verifikasi_dp":
-      return {
-        badge: "Berlangsung",
-        tone: "info",
-        stageLabel: "Verifikasi DP 50%",
-        helperText: HELPER_TEXT,
-      };
-    case "perlu_tinjauan_admin":
-      return {
-        badge: "Perlu Tindakan",
-        tone: "warning",
-        stageLabel: "Tinjauan Batas DP",
-        helperText: HELPER_TEXT,
-      };
-    case "dalam_produksi": {
-      const stageMeta = getProductionStageMeta(productionStage);
-      return {
-        badge: "Berlangsung",
-        tone: "info",
-        stageLabel: stageMeta.label,
-        helperText: HELPER_TEXT,
-      };
-    }
-    case "selesai_jahit_menunggu_pelunasan":
-      return {
-        badge: "Perlu Tindakan",
-        tone: "warning",
-        stageLabel: "Menunggu Pelunasan",
-        helperText: HELPER_TEXT,
-      };
-    case "menunggu_verifikasi_pelunasan":
-      return {
-        badge: "Berlangsung",
-        tone: "info",
-        stageLabel: "Verifikasi Pelunasan",
-        helperText: HELPER_TEXT,
-      };
-    case "siap_diambil_atau_dikirim":
-      return {
-        badge: "Berlangsung",
-        tone: "info",
-        stageLabel: "Siap Dikirim atau Diambil",
-        helperText: HELPER_TEXT,
-      };
-    case "dalam_pengiriman":
-      return {
-        badge: "Berlangsung",
-        tone: "info",
-        stageLabel: "Dalam Pengiriman",
-        helperText: HELPER_TEXT,
-      };
-    case "selesai":
-      return {
-        badge: "Selesai",
-        tone: "success",
-        stageLabel: "Pesanan Selesai",
-        helperText: HELPER_TEXT,
-      };
-    case "dibatalkan":
-      return {
-        badge: "Dibatalkan",
-        tone: "danger",
-        stageLabel: "Pesanan Dibatalkan",
-        helperText: HELPER_TEXT,
-      };
-  }
+  const journey = order
+    ? getOrderJourney(order)
+    : getOrderJourneyForStatus(status, productionStage);
+  return {
+    badge: journey.badge,
+    tone: journey.tone === "neutral" ? "info" : journey.tone,
+    stageLabel: journey.stageLabel,
+    helperText: journey.subStatus
+      ? `${journey.subStatus}. ${journey.helperText}`
+      : journey.helperText || HELPER_TEXT,
+  };
 }
 
 export function selectPrimaryGuestOrder(orders: SubmittedOrder[]): {

@@ -25,6 +25,7 @@ import {
   getMeasurementProfileByIdInDb,
 } from "@/lib/server/studio-repo";
 import { extractStudioFileIdFromUrl, getStudioFileById } from "@/lib/server/studio-storage";
+import { parseSubmissionKey } from "@/lib/server/submission-key";
 import type { OrderDraft, ReferenceAttachment } from "@/lib/types/tailor";
 
 export async function GET(request: Request) {
@@ -52,6 +53,7 @@ export async function GET(request: Request) {
           phoneNorm: account.phoneNorm,
           fullName: account.fullName,
           email: account.email,
+          delivery: account.delivery ?? latestOrder?.delivery ?? null,
           createdAt: account.createdAt,
         },
         serverTime: new Date().toISOString(),
@@ -155,7 +157,11 @@ export async function POST(request: Request) {
       };
       draft = parsed.draft ?? null;
       studioDesignTitle = parsed.studioDesignTitle;
-      submissionKey = parsed.submissionKey?.trim() || null;
+      const parsedKey = parseSubmissionKey(parsed.submissionKey);
+      if (!parsedKey.ok) {
+        return Response.json({ error: parsedKey.error }, { status: 400 });
+      }
+      submissionKey = parsedKey.key;
     } catch {
       return Response.json({ error: "Format JSON payload pesanan tidak valid." }, { status: 400 });
     }
@@ -173,7 +179,11 @@ export async function POST(request: Request) {
       };
       draft = body.draft ?? null;
       studioDesignTitle = body.studioDesignTitle;
-      submissionKey = body.submissionKey?.trim() || null;
+      const parsedKey = parseSubmissionKey(body.submissionKey);
+      if (!parsedKey.ok) {
+        return Response.json({ error: parsedKey.error }, { status: 400 });
+      }
+      submissionKey = parsedKey.key;
     } catch {
       return Response.json({ error: "Payload JSON tidak valid." }, { status: 400 });
     }
@@ -182,7 +192,7 @@ export async function POST(request: Request) {
   // Idempotensi: kunci pengajuan yang sama selalu mengembalikan pesanan yang
   // sudah ada, sehingga klik berulang / OTP ulang tidak membuat pesanan ganda.
   if (submissionKey) {
-    const existing = await getOrderBySubmissionKeyInDb(env.DB, submissionKey);
+    const existing = await getOrderBySubmissionKeyInDb(env.DB, submissionKey, account.id);
     if (existing) {
       if (existing.customerAccountId && existing.customerAccountId !== account.id) {
         return Response.json(
@@ -210,9 +220,11 @@ export async function POST(request: Request) {
             phoneNorm: account.phoneNorm,
             fullName: account.fullName,
             email: account.email,
+            delivery: account.delivery ?? null,
             createdAt: account.createdAt,
           },
           idempotentReplay: true,
+          duplicate: true,
         }),
         { status: 200, headers }
       );
@@ -472,6 +484,7 @@ export async function POST(request: Request) {
     fullName: order.customer.fullName,
     whatsapp: order.customer.whatsapp,
     email: order.customer.email,
+    delivery: order.delivery,
   });
 
   const trackingCookie = await grantTrackingAccessCookie(request, env.DB, order.orderCode);

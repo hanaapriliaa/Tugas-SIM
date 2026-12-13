@@ -2,6 +2,7 @@ import type { AdminOrderActionBody } from "@/app/api/admin/orders/[orderId]/acti
 import type { AdminOrderIntegratedContext } from "@/lib/server/order-repo";
 import type {
   AdminPaymentConfig,
+  DeliveryDetails,
   OrderDraft,
   PaymentRecord,
   PaymentStage,
@@ -22,6 +23,7 @@ export type CustomerAccountInfo = {
   phoneNorm: string;
   fullName: string | null;
   email: string | null;
+  delivery?: DeliveryDetails | null;
   createdAt?: string;
 };
 
@@ -152,14 +154,18 @@ export async function submitOrderApi(
   draft: OrderDraft,
   studioDesignTitle?: string,
   submissionKey?: string
-): Promise<{ order: SubmittedOrder }> {
+): Promise<{ order: SubmittedOrder; duplicate?: boolean }> {
   const res = await fetch("/api/orders", {
     method: "POST",
     credentials: "same-origin",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ draft, studioDesignTitle, submissionKey }),
+    body: JSON.stringify({
+      draft,
+      studioDesignTitle,
+      submissionKey: submissionKey?.trim() || undefined,
+    }),
   });
-  return parseJsonResponse<{ order: SubmittedOrder }>(res);
+  return parseJsonResponse<{ order: SubmittedOrder; duplicate?: boolean }>(res);
 }
 
 export async function verifyTrackingOrderApi(

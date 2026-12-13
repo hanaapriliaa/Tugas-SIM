@@ -43,6 +43,7 @@ import {
   formatMeasurementNumber,
   getDefaultTemplateForCategory,
 } from "@/lib/measurement-studio";
+import { mergeSavedProfileIntoDraft } from "@/lib/customer-profile";
 import { OrdersApiError, fetchCustomerOrdersApi, submitOrderApi } from "@/lib/orders-client";
 import type { CustomerAccountInfo } from "@/lib/orders-client";
 import { getMaxUnlockedStep, resolveBookingStepGuard } from "@/lib/site-nav";
@@ -105,6 +106,7 @@ export function CustomerBookingFlow() {
   const [otpModalOpen, setOtpModalOpen] = useState(false);
   const [authNotice, setAuthNotice] = useState<{ isNewAccount: boolean } | null>(null);
   const [redirectCountdown, setRedirectCountdown] = useState<number | null>(null);
+  const [redirectCancelled, setRedirectCancelled] = useState(false);
   // Satu kunci idempotensi per pengajuan; dipakai ulang saat OTP diulang agar
   // server tidak pernah membuat pesanan ganda.
   const submissionKeyRef = useRef<string | null>(null);
@@ -225,16 +227,13 @@ export function CustomerBookingFlow() {
         }
       }
 
-      if (sessionContact) {
-        nextDraft = {
-          ...nextDraft,
-          customer: {
-            ...nextDraft.customer,
-            fullName: nextDraft.customer.fullName || sessionContact.fullName,
-            whatsapp: nextDraft.customer.whatsapp || sessionContact.whatsapp,
-            email: nextDraft.customer.email || sessionContact.email,
-          },
-        };
+      if (sessionContact || accountInfo) {
+        nextDraft = mergeSavedProfileIntoDraft(nextDraft, {
+          fullName: accountInfo?.fullName ?? sessionContact?.fullName,
+          whatsapp: sessionContact?.whatsapp ?? accountInfo?.phone,
+          email: accountInfo?.email ?? sessionContact?.email,
+          delivery: accountInfo?.delivery ?? null,
+        });
       }
 
       setSavedDesigns(designs);
@@ -259,6 +258,11 @@ export function CustomerBookingFlow() {
   useEffect(() => {
     if (submissionModal?.status !== "success") {
       setRedirectCountdown(null);
+      setRedirectCancelled(false);
+      return;
+    }
+    if (redirectCancelled) {
+      setRedirectCountdown(null);
       return;
     }
     const orderCode = submissionModal.order.orderCode;
@@ -273,7 +277,7 @@ export function CustomerBookingFlow() {
       window.clearInterval(interval);
       window.clearTimeout(timeout);
     };
-  }, [submissionModal]);
+  }, [submissionModal, redirectCancelled]);
 
   // Satu sumber kebenaran langkah tertinggi yang sah, dihitung langsung dari data draf aktual
   const maxUnlockedStep = useMemo(
@@ -1585,8 +1589,20 @@ export function CustomerBookingFlow() {
                   Seluruh pesanan aktif maupun selesai dapat dilihat kembali melalui Status Pesanan.
                   {redirectCountdown !== null
                     ? ` Membuka Status Pesanan otomatis dalam ${redirectCountdown} detik.`
-                    : ""}
+                    : redirectCancelled
+                      ? " Pengalihan otomatis dibatalkan. Gunakan tombol Lihat Status Pesanan di bawah bila sudah siap."
+                      : ""}
                 </p>
+
+                {redirectCountdown !== null ? (
+                  <button
+                    className="self-start text-xs font-medium text-cocoa underline underline-offset-4 hover:text-espresso"
+                    onClick={() => setRedirectCancelled(true)}
+                    type="button"
+                  >
+                    Batalkan pengalihan otomatis
+                  </button>
+                ) : null}
 
                 <div className="flex flex-col gap-2.5 sm:flex-row sm:justify-end">
                   <button
@@ -1604,7 +1620,7 @@ export function CustomerBookingFlow() {
                     className={buttonClass("solid")}
                     href={`/track?code=${encodeURIComponent(submissionModal.order.orderCode)}`}
                   >
-                    Buka Status Pesanan
+                    Lihat Status Pesanan
                     <ArrowRight className="h-4 w-4" />
                   </Link>
                 </div>

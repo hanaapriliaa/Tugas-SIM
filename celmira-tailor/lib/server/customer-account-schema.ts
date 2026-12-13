@@ -5,6 +5,7 @@ export const CUSTOMER_ACCOUNT_SCHEMA_STATEMENTS: readonly string[] = [
     full_name TEXT,
     whatsapp TEXT,
     email TEXT,
+    delivery_json TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     last_login_at TEXT
@@ -44,5 +45,13 @@ const initializedAccountDbs = new WeakSet<D1Database>();
 export async function ensureCustomerAccountSchema(db: D1Database): Promise<void> {
   if (initializedAccountDbs.has(db)) return;
   await db.batch(CUSTOMER_ACCOUNT_SCHEMA_STATEMENTS.map((sql) => db.prepare(sql)));
+  // Database lama (sebelum migrasi 0011) belum memiliki kolom profil pengiriman.
+  // SQLite tidak mendukung "ADD COLUMN IF NOT EXISTS", jadi kegagalan karena
+  // kolom sudah ada diabaikan.
+  try {
+    await db.prepare(`ALTER TABLE customer_accounts ADD COLUMN delivery_json TEXT`).run();
+  } catch {
+    // Kolom sudah ada.
+  }
   initializedAccountDbs.add(db);
 }

@@ -1,5 +1,7 @@
 import type { ChatWorkerEnv } from "./cf-env.ts";
 import { ensureCustomerAccountSchema } from "./customer-account-schema.ts";
+import { sanitizeDeliveryProfile } from "../customer-profile.ts";
+import type { DeliveryDetails } from "../types/tailor.ts";
 import {
   buildClearCookieHeader,
   buildSetCookieHeader,
@@ -26,6 +28,7 @@ export type CustomerAccountRecord = {
   fullName: string | null;
   whatsapp: string | null;
   email: string | null;
+  delivery: DeliveryDetails | null;
   createdAt: string;
   updatedAt: string;
   lastLoginAt: string | null;
@@ -75,10 +78,19 @@ function mapAccountRow(row: {
   full_name: string | null;
   whatsapp: string | null;
   email: string | null;
+  delivery_json?: string | null;
   created_at: string;
   updated_at: string;
   last_login_at: string | null;
 }): CustomerAccountRecord {
+  let delivery: DeliveryDetails | null = null;
+  if (row.delivery_json) {
+    try {
+      delivery = sanitizeDeliveryProfile(JSON.parse(row.delivery_json));
+    } catch {
+      delivery = null;
+    }
+  }
   return {
     id: row.id,
     phoneNorm: row.phone_norm,
@@ -86,6 +98,7 @@ function mapAccountRow(row: {
     fullName: row.full_name,
     whatsapp: row.whatsapp,
     email: row.email,
+    delivery,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     lastLoginAt: row.last_login_at,
@@ -99,7 +112,7 @@ export async function getCustomerAccountByPhone(
   await ensureCustomerAccountSchema(db);
   const row = await db
     .prepare(
-      `SELECT id, phone_norm, full_name, whatsapp, email, created_at, updated_at, last_login_at
+      `SELECT id, phone_norm, full_name, whatsapp, email, delivery_json, created_at, updated_at, last_login_at
        FROM customer_accounts WHERE phone_norm = ?`
     )
     .bind(phoneNorm)
@@ -114,7 +127,7 @@ export async function getCustomerAccountById(
   await ensureCustomerAccountSchema(db);
   const row = await db
     .prepare(
-      `SELECT id, phone_norm, full_name, whatsapp, email, created_at, updated_at, last_login_at
+      `SELECT id, phone_norm, full_name, whatsapp, email, delivery_json, created_at, updated_at, last_login_at
        FROM customer_accounts WHERE id = ?`
     )
     .bind(accountId)
@@ -133,6 +146,7 @@ export async function upsertCustomerAccountByPhone(
     fullName?: string | null;
     whatsapp?: string | null;
     email?: string | null;
+    delivery?: DeliveryDetails | null;
     now?: Date;
   }
 ): Promise<CustomerAccountRecord> {
@@ -143,6 +157,8 @@ export async function upsertCustomerAccountByPhone(
   const cleanName = params.fullName?.trim() || null;
   const cleanWhatsapp = params.whatsapp?.trim() || null;
   const cleanEmail = params.email?.trim() || null;
+  const cleanDelivery = sanitizeDeliveryProfile(params.delivery);
+  const deliveryJson = cleanDelivery ? JSON.stringify(cleanDelivery) : null;
 
   if (existing) {
     await db
@@ -151,17 +167,27 @@ export async function upsertCustomerAccountByPhone(
          SET full_name = COALESCE(?, full_name),
              whatsapp = COALESCE(?, whatsapp),
              email = COALESCE(?, email),
+             delivery_json = COALESCE(?, delivery_json),
              updated_at = ?,
              last_login_at = ?
          WHERE id = ?`
       )
-      .bind(cleanName, cleanWhatsapp, cleanEmail, nowIso, nowIso, existing.id)
+      .bind(
+        cleanName,
+        cleanWhatsapp,
+        cleanEmail,
+        deliveryJson,
+        nowIso,
+        nowIso,
+        existing.id
+      )
       .run();
     return {
       ...existing,
       fullName: existing.fullName ?? cleanName,
       whatsapp: existing.whatsapp ?? cleanWhatsapp,
       email: existing.email ?? cleanEmail,
+      delivery: existing.delivery ?? cleanDelivery,
       updatedAt: nowIso,
       lastLoginAt: nowIso,
       isNewAccount: false,
@@ -172,11 +198,21 @@ export async function upsertCustomerAccountByPhone(
   await db
     .prepare(
       `INSERT INTO customer_accounts
-         (id, phone_norm, full_name, whatsapp, email, created_at, updated_at, last_login_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         (id, phone_norm, full_name, whatsapp, email, delivery_json, created_at, updated_at, last_login_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(phone_norm) DO NOTHING`
     )
-    .bind(id, params.phoneNorm, cleanName, cleanWhatsapp, cleanEmail, nowIso, nowIso, nowIso)
+    .bind(
+      id,
+      params.phoneNorm,
+      cleanName,
+      cleanWhatsapp,
+      cleanEmail,
+      deliveryJson,
+      nowIso,
+      nowIso,
+      nowIso
+    )
     .run();
 
   const created = await getCustomerAccountByPhone(db, params.phoneNorm);
@@ -229,7 +265,7 @@ export async function getCustomerAccountSession(
   const nowIso = new Date().toISOString();
   const row = await db
     .prepare(
-      `SELECT a.id, a.phone_norm, a.full_name, a.whatsapp, a.email,
+      `SELECT a.id, a.phone_norm, a.full_name, a.whatsapp, a.email, a.delivery_json,
               a.created_at, a.updated_at, a.last_login_at, s.id AS session_id
        FROM customer_account_sessions s
        INNER JOIN customer_accounts a ON a.id = s.account_id
@@ -440,16 +476,47 @@ export async function verifyCustomerOtpCode(
 }
 
 /**
+ * Mode tampilan OTP lokal hanya diizinkan pada build pengembangan.
+ * `import.meta.env.PROD` diganti oleh Vite saat build. Bila status build tidak
+ * diketahui (mis. dijalankan langsung di Node), kita gagal-tertutup dan
+ * menganggapnya produksi agar kode OTP tidak pernah bocor ke klien.
+ */
+export function isLocalOtpDisplayAllowed(): boolean {
+  try {
+    return import.meta.env.PROD !== true;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Kirim kode OTP melalui webhook penyedia WhatsApp/SMS yang dikonfigurasi admin.
- * Bila webhook belum diatur, kode dikembalikan sebagai mode pengembangan lokal
- * (ditampilkan di UI) — sistem tidak mengklaim pesan benar-benar terkirim.
+ * Bila webhook belum diatur DAN build masih pengembangan, kode dikembalikan
+ * sebagai mode lokal (ditampilkan di UI). Di produksi kode tidak pernah
+ * dikembalikan, meskipun webhook lupa dikonfigurasi.
  */
 export async function deliverCustomerOtpCode(
   env: Pick<ChatWorkerEnv, "OTP_DELIVERY_WEBHOOK_URL" | "OTP_DELIVERY_WEBHOOK_TOKEN">,
-  params: { phoneNorm: string; phoneDisplay: string; code: string; channel: OtpChannel }
+  params: {
+    phoneNorm: string;
+    phoneDisplay: string;
+    code: string;
+    channel: OtpChannel;
+    /** Hanya untuk pengujian; default mengikuti status build. */
+    allowLocalDisplay?: boolean;
+  }
 ): Promise<OtpDeliveryResult> {
   const webhookUrl = env.OTP_DELIVERY_WEBHOOK_URL?.trim();
   if (!webhookUrl) {
+    const allowLocalDisplay = params.allowLocalDisplay ?? isLocalOtpDisplayAllowed();
+    if (!allowLocalDisplay) {
+      return {
+        delivered: false,
+        mode: "provider",
+        message:
+          "Pengiriman OTP belum dikonfigurasi pada server produksi. Hubungi admin Celmira.",
+      };
+    }
     return {
       delivered: false,
       mode: "local-display",

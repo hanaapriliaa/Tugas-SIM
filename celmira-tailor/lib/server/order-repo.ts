@@ -6,9 +6,12 @@ import {
   generateTrackingAccessCode,
   normalizeSubmittedOrder,
 } from "../order-tracking.ts";
+import { getOrderJourney, getOrderJourneyForStatus } from "../order-journey.ts";
 import type {
   AdminPaymentConfig,
   OrderDraft,
+  OrderJourneyEvent,
+  OrderQuoteSection,
   ReferenceAttachment,
   SubmittedOrder,
 } from "@/lib/types/tailor";
@@ -48,6 +51,194 @@ function parseOrderRow(row: OrderRow): {
     customerSessionId: row.customer_session_id,
     customerAccountId: row.customer_account_id ?? null,
   };
+}
+
+async function loadQuoteSectionsInDb(
+  db: D1Database,
+  orderId: string
+): Promise<OrderQuoteSection[]> {
+  const res = await db
+    .prepare(
+      `SELECT id, section, version, status, content_json, customer_note,
+              responded_at, created_by, created_at, updated_at
+       FROM order_quote_sections
+       WHERE order_id = ?
+       ORDER BY section ASC, version ASC`
+    )
+    .bind(orderId)
+    .all<{
+      id: string;
+      section: OrderQuoteSection["section"];
+      version: number;
+      status: OrderQuoteSection["status"];
+      content_json: string;
+      customer_note: string | null;
+      responded_at: string | null;
+      created_by: OrderQuoteSection["createdBy"];
+      created_at: string;
+      updated_at: string;
+    }>();
+
+  return (res.results ?? []).map((row) => {
+    let content: OrderQuoteSection["content"] = {};
+    try {
+      content = JSON.parse(row.content_json) as OrderQuoteSection["content"];
+    } catch {
+      content = {};
+    }
+    return {
+      id: row.id,
+      section: row.section,
+      version: Number(row.version),
+      status: row.status,
+      content,
+      customerNote: row.customer_note ?? undefined,
+      respondedAt: row.responded_at ?? undefined,
+      createdBy: row.created_by,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    };
+  });
+}
+
+async function loadJourneyEventsInDb(
+  db: D1Database,
+  orderId: string
+): Promise<OrderJourneyEvent[]> {
+  const res = await db
+    .prepare(
+      `SELECT id, type, stage, actor, note, metadata_json, created_at
+       FROM order_events
+       WHERE order_id = ?
+       ORDER BY created_at ASC`
+    )
+    .bind(orderId)
+    .all<{
+      id: string;
+      type: string;
+      stage: OrderJourneyEvent["stage"];
+      actor: OrderJourneyEvent["actor"];
+      note: string;
+      metadata_json: string | null;
+      created_at: string;
+    }>();
+
+  return (res.results ?? []).map((row) => {
+    let metadata: Record<string, unknown> | undefined;
+    if (row.metadata_json) {
+      try {
+        metadata = JSON.parse(row.metadata_json) as Record<string, unknown>;
+      } catch {
+        metadata = undefined;
+      }
+    }
+    return {
+      id: row.id,
+      type: row.type,
+      stage: row.stage ?? null,
+      actor: row.actor,
+      note: row.note,
+      createdAt: row.created_at,
+      metadata,
+    };
+  });
+}
+
+async function attachJourneyData(
+  db: D1Database,
+  order: SubmittedOrder
+): Promise<SubmittedOrder> {
+  const [sections, events] = await Promise.all([
+    loadQuoteSectionsInDb(db, order.id),
+    loadJourneyEventsInDb(db, order.id),
+  ]);
+  return {
+    ...order,
+    quoteSections: sections.length > 0 ? sections : order.quoteSections,
+    journeyEvents: events.length > 0 ? events : order.journeyEvents,
+  };
+}
+
+export async function syncOrderJourneyTables(
+  db: D1Database,
+  order: SubmittedOrder
+): Promise<void> {
+  const sections = order.quoteSections ?? [];
+  for (const section of sections) {
+    await db
+      .prepare(
+        `INSERT INTO order_quote_sections
+         (id, order_id, section, version, status, content_json, customer_note,
+          responded_at, created_by, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           status = excluded.status,
+           content_json = excluded.content_json,
+           customer_note = excluded.customer_note,
+           responded_at = excluded.responded_at,
+           updated_at = excluded.updated_at`
+      )
+      .bind(
+        section.id,
+        order.id,
+        section.section,
+        section.version,
+        section.status,
+        JSON.stringify(section.content ?? {}),
+        section.customerNote ?? null,
+        section.respondedAt ?? null,
+        section.createdBy,
+        section.createdAt,
+        section.updatedAt
+      )
+      .run();
+  }
+
+  const journey = getOrderJourney(order);
+  // Riwayat pesanan adalah sumber utama timeline. Event eksplisit (bila ada)
+  // ditambahkan tanpa menggandakan id yang sama.
+  const eventsById = new Map<string, OrderJourneyEvent>();
+  for (const event of order.history) {
+    eventsById.set(event.id, {
+      id: event.id,
+      type: event.category,
+      stage: event.orderStatus
+        ? getOrderJourneyForStatus(
+            event.orderStatus,
+            event.productionStage ?? order.productionStage
+          ).stage
+        : journey.stage,
+      actor: event.actor,
+      note: event.description,
+      createdAt: event.timestamp,
+      metadata: event as unknown as Record<string, unknown>,
+    });
+  }
+  for (const event of order.journeyEvents ?? []) {
+    eventsById.set(event.id, event);
+  }
+  const events = Array.from(eventsById.values());
+
+  for (const event of events) {
+    await db
+      .prepare(
+        `INSERT INTO order_events
+         (id, order_id, type, stage, actor, note, metadata_json, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO NOTHING`
+      )
+      .bind(
+        event.id,
+        order.id,
+        event.type,
+        event.stage,
+        event.actor,
+        event.note,
+        event.metadata ? JSON.stringify(event.metadata) : null,
+        event.createdAt
+      )
+      .run();
+  }
 }
 
 function generateServerOrderCode(now: Date = new Date()): string {
@@ -156,8 +347,9 @@ export async function createOrderInDb(
   // Idempotensi: bila kunci pengajuan sudah pernah dipakai, kembalikan pesanan
   // yang sama agar klik berulang / OTP ulang tidak membuat pesanan ganda.
   const submissionKey = params.submissionKey?.trim() || null;
+  const accountScope = params.customerAccountId ?? null;
   if (submissionKey) {
-    const existingRow = await findOrderRowBySubmissionKey(db, submissionKey);
+    const existingRow = await findOrderRowBySubmissionKey(db, submissionKey, accountScope);
     if (existingRow) return parseOrderRow(existingRow).order;
   }
 
@@ -273,8 +465,8 @@ export async function createOrderInDb(
         id, order_code, tracking_access_code, customer_session_id,
         design_id, measurement_profile_id, status,
         production_stage, category_id, customer_name, customer_whatsapp,
-        target_date, payload_json, created_at, updated_at, submission_key
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        target_date, payload_json, created_at, updated_at, customer_account_id, submission_key
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .bind(
       order.id,
@@ -292,6 +484,7 @@ export async function createOrderInDb(
       JSON.stringify(order),
       order.createdAt,
       order.updatedAt,
+      params.customerAccountId ?? null,
       submissionKey
     )
     .run()
@@ -299,26 +492,22 @@ export async function createOrderInDb(
       // Balapan dua pengajuan dengan kunci sama: indeks unik menolak insert
       // kedua, lalu kembalikan pesanan yang sudah ada.
       if (submissionKey) {
-        const racedRow = await findOrderRowBySubmissionKey(db, submissionKey);
+        const racedRow = await findOrderRowBySubmissionKey(db, submissionKey, accountScope);
         if (racedRow) return;
       }
       throw error;
     });
 
   if (submissionKey) {
-    const racedRow = await findOrderRowBySubmissionKey(db, submissionKey);
+    const racedRow = await findOrderRowBySubmissionKey(db, submissionKey, accountScope);
     if (racedRow && racedRow.id !== order.id) {
       return parseOrderRow(racedRow).order;
     }
   }
 
-  // Kolom akun ditambahkan lewat ALTER agar kompatibel dengan database lama.
-  if (params.customerAccountId) {
-    await db
-      .prepare(`UPDATE orders SET customer_account_id = ? WHERE id = ?`)
-      .bind(params.customerAccountId, order.id)
-      .run();
-  }
+  // Kolom akun sudah diisi pada INSERT sehingga kunci idempotensi dapat
+  // dicakupkan per akun tanpa pembaruan terpisah.
+  await syncOrderJourneyTables(db, normalizeSubmittedOrder(order));
 
   return order;
 }
@@ -357,6 +546,7 @@ export async function saveOrderInDb(
     )
     .run();
 
+  await syncOrderJourneyTables(db, normalized);
   return normalized;
 }
 
@@ -377,7 +567,8 @@ export async function getOrderById(
     .bind(orderId)
     .first<OrderRow>();
   if (!row) return null;
-  return parseOrderRow(row);
+  const parsed = parseOrderRow(row);
+  return { ...parsed, order: await attachJourneyData(db, parsed.order) };
 }
 
 export async function getOrderByCode(
@@ -397,27 +588,36 @@ export async function getOrderByCode(
     .bind(orderCode.trim().toUpperCase())
     .first<OrderRow>();
   if (!row) return null;
-  return parseOrderRow(row);
+  const parsed = parseOrderRow(row);
+  return { ...parsed, order: await attachJourneyData(db, parsed.order) };
 }
 
 async function findOrderRowBySubmissionKey(
   db: D1Database,
-  submissionKey: string
+  submissionKey: string,
+  customerAccountId: string | null
 ): Promise<OrderRow | null> {
+  const sql = customerAccountId
+    ? `SELECT id, order_code, tracking_access_code, customer_session_id, customer_account_id, payload_json
+       FROM orders WHERE submission_key = ? AND customer_account_id = ? LIMIT 1`
+    : `SELECT id, order_code, tracking_access_code, customer_session_id, customer_account_id, payload_json
+       FROM orders WHERE submission_key = ? AND customer_account_id IS NULL LIMIT 1`;
+  const binds = customerAccountId ? [submissionKey, customerAccountId] : [submissionKey];
   const row = await db
-    .prepare(
-      `SELECT id, order_code, tracking_access_code, customer_session_id, customer_account_id, payload_json
-       FROM orders WHERE submission_key = ? LIMIT 1`
-    )
-    .bind(submissionKey)
+    .prepare(sql)
+    .bind(...binds)
     .first<OrderRow>();
   return row ?? null;
 }
 
-/** Cari pesanan berdasarkan kunci idempotensi pengajuan. */
+/**
+ * Cari pesanan berdasarkan kunci idempotensi pengajuan, dicakupkan pada akun
+ * pemilik. Pesanan milik akun lain tidak pernah dikembalikan.
+ */
 export async function getOrderBySubmissionKeyInDb(
   db: D1Database,
-  submissionKey: string
+  submissionKey: string,
+  customerAccountId: string | null
 ): Promise<{
   order: SubmittedOrder;
   customerSessionId: string | null;
@@ -426,7 +626,7 @@ export async function getOrderBySubmissionKeyInDb(
   const key = submissionKey.trim();
   if (!key) return null;
   await ensureOrderSchema(db);
-  const row = await findOrderRowBySubmissionKey(db, key);
+  const row = await findOrderRowBySubmissionKey(db, key, customerAccountId);
   return row ? parseOrderRow(row) : null;
 }
 

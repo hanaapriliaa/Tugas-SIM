@@ -317,6 +317,11 @@ export function AdminCustomerManagement({
                       <span className="rounded-full bg-cream px-2 py-0.5 text-espresso">
                         {customer.totalOrders} pesanan
                       </span>
+                      {customer.totalOrders === 0 ? (
+                        <span className="rounded-full border border-cocoa/20 px-2 py-0.5">
+                          Belum ada pesanan
+                        </span>
+                      ) : null}
                       {customer.totalDesigns > 0 ? (
                         <span className="rounded-full bg-cream px-2 py-0.5">
                           {customer.totalDesigns} desain
