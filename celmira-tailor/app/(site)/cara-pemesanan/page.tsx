@@ -69,60 +69,6 @@ export default function CaraPemesananPage() {
           </ol>
         </section>
 
-        {/* Studio Pendukung */}
-        <section className="grid gap-5 md:grid-cols-3">
-          <div className="rounded-2xl border border-cocoa/14 bg-cream/55 p-6">
-            <p className="text-[0.625rem] font-semibold uppercase tracking-[0.2em] text-cocoa">
-              Design Studio
-            </p>
-            <h3 className="mt-2 font-[family-name:var(--font-display)] text-xl text-espresso">
-              Simpan konsep &amp; referensi
-            </h3>
-            <p className="mt-2 text-xs leading-relaxed text-muted">
-              Pilih kategori, model, kain, warna, detail finishing, dan unggah foto/PDF referensi.
-              Desain tersimpan di server dan dapat langsung dipilih saat memesan.
-            </p>
-            <Link className="link-underline mt-4" href="/design-studio">
-              Buka Design Studio
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-
-          <div className="rounded-2xl border border-cocoa/14 bg-cream/55 p-6">
-            <p className="text-[0.625rem] font-semibold uppercase tracking-[0.2em] text-cocoa">
-              Measurement Studio
-            </p>
-            <h3 className="mt-2 font-[family-name:var(--font-display)] text-xl text-espresso">
-              Panduan mannequin 2D
-            </h3>
-            <p className="mt-2 text-xs leading-relaxed text-muted">
-              Catat ukuran tubuh dalam sentimeter (cm) dengan 5 template pakaian dan panduan tiap
-              titik ukur. Profil dapat dipakai ulang tanpa mengubah snapshot pesanan lama.
-            </p>
-            <Link className="link-underline mt-4" href="/measurement-studio">
-              Buka Measurement Studio
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-
-          <div className="rounded-2xl border border-cocoa/14 bg-cream/55 p-6">
-            <p className="text-[0.625rem] font-semibold uppercase tracking-[0.2em] text-cocoa">
-              Lacak Pesanan
-            </p>
-            <h3 className="mt-2 font-[family-name:var(--font-display)] text-xl text-espresso">
-              Verifikasi 2 faktor
-            </h3>
-            <p className="mt-2 text-xs leading-relaxed text-muted">
-              Gunakan nomor pesanan beserta nomor WhatsApp terdaftar atau Kode Akses Tracking untuk
-              menyetujui penawaran, mengunggah bukti QRIS, dan memantau progres.
-            </p>
-            <Link className="link-underline mt-4" href="/track">
-              Buka Lacak Pesanan
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-        </section>
-
         {/* Skema Penawaran & Pembayaran */}
         <section
           className="scroll-mt-24 rounded-[1.75rem] border border-cocoa/14 bg-cream/45 p-6 focus:outline-none sm:p-9"
