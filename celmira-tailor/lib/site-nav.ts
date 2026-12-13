@@ -83,24 +83,10 @@ export const SITE_NAV_GROUPS: readonly SiteNavGroup[] = [
       },
       {
         id: "cara-pemesanan",
-        type: "accordion",
+        type: "link",
         label: "Cara Pemesanan",
         icon: "guide",
-        basePaths: ["/cara-pemesanan"],
-        children: [
-          {
-            id: "cara-pemesanan-alur",
-            label: "Alur",
-            href: "/cara-pemesanan#alur",
-            anchorId: "alur",
-          },
-          {
-            id: "cara-pemesanan-ketentuan",
-            label: "Ketentuan",
-            href: "/cara-pemesanan#ketentuan",
-            anchorId: "ketentuan",
-          },
-        ],
+        href: "/cara-pemesanan",
       },
       {
         id: "mulai-pesanan",
