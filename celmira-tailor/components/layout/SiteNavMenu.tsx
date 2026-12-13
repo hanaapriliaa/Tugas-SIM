@@ -122,6 +122,13 @@ function SiteMenuIcon({ id, className = "h-4 w-4 shrink-0" }: { id: SiteNavIconI
           <path d="M12 7.5V12l3 2" />
         </svg>
       );
+    case "account":
+      return (
+        <svg {...base}>
+          <circle cx="12" cy="8.5" r="3.5" />
+          <path d="M5 20a7 7 0 0 1 14 0" />
+        </svg>
+      );
     case "contact":
       return (
         <svg {...base}>

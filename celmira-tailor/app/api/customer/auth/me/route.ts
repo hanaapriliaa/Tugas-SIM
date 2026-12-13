@@ -21,6 +21,7 @@ export async function GET(request: Request) {
         phoneNorm: account.phoneNorm,
         fullName: account.fullName,
         email: account.email,
+        delivery: account.delivery ?? null,
         createdAt: account.createdAt,
       },
       serverTime: new Date().toISOString(),

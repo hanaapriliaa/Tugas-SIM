@@ -53,6 +53,7 @@ export async function GET(request: Request) {
           phoneNorm: account.phoneNorm,
           fullName: account.fullName,
           email: account.email,
+          delivery: account.delivery ?? latestOrder?.delivery ?? null,
           createdAt: account.createdAt,
         },
         serverTime: new Date().toISOString(),
@@ -219,6 +220,7 @@ export async function POST(request: Request) {
             phoneNorm: account.phoneNorm,
             fullName: account.fullName,
             email: account.email,
+            delivery: account.delivery ?? null,
             createdAt: account.createdAt,
           },
           idempotentReplay: true,
@@ -482,6 +484,7 @@ export async function POST(request: Request) {
     fullName: order.customer.fullName,
     whatsapp: order.customer.whatsapp,
     email: order.customer.email,
+    delivery: order.delivery,
   });
 
   const trackingCookie = await grantTrackingAccessCookie(request, env.DB, order.orderCode);

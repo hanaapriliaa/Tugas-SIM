@@ -2,6 +2,7 @@ import type { AdminOrderActionBody } from "@/app/api/admin/orders/[orderId]/acti
 import type { AdminOrderIntegratedContext } from "@/lib/server/order-repo";
 import type {
   AdminPaymentConfig,
+  DeliveryDetails,
   OrderDraft,
   PaymentRecord,
   PaymentStage,
@@ -22,6 +23,7 @@ export type CustomerAccountInfo = {
   phoneNorm: string;
   fullName: string | null;
   email: string | null;
+  delivery?: DeliveryDetails | null;
   createdAt?: string;
 };
 

@@ -3,7 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { describe, it } from "node:test";
 import { createInitialOrderDraft } from "../lib/booking-options.ts";
 import { listAdminCustomersInDb } from "../lib/server/admin-repo.ts";
-import { upsertCustomerAccountByPhone } from "../lib/server/customer-account.ts";
+import { upsertCustomerAccountByPhone, getCustomerAccountByPhone } from "../lib/server/customer-account.ts";
 import {
   createOrderInDb,
   getOrderBySubmissionKeyInDb,
@@ -308,5 +308,52 @@ describe("Pesanan akun pelanggan — idempotensi & visibilitas admin", () => {
     assert.equal(entry.totalOrders, 0);
     assert.equal(entry.fullName, "Rina");
     assert.equal(entry.whatsapp, "628999888777");
+  });
+
+  it("profil dan alamat pengiriman tersimpan pada akun untuk pesanan berikutnya", async () => {
+    const { db } = createSqliteD1();
+    await upsertCustomerAccountByPhone(db, {
+      phoneNorm: "6281234567890",
+      fullName: "Siti",
+      whatsapp: "081234567890",
+      email: "siti@example.com",
+      delivery: {
+        method: "shipping",
+        recipientName: "Siti",
+        recipientPhone: "081234567890",
+        addressLine: "Jl. Melati No. 5",
+        city: "Sleman",
+        province: "DI Yogyakarta",
+        postalCode: "55281",
+        country: "Indonesia",
+        courierNote: "",
+      },
+    });
+
+    const saved = await getCustomerAccountByPhone(db, "6281234567890");
+    assert.ok(saved);
+    assert.equal(saved.fullName, "Siti");
+    assert.equal(saved.email, "siti@example.com");
+    assert.equal(saved.delivery?.method, "shipping");
+    assert.equal(saved.delivery?.addressLine, "Jl. Melati No. 5");
+
+    // Pesanan berikutnya memperbarui profil, tetap pada akun yang sama.
+    await upsertCustomerAccountByPhone(db, {
+      phoneNorm: "6281234567890",
+      fullName: "Siti Aminah",
+      whatsapp: "081234567890",
+      delivery: {
+        method: "shipping",
+        addressLine: "Jl. Baru No. 9",
+        city: "Bantul",
+        postalCode: "55711",
+        courierNote: "",
+      },
+    });
+
+    const updated = await getCustomerAccountByPhone(db, "6281234567890");
+    assert.equal(updated?.fullName, "Siti Aminah");
+    assert.equal(updated?.delivery?.addressLine, "Jl. Baru No. 9");
+    assert.equal(updated?.delivery?.city, "Bantul");
   });
 });
