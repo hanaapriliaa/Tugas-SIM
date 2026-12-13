@@ -7,6 +7,7 @@ import {
   mapOrderStatusToDisplay,
   selectPrimaryGuestOrder,
 } from "../lib/order-status-display.ts";
+import { getProductionStageLabel } from "../lib/order-journey.ts";
 import { ORDER_STATUS_META, PRODUCTION_STAGES } from "../lib/order-tracking.ts";
 import {
   SITE_NAV_GROUPS,
@@ -95,14 +96,23 @@ describe("Site Navigation Config, Anchors, Step Guard, & Order Status Display", 
       const display = mapOrderStatusToDisplay(status, "menunggu_produksi");
       assert.ok(validBadges.has(display.badge), `Badge tidak valid untuk ${status}`);
       assert.ok(display.stageLabel.length > 0);
-      assert.equal(display.helperText, "Status mengikuti perkembangan pesanan.");
+      assert.ok(display.helperText.length > 0);
     }
 
-    // Pastikan seluruh 10 tahap produksi terpetakan jelas saat status dalam_produksi
+    // Enam tahap pelanggan tetap memakai label terpusat, sementara detail
+    // tahap produksi internal muncul pada sub-status memakai label terpusat.
     for (const stage of PRODUCTION_STAGES) {
       const display = mapOrderStatusToDisplay("dalam_produksi", stage.id);
-      assert.equal(display.badge, "Berlangsung");
-      assert.equal(display.stageLabel, stage.label);
+      const isFinished = stage.id === "pesanan_selesai";
+      assert.equal(display.badge, isFinished ? "Selesai" : "Berlangsung");
+      assert.equal(display.stageLabel, isFinished ? "Selesai" : "Proses");
+      if (!isFinished) {
+        assert.ok(
+          display.helperText
+            .toLowerCase()
+            .includes(getProductionStageLabel(stage.id).toLowerCase())
+        );
+      }
     }
   });
 

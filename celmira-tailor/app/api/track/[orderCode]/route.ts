@@ -1,3 +1,4 @@
+import { getOrderJourney } from "@/lib/order-journey";
 import { evaluateDpOverdueForReview } from "@/lib/order-tracking";
 import { canAccessOrderTracking } from "@/lib/tracking-access";
 import { getAdminSession, getCustomerSession } from "@/lib/server/auth";
@@ -56,7 +57,11 @@ export async function GET(request: Request, context: RouteContext) {
   const paymentConfig = await getOrInitPaymentConfigInDb(env.DB);
 
   return Response.json(
-    { order: currentOrder, paymentConfig },
+    {
+      order: { ...currentOrder, journey: getOrderJourney(currentOrder) },
+      journey: getOrderJourney(currentOrder),
+      paymentConfig,
+    },
     { status: 200, headers: { "cache-control": "no-store" } }
   );
 }

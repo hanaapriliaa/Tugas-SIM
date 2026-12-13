@@ -6,7 +6,8 @@ import { buttonClass } from "@/components/ui/ButtonLink";
 import { StatusBadge } from "@/components/track/StatusBadge";
 import { ArrowRight } from "@/components/ui/icons";
 import { groupOrdersByActivity, maskPhoneNumber } from "@/lib/customer-profile";
-import { ORDER_STATUS_META, formatDateOnlyId } from "@/lib/order-tracking";
+import { formatDateOnlyId } from "@/lib/order-tracking";
+import { getOrderJourney } from "@/lib/order-journey";
 import {
   OrdersApiError,
   fetchCustomerAccountApi,
@@ -187,7 +188,7 @@ function OrderSection({
       ) : (
         <ul className="mt-4 space-y-3">
           {orders.map((order) => {
-            const meta = ORDER_STATUS_META[order.status];
+            const journey = getOrderJourney(order);
             return (
               <li key={order.id}>
                 <Link
@@ -205,7 +206,10 @@ function OrderSection({
                     </p>
                   </div>
                   <div className="flex shrink-0 items-center gap-3">
-                    <StatusBadge label={meta.label} tone={meta.tone} />
+                    <StatusBadge
+                      label={journey.subStatus || journey.stageLabel}
+                      tone={journey.tone}
+                    />
                     <ArrowRight className="h-4 w-4 text-cocoa" />
                   </div>
                 </Link>

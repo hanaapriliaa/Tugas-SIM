@@ -1,13 +1,25 @@
 import { normalizeWhatsappNumber } from "./booking-validation.ts";
+import {
+  allQuoteSectionsApproved,
+  applyFullQuoteSections,
+  buildDesignSectionContent,
+  getActiveQuoteSections,
+  getOrderQuoteSections,
+  markQuoteSectionsResponded,
+  replaceQuoteSection,
+} from "./order-journey.ts";
 import type {
   AdminPaymentConfig,
   OrderHistoryCategory,
   OrderHistoryEvent,
   OrderInvoice,
+  OrderQuoteSection,
   OrderStatus,
   PaymentRecord,
   PaymentStage,
   ProductionStage,
+  QuoteSectionContent,
+  QuoteSectionKey,
   SubmittedOrder,
 } from "@/lib/types/tailor";
 
@@ -370,7 +382,7 @@ export function normalizeSubmittedOrder(raw: SubmittedOrder): SubmittedOrder {
           },
         ];
 
-  return {
+  const normalized: SubmittedOrder = {
     ...raw,
     trackingAccessCode: raw.trackingAccessCode?.trim()
       ? normalizeTrackingAccessCode(raw.trackingAccessCode)
@@ -394,7 +406,16 @@ export function normalizeSubmittedOrder(raw: SubmittedOrder): SubmittedOrder {
       quoteNote: raw.invoice?.quoteNote,
     },
     payments: Array.isArray(raw.payments) ? raw.payments : [],
+    quoteSections: Array.isArray(raw.quoteSections) ? raw.quoteSections : [],
+    journeyEvents: Array.isArray(raw.journeyEvents) ? raw.journeyEvents : [],
     history: normalizedHistory,
+  };
+
+  // Pesanan lama hanya memiliki satu penawaran; bagian price dibentuk dari
+  // invoice lama agar status dan akses tetap kompatibel.
+  return {
+    ...normalized,
+    quoteSections: getOrderQuoteSections(normalized),
   };
 }
 
@@ -764,6 +785,15 @@ export function adminSendQuote(
         cleanShippingFee !== null ? settlementTailoringAmount + cleanShippingFee : null,
       quoteNote,
     },
+    quoteSections: applyFullQuoteSections(
+      order,
+      {
+        tailoringFee: cleanTailoringFee,
+        shippingFee: cleanShippingFee,
+        estimatedCompletionDate,
+      },
+      now
+    ),
     history: [
       ...order.history,
       createHistoryEvent(
@@ -817,6 +847,13 @@ export function customerRespondToQuote(
         quoteRespondedAt: timestamp,
         quoteRejectionReason: reason,
       },
+      quoteSections: markQuoteSectionsResponded(
+        order,
+        ["design", "schedule", "price"],
+        "reject",
+        reason,
+        now
+      ),
       history: [
         ...order.history,
         createHistoryEvent(
@@ -833,6 +870,22 @@ export function customerRespondToQuote(
       ],
     };
     return { ok: true, order: nextOrder };
+  }
+
+  const approvedSections = markQuoteSectionsResponded(
+    order,
+    ["design", "schedule", "price"],
+    "approve",
+    undefined,
+    now
+  );
+  const approvedOrder: SubmittedOrder = { ...order, quoteSections: approvedSections };
+  if (!allQuoteSectionsApproved(approvedOrder)) {
+    return {
+      ok: false,
+      error:
+        "Semua bagian penawaran (desain, jadwal, dan harga) harus disetujui sebelum invoice DP diterbitkan.",
+    };
   }
 
   const dpAmount =
@@ -868,6 +921,7 @@ export function customerRespondToQuote(
       dpDueAt: dueAt,
       settlementTailoringAmount: order.invoice.tailoringFee - dpAmount,
     },
+    quoteSections: approvedSections,
     payments: [
       ...order.payments.filter((item) => item.stage !== "dp"),
       dpRecord,
@@ -882,6 +936,439 @@ export function customerRespondToQuote(
           description: `Invoice ${dpInvoiceNumber} sebesar ${formatRupiah(dpAmount)} (50% biaya jahit) terbit dengan batas pembayaran ${dpWindowHours} jam hingga ${formatDateTimeId(dueAt)}.`,
           orderStatus: "menunggu_dp",
           productionStage: "menunggu_produksi",
+        },
+        now
+      ),
+    ],
+  };
+
+  return { ok: true, order: nextOrder };
+}
+
+export function adminSendQuoteSection(
+  rawOrder: SubmittedOrder,
+  input: {
+    section: QuoteSectionKey;
+    content?: QuoteSectionContent;
+    note?: string;
+  },
+  now: Date = new Date()
+): TransitionResult {
+  const order = normalizeSubmittedOrder(rawOrder);
+  if (order.status === "dibatalkan" || order.status === "selesai") {
+    return {
+      ok: false,
+      error: "Penawaran tidak dapat diubah pada pesanan yang sudah ditutup.",
+    };
+  }
+  if (isPaymentVerified(order, "dp")) {
+    return {
+      ok: false,
+      error:
+        "Penawaran tidak dapat diubah setelah DP diverifikasi. Perubahan harga/jadwal setelah produksi dicatat sebagai penyesuaian admin.",
+    };
+  }
+  const latestDpPayment = getLatestPaymentByStage(order, "dp");
+  if (latestDpPayment?.verificationStatus === "menunggu_verifikasi_admin") {
+    return {
+      ok: false,
+      error:
+        "Penawaran tidak dapat diubah saat bukti DP masih menunggu verifikasi admin.",
+    };
+  }
+
+  let content = input.content ?? {};
+  let nextInvoice = { ...order.invoice };
+  let nextEstimated = order.estimatedCompletionDate;
+
+  if (input.section === "price") {
+    const tailoringFee = Number(content.tailoringFee);
+    if (!Number.isFinite(tailoringFee) || tailoringFee <= 0) {
+      return { ok: false, error: "Harga akhir biaya jahit harus lebih besar dari Rp 0." };
+    }
+    const cleanTailoringFee = Math.round(tailoringFee);
+    let cleanShippingFee: number | null = 0;
+    if (order.delivery.method === "pickup") {
+      cleanShippingFee = 0;
+    } else if (content.shippingFee !== undefined && content.shippingFee !== null) {
+      if (!Number.isFinite(content.shippingFee) || content.shippingFee < 0) {
+        return { ok: false, error: "Biaya pengiriman tidak boleh bernilai negatif." };
+      }
+      cleanShippingFee = Math.round(content.shippingFee);
+    } else {
+      cleanShippingFee = order.invoice.shippingFee;
+    }
+    const dpAmount = Math.ceil(cleanTailoringFee / 2);
+    const settlementTailoringAmount = cleanTailoringFee - dpAmount;
+    nextInvoice = {
+      ...nextInvoice,
+      tailoringFee: cleanTailoringFee,
+      shippingFee: cleanShippingFee,
+      dpAmount,
+      settlementTailoringAmount,
+      settlementTotalAmount:
+        cleanShippingFee !== null
+          ? settlementTailoringAmount + cleanShippingFee
+          : null,
+    };
+    content = {
+      ...content,
+      tailoringFee: cleanTailoringFee,
+      shippingFee: cleanShippingFee,
+      totalAmount: cleanTailoringFee + (cleanShippingFee ?? 0),
+    };
+  } else if (input.section === "schedule") {
+    const estimated = content.estimatedCompletionDate?.trim();
+    if (!estimated) {
+      return { ok: false, error: "Tanggal penyelesaian yang ditawarkan wajib diisi." };
+    }
+    nextEstimated = estimated;
+    content = {
+      ...content,
+      targetDate: order.targetDate,
+      estimatedCompletionDate: estimated,
+    };
+  } else {
+    content = {
+      ...buildDesignSectionContent(order),
+      ...content,
+    };
+  }
+
+  const hasDpProof = Boolean(latestDpPayment?.proofUploadedAt);
+  if (!hasDpProof) {
+    nextInvoice = {
+      ...nextInvoice,
+      dpInvoiceNumber: undefined,
+      dpIssuedAt: undefined,
+      dpDueAt: null,
+    };
+  }
+
+  const timestamp = now.toISOString();
+  const nextSections: OrderQuoteSection[] = replaceQuoteSection(
+    order,
+    input.section,
+    content,
+    now
+  );
+  const nextOrder: SubmittedOrder = {
+    ...order,
+    updatedAt: timestamp,
+    status: "penawaran_dikirim",
+    productionStage: "menunggu_produksi",
+    estimatedCompletionDate: nextEstimated,
+    quoteSections: nextSections,
+    invoice: {
+      ...nextInvoice,
+      quoteStatus: "menunggu_persetujuan",
+      quoteSentAt: timestamp,
+      quoteRespondedAt: undefined,
+      quoteRejectionReason: undefined,
+      quoteNote: input.note?.trim() || order.invoice.quoteNote,
+    },
+    history: [
+      ...order.history,
+      createHistoryEvent(
+        {
+          actor: "admin",
+          category: "penawaran",
+          title: `Revisi penawaran bagian ${input.section === "design" ? "desain" : input.section === "schedule" ? "jadwal" : "harga"} dikirim`,
+          description: `Admin mengirim versi baru untuk bagian ${input.section}. Bagian lain yang sudah disetujui tetap berlaku.${input.note?.trim() ? ` Catatan: ${input.note.trim()}` : ""}`,
+          orderStatus: "penawaran_dikirim",
+          productionStage: "menunggu_produksi",
+        },
+        now
+      ),
+    ],
+  };
+
+  return { ok: true, order: nextOrder };
+}
+
+function issueDpInvoiceForApprovedQuote(
+  order: SubmittedOrder,
+  now: Date,
+  dpWindowHours: number
+): SubmittedOrder {
+  if (
+    order.invoice.dpInvoiceNumber &&
+    order.invoice.dpDueAt &&
+    order.invoice.quoteStatus === "disetujui"
+  ) {
+    return order;
+  }
+  const tailoringFee = order.invoice.tailoringFee;
+  if (!tailoringFee || tailoringFee <= 0) return order;
+  const dpAmount = order.invoice.dpAmount ?? Math.ceil(tailoringFee / 2);
+  const dueAt = new Date(
+    now.getTime() + Math.max(1, dpWindowHours) * 60 * 60 * 1000
+  ).toISOString();
+  const dpInvoiceNumber =
+    order.invoice.dpInvoiceNumber ?? buildInvoiceNumber("DP", order.orderCode);
+  const timestamp = now.toISOString();
+  const dpRecord: PaymentRecord = {
+    id: createPaymentId("dp", now),
+    invoiceNumber: dpInvoiceNumber,
+    stage: "dp",
+    tailoringPortion: dpAmount,
+    shippingPortion: 0,
+    totalAmount: dpAmount,
+    method: "qris",
+    verificationStatus: "belum_unggah",
+  };
+
+  return {
+    ...order,
+    updatedAt: timestamp,
+    status: "menunggu_dp",
+    productionStage: "menunggu_produksi",
+    invoice: {
+      ...order.invoice,
+      quoteStatus: "disetujui",
+      quoteRespondedAt: timestamp,
+      dpInvoiceNumber,
+      dpIssuedAt: timestamp,
+      dpAmount,
+      dpDueAt: dueAt,
+      settlementTailoringAmount: tailoringFee - dpAmount,
+    },
+    payments: [...order.payments.filter((item) => item.stage !== "dp"), dpRecord],
+    history: [
+      ...order.history,
+      createHistoryEvent(
+        {
+          actor: "system",
+          category: "penawaran",
+          title: "Semua bagian penawaran disetujui & Invoice DP diterbitkan",
+          description: `Invoice ${dpInvoiceNumber} sebesar ${formatRupiah(dpAmount)} (50% biaya jahit) terbit dengan batas pembayaran ${dpWindowHours} jam hingga ${formatDateTimeId(dueAt)}.`,
+          orderStatus: "menunggu_dp",
+          productionStage: "menunggu_produksi",
+        },
+        now
+      ),
+    ],
+  };
+}
+
+export function customerRespondToQuoteSection(
+  rawOrder: SubmittedOrder,
+  input: {
+    section: QuoteSectionKey;
+    decision: "approve" | "reject";
+    note?: string;
+  },
+  now: Date = new Date(),
+  dpWindowHours: number = DP_WINDOW_HOURS
+): TransitionResult {
+  const order = normalizeSubmittedOrder(rawOrder);
+  if (order.status === "dibatalkan") {
+    return { ok: false, error: "Pesanan sudah dibatalkan." };
+  }
+
+  const active = getActiveQuoteSections(order).get(input.section);
+  if (!active) {
+    return {
+      ok: false,
+      error: "Bagian penawaran ini belum dikirim admin.",
+    };
+  }
+
+  // Idempotensi: keputusan yang sama pada bagian yang sudah direspons tidak
+  // mengubah data dan tidak menerbitkan invoice ganda.
+  if (
+    (input.decision === "approve" && active.status === "disetujui") ||
+    (input.decision === "reject" && active.status === "perlu_revisi")
+  ) {
+    return { ok: true, order };
+  }
+
+  if (active.status !== "menunggu_persetujuan") {
+    return {
+      ok: false,
+      error:
+        active.status === "digantikan"
+          ? "Bagian penawaran ini sudah digantikan versi baru."
+          : "Bagian penawaran ini sudah direspons. Tunggu revisi admin bila diperlukan.",
+    };
+  }
+
+  const note = input.note?.trim() || "";
+  if (input.decision === "reject" && note.length < 5) {
+    return {
+      ok: false,
+      error: "Tuliskan catatan alasan tidak setuju (minimal 5 karakter).",
+    };
+  }
+
+  const timestamp = now.toISOString();
+  const nextSections = markQuoteSectionsResponded(
+    order,
+    [input.section],
+    input.decision,
+    note,
+    now
+  );
+  let nextOrder: SubmittedOrder = {
+    ...order,
+    updatedAt: timestamp,
+    quoteSections: nextSections,
+  };
+
+  const activeAfter = getActiveQuoteSections(nextOrder);
+  const revision = Array.from(activeAfter.values()).some(
+    (section) => section.status === "perlu_revisi"
+  );
+
+  if (input.decision === "reject") {
+    nextOrder = {
+      ...nextOrder,
+      status: "penawaran_ditolak",
+      invoice: {
+        ...nextOrder.invoice,
+        quoteStatus: "ditolak",
+        quoteRespondedAt: timestamp,
+        quoteRejectionReason: note,
+      },
+      history: [
+        ...nextOrder.history,
+        createHistoryEvent(
+          {
+            actor: "customer",
+            category: "penawaran",
+            title: `Bagian ${input.section} tidak disetujui pelanggan`,
+            description: note,
+            orderStatus: "penawaran_ditolak",
+            productionStage: nextOrder.productionStage,
+          },
+          now
+        ),
+      ],
+    };
+    return { ok: true, order: nextOrder };
+  }
+
+  if (revision) {
+    nextOrder = {
+      ...nextOrder,
+      status: "penawaran_ditolak",
+      invoice: {
+        ...nextOrder.invoice,
+        quoteStatus: "ditolak",
+        quoteRespondedAt: timestamp,
+      },
+    };
+  } else if (allQuoteSectionsApproved(nextOrder)) {
+    nextOrder = {
+      ...nextOrder,
+      invoice: {
+        ...nextOrder.invoice,
+        quoteStatus: "disetujui",
+        quoteRespondedAt: timestamp,
+      },
+    };
+    nextOrder = issueDpInvoiceForApprovedQuote(nextOrder, now, dpWindowHours);
+  } else {
+    nextOrder = {
+      ...nextOrder,
+      status: "penawaran_dikirim",
+      invoice: {
+        ...nextOrder.invoice,
+        quoteStatus: "menunggu_persetujuan",
+        quoteRespondedAt: undefined,
+      },
+    };
+  }
+
+  nextOrder = {
+    ...nextOrder,
+    history: [
+      ...nextOrder.history,
+      createHistoryEvent(
+        {
+          actor: "customer",
+          category: "penawaran",
+          title: `Bagian ${input.section} disetujui pelanggan`,
+          description:
+            input.section === "price"
+              ? "Pelanggan menyetujui harga penawaran."
+              : input.section === "schedule"
+                ? "Pelanggan menyetujui jadwal penyelesaian."
+                : "Pelanggan menyetujui desain penawaran.",
+          orderStatus: nextOrder.status,
+          productionStage: nextOrder.productionStage,
+        },
+        now
+      ),
+    ],
+  };
+
+  return { ok: true, order: nextOrder };
+}
+
+export function adminMarkCodSettlement(
+  rawOrder: SubmittedOrder,
+  input: { note?: string } = {},
+  now: Date = new Date()
+): TransitionResult {
+  const order = normalizeSubmittedOrder(rawOrder);
+  if (order.delivery.method !== "shipping") {
+    return {
+      ok: false,
+      error: "COD hanya berlaku untuk pesanan dengan metode pengiriman.",
+    };
+  }
+  if (order.status === "dibatalkan") {
+    return { ok: false, error: "Pesanan dibatalkan tidak dapat ditandai COD." };
+  }
+  if (!order.invoice.settlementInvoiceNumber) {
+    return {
+      ok: false,
+      error: "Invoice pelunasan belum diterbitkan.",
+    };
+  }
+  if (isPaymentVerified(order, "pelunasan")) {
+    return { ok: true, order };
+  }
+
+  const timestamp = now.toISOString();
+  const note = input.note?.trim() || "Pelunasan COD diterima dan ditandai admin.";
+  const settlementAmount = order.invoice.settlementTotalAmount ?? 0;
+  const codRecord: PaymentRecord = {
+    id: createPaymentId("pelunasan", now),
+    invoiceNumber: order.invoice.settlementInvoiceNumber,
+    stage: "pelunasan",
+    tailoringPortion: order.invoice.settlementTailoringAmount ?? 0,
+    shippingPortion: order.invoice.shippingFee ?? 0,
+    totalAmount: settlementAmount,
+    method: "cod",
+    customerNote: note,
+    verificationStatus: "terverifikasi",
+    verifiedAt: timestamp,
+    adminNote: note,
+  };
+
+  const nextOrder: SubmittedOrder = {
+    ...order,
+    updatedAt: timestamp,
+    status: "siap_diambil_atau_dikirim",
+    productionStage: "siap_dikirim_atau_diambil",
+    payments: [
+      ...order.payments.filter(
+        (item) => !(item.stage === "pelunasan" && item.verificationStatus === "belum_unggah")
+      ),
+      codRecord,
+    ],
+    history: [
+      ...order.history,
+      createHistoryEvent(
+        {
+          actor: "admin",
+          category: "pembayaran",
+          title: "Pelunasan COD diterima",
+          description: `${note} Nominal ${formatRupiah(settlementAmount)}.`,
+          orderStatus: "siap_diambil_atau_dikirim",
+          productionStage: "siap_dikirim_atau_diambil",
         },
         now
       ),
@@ -928,10 +1415,27 @@ export function customerUploadPaymentProof(
   const timestamp = now.toISOString();
 
   if (input.stage === "dp") {
-    if (order.invoice.quoteStatus !== "disetujui" || !order.invoice.dpAmount) {
+    if (
+      order.invoice.quoteStatus !== "disetujui" ||
+      !order.invoice.dpAmount ||
+      !allQuoteSectionsApproved(order)
+    ) {
       return {
         ok: false,
-        error: "Setujui penawaran terlebih dahulu sebelum mengunggah bukti DP.",
+        error:
+          "Setujui penawaran desain, jadwal, dan harga terlebih dahulu sebelum mengunggah bukti DP.",
+      };
+    }
+
+    if (
+      order.invoice.dpDueAt &&
+      now.getTime() > new Date(order.invoice.dpDueAt).getTime() &&
+      !hasProofUploadedBeforeDpDeadline(order)
+    ) {
+      return {
+        ok: false,
+        error:
+          "Batas waktu pembayaran DP 24 jam sudah terlewati. Hubungi admin untuk perpanjangan sebelum mengunggah bukti.",
       };
     }
 
@@ -1473,6 +1977,18 @@ export function adminUpdateEstimatedCompletion(
     return {
       ok: false,
       error: "Estimasi penyelesaian tidak dapat diubah pada pesanan yang sudah selesai atau dibatalkan.",
+    };
+  }
+
+  const scheduleSection = getActiveQuoteSections(order).get("schedule");
+  if (
+    !isPaymentVerified(order, "dp") &&
+    scheduleSection?.status === "disetujui"
+  ) {
+    return {
+      ok: false,
+      error:
+        "Jadwal yang sudah disetujui pelanggan hanya dapat diubah melalui revisi penawaran bagian jadwal.",
     };
   }
 

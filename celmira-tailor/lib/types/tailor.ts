@@ -273,6 +273,53 @@ export type QuoteStatus =
   | "disetujui"
   | "ditolak";
 
+export type QuoteSectionKey = "design" | "schedule" | "price";
+
+export type QuoteSectionStatus =
+  | "menunggu_persetujuan"
+  | "disetujui"
+  | "perlu_revisi"
+  | "digantikan";
+
+export type QuoteSectionContent = {
+  title?: string;
+  summary?: string;
+  designSnapshot?: Record<string, unknown>;
+  referenceFileIds?: string[];
+  targetDate?: string;
+  estimatedCompletionDate?: string;
+  leadTimeDays?: number;
+  tailoringFee?: number;
+  shippingFee?: number | null;
+  totalAmount?: number;
+  paymentMethod?: "qris" | "transfer" | "cod";
+};
+
+export type OrderQuoteSection = {
+  id: string;
+  section: QuoteSectionKey;
+  version: number;
+  status: QuoteSectionStatus;
+  content: QuoteSectionContent;
+  customerNote?: string;
+  respondedAt?: string;
+  createdBy: "admin" | "system";
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type CustomerJourneyStage = 1 | 2 | 3 | 4 | 5 | 6;
+
+export type OrderJourneyEvent = {
+  id: string;
+  type: string;
+  stage: CustomerJourneyStage | null;
+  actor: "customer" | "admin" | "system";
+  note: string;
+  createdAt: string;
+  metadata?: Record<string, unknown>;
+};
+
 export type PaymentStage = "dp" | "pelunasan";
 
 export type PaymentVerificationStatus =
@@ -288,7 +335,7 @@ export type PaymentRecord = {
   tailoringPortion: number;
   shippingPortion: number;
   totalAmount: number;
-  method: "qris";
+  method: "qris" | "transfer" | "cod";
   proofFileName?: string;
   proofMimeType?: string;
   proofSize?: number;
@@ -378,6 +425,10 @@ export type SubmittedOrder = {
   estimatedCompletionDate?: string;
   invoice: OrderInvoice;
   payments: PaymentRecord[];
+  /** Penawaran per bagian; dipertahankan juga di tabel order_quote_sections. */
+  quoteSections?: OrderQuoteSection[];
+  /** Event log terstruktur untuk timeline pelanggan. */
+  journeyEvents?: OrderJourneyEvent[];
   trackingNumber?: string;
   courierName?: string;
   pickupReadyNote?: string;

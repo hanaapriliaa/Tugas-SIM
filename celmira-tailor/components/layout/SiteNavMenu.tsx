@@ -427,7 +427,11 @@ export function SiteNavMenu({ collapsed = false, onNavigate, idPrefix }: SiteNav
       );
     }
 
-    const display = mapOrderStatusToDisplay(primaryOrder.status, primaryOrder.productionStage);
+    const display = mapOrderStatusToDisplay(
+      primaryOrder.status,
+      primaryOrder.productionStage,
+      primaryOrder
+    );
     return (
       <div className="space-y-2">
         <button

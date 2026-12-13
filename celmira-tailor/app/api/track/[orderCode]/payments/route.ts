@@ -1,6 +1,9 @@
+import { getOrderJourney } from "@/lib/order-journey";
 import { customerUploadPaymentProof } from "@/lib/order-tracking";
+import { canAccessOrderTracking } from "@/lib/tracking-access";
 import { getCustomerSession } from "@/lib/server/auth";
 import { broadcastChatEvent, getChatEnv } from "@/lib/server/cf-env";
+import { getCustomerAccountSession } from "@/lib/server/customer-account";
 import {
   getOrderByCode,
   hasTrackingSessionAccess,
@@ -23,17 +26,22 @@ export async function POST(request: Request, context: RouteContext) {
     return Response.json({ error: "Pesanan tidak ditemukan." }, { status: 404 });
   }
 
-  const [customerSession, hasTrack] = await Promise.all([
+  const [customerSession, accountSession, hasTrack] = await Promise.all([
     getCustomerSession(request, env.DB),
+    getCustomerAccountSession(request, env.DB),
     hasTrackingSessionAccess(request, env.DB, normalizedCode),
   ]);
 
-  const ownsByCustomer =
-    Boolean(customerSession) &&
-    Boolean(found.customerSessionId) &&
-    customerSession?.id === found.customerSessionId;
+  const canAccess = canAccessOrderTracking({
+    isAdmin: false,
+    hasTrackingSession: hasTrack,
+    customerSessionId: customerSession?.id ?? null,
+    customerAccountId: accountSession?.id ?? null,
+    orderCustomerSessionId: found.customerSessionId,
+    orderCustomerAccountId: found.customerAccountId,
+  });
 
-  if (!hasTrack && !ownsByCustomer) {
+  if (!canAccess) {
     return Response.json(
       { error: "Verifikasi akses tracking diperlukan untuk mengunggah bukti pembayaran." },
       { status: 403 }
@@ -105,7 +113,11 @@ export async function POST(request: Request, context: RouteContext) {
   });
 
   return Response.json(
-    { order: saved, payment: latestPayment },
+    {
+      order: saved,
+      payment: latestPayment,
+      journey: getOrderJourney(saved),
+    },
     { status: 201, headers: { "cache-control": "no-store" } }
   );
 }

@@ -5,7 +5,8 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { InvoicePaymentPanel } from "@/components/track/InvoicePaymentPanel";
 import { OrderHistoryLog } from "@/components/track/OrderHistoryLog";
-import { ProductionTimeline } from "@/components/track/ProductionTimeline";
+import { OrderJourneyStepper } from "@/components/track/OrderJourneyStepper";
+import { OrderShippingInfo } from "@/components/track/OrderShippingInfo";
 import { StatusBadge } from "@/components/track/StatusBadge";
 import { buttonClass } from "@/components/ui/ButtonLink";
 import { StatusMessage } from "@/components/ui/StatusMessage";
@@ -19,13 +20,12 @@ import {
 import { buildChatHref } from "@/lib/chat";
 import { startChatRealtime } from "@/lib/chat-realtime";
 import { getMeasurementTemplateById } from "@/lib/measurement-studio";
+import { getOrderJourney } from "@/lib/order-journey";
 import {
-  ORDER_STATUS_META,
   createDefaultAdminPaymentConfig,
   formatDateOnlyId,
   formatDateTimeId,
   getPaymentSummaryBadge,
-  getProductionStageMeta,
   maskOrderContact,
 } from "@/lib/order-tracking";
 import {
@@ -407,7 +407,7 @@ export function OrderTrackingWorkspace() {
               </p>
               <ul className="max-h-56 space-y-2 overflow-y-auto pr-1">
                 {recentOrders.map((item) => {
-                  const statusMeta = ORDER_STATUS_META[item.status];
+                  const journey = getOrderJourney(item);
                   const isSelectedCode =
                     orderCodeInput.trim().toUpperCase() === item.orderCode.toUpperCase();
                   return (
@@ -434,8 +434,8 @@ export function OrderTrackingWorkspace() {
                         </div>
                         <StatusBadge
                           className="shrink-0"
-                          label={statusMeta.label}
-                          tone={statusMeta.tone}
+                          label={journey.subStatus || journey.stageLabel}
+                          tone={journey.tone}
                         />
                       </button>
                     </li>
@@ -459,15 +459,17 @@ export function OrderTrackingWorkspace() {
                     {activeOrder.orderCode}
                   </span>
                   {(() => {
-                    const orderBadge = ORDER_STATUS_META[activeOrder.status];
+                    const orderBadge = getOrderJourney(activeOrder);
+                    const orderLabel =
+                      orderBadge.subStatus || orderBadge.stageLabel;
                     const paymentBadge = getPaymentSummaryBadge(activeOrder);
                     const isDuplicateLabel =
-                      orderBadge.label.trim().toLowerCase() ===
+                      orderLabel.trim().toLowerCase() ===
                       paymentBadge.label.trim().toLowerCase();
 
                     return (
                       <>
-                        <StatusBadge label={orderBadge.label} tone={orderBadge.tone} />
+                        <StatusBadge label={orderLabel} tone={orderBadge.tone} />
                         {!isDuplicateLabel ? (
                           <StatusBadge label={paymentBadge.label} tone={paymentBadge.tone} />
                         ) : null}
@@ -479,7 +481,7 @@ export function OrderTrackingWorkspace() {
                   {activeOrder.designTitle}
                 </h2>
                 <p className="mt-1 text-sm text-muted">
-                  {ORDER_STATUS_META[activeOrder.status].description}
+                  {getOrderJourney(activeOrder).helperText}
                 </p>
               </div>
 
@@ -528,13 +530,15 @@ export function OrderTrackingWorkspace() {
 
               <div className="rounded-2xl border border-cocoa/10 bg-ivory p-4">
                 <dt className="text-[0.625rem] font-semibold uppercase tracking-[0.16em] text-muted">
-                  Status Pengerjaan Saat Ini
+                  Tahap Pesanan Saat Ini
                 </dt>
                 <dd className="mt-1.5 font-medium text-espresso">
-                  {getProductionStageMeta(activeOrder.productionStage).label}
+                  {getOrderJourney(activeOrder).stageLabel}
                 </dd>
                 <dd className="mt-0.5 text-xs text-muted">
-                  Tahap {getProductionStageMeta(activeOrder.productionStage).step} dari 10
+                  {getOrderJourney(activeOrder).stage
+                    ? `Tahap ${getOrderJourney(activeOrder).stage} dari 6`
+                    : "Pesanan dibatalkan"}
                 </dd>
               </div>
 
@@ -552,6 +556,19 @@ export function OrderTrackingWorkspace() {
                 </dd>
               </div>
             </dl>
+
+            {/* Enam langkah status pesanan */}
+            <div className="mt-6 border-t border-cocoa/12 pt-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[0.625rem] font-semibold uppercase tracking-[0.18em] text-cocoa">
+                  Status Pesanan
+                </p>
+                <p className="text-[0.6875rem] text-muted">
+                  {getOrderJourney(activeOrder).subStatus}
+                </p>
+              </div>
+              <OrderJourneyStepper order={activeOrder} />
+            </div>
 
             {/* Ringkasan spesifikasi busana */}
             <div className="mt-5 grid gap-3 rounded-2xl border border-cocoa/10 bg-ivory/85 p-4 text-xs sm:grid-cols-2 lg:grid-cols-4">
@@ -687,7 +704,7 @@ export function OrderTrackingWorkspace() {
             </div>
           </section>
 
-          {/* Invoice & Pembayaran + Timeline Produksi */}
+          {/* Invoice & Pembayaran + Informasi Pengiriman */}
           <div className="grid gap-7 xl:grid-cols-12">
             <div className="space-y-7 xl:col-span-7">
               <InvoicePaymentPanel
@@ -702,7 +719,7 @@ export function OrderTrackingWorkspace() {
             </div>
 
             <div className="space-y-7 xl:col-span-5">
-              <ProductionTimeline order={activeOrder} />
+              <OrderShippingInfo order={activeOrder} />
             </div>
           </div>
 

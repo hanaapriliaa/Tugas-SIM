@@ -31,6 +31,7 @@ import { formatFileSize } from "@/lib/attachments";
 import { validateAttachmentFile } from "@/lib/booking-validation";
 import { startChatRealtime } from "@/lib/chat-realtime";
 import { getMeasurementTemplateById } from "@/lib/measurement-studio";
+import { getOrderJourney } from "@/lib/order-journey";
 import {
   ORDER_STATUS_META,
   PRODUCTION_STAGES,
@@ -910,7 +911,7 @@ export function AdminOrderManagement({
             ) : (
               <ul className="mt-4 max-h-[680px] space-y-2.5 overflow-y-auto pr-1">
                 {filteredOrders.map((order) => {
-                  const statusMeta = ORDER_STATUS_META[order.status];
+                  const journey = getOrderJourney(order);
                   const isSelected = order.id === selectedOrderId;
                   return (
                     <li key={order.id}>
@@ -931,7 +932,10 @@ export function AdminOrderManagement({
                           <span className="font-mono text-xs font-semibold text-espresso">
                             {order.orderCode}
                           </span>
-                          <StatusBadge label={statusMeta.label} tone={statusMeta.tone} />
+                          <StatusBadge
+                            label={journey.subStatus || journey.stageLabel}
+                            tone={journey.tone}
+                          />
                         </div>
                         <p className="mt-2 truncate text-sm font-medium text-espresso">
                           {order.designTitle}

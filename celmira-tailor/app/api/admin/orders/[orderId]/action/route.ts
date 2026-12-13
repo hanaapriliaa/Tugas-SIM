@@ -2,7 +2,9 @@ import {
   adminCancelOrder,
   adminExtendDpDeadline,
   adminIssueSettlementInvoice,
+  adminMarkCodSettlement,
   adminSendQuote,
+  adminSendQuoteSection,
   adminUpdateEstimatedCompletion,
   adminUpdateFulfillment,
   adminUpdateProductionStage,
@@ -10,10 +12,20 @@ import {
   evaluateDpOverdueForReview,
   type TransitionResult,
 } from "@/lib/order-tracking";
+import { validateOfferedCompletionDate } from "@/lib/order-journey";
+import { getOrInitProductionCapacityInDb } from "@/lib/server/admin-repo";
 import { getAdminSession } from "@/lib/server/auth";
 import { broadcastChatEvent, getChatEnv } from "@/lib/server/cf-env";
-import { getOrderById, saveOrderInDb } from "@/lib/server/order-repo";
-import type { PaymentStage, ProductionStage } from "@/lib/types/tailor";
+import {
+  getOrderById,
+  listAllOrdersInDb,
+  saveOrderInDb,
+} from "@/lib/server/order-repo";
+import type {
+  PaymentStage,
+  ProductionStage,
+  QuoteSectionKey,
+} from "@/lib/types/tailor";
 
 type RouteContext = {
   params: Promise<{ orderId: string }>;
@@ -28,10 +40,27 @@ export type AdminOrderActionBody =
       quoteNote?: string;
     }
   | {
+      action: "send_quote_section";
+      section: QuoteSectionKey;
+      content?: {
+        title?: string;
+        summary?: string;
+        estimatedCompletionDate?: string;
+        tailoringFee?: number;
+        shippingFee?: number | null;
+        paymentMethod?: "qris" | "transfer" | "cod";
+      };
+      note?: string;
+    }
+  | {
       action: "verify_payment";
       stage: PaymentStage;
       decision: "approve" | "reject";
       adminNote?: string;
+    }
+  | {
+      action: "mark_cod_received";
+      note?: string;
     }
   | {
       action: "extend_dp_deadline";
@@ -94,8 +123,31 @@ export async function POST(request: Request, context: RouteContext) {
   const now = new Date();
   let result: TransitionResult;
 
+  const validateSchedule = async (dateInput?: string) => {
+    if (!dateInput?.trim()) return null;
+    const [capacity, orders] = await Promise.all([
+      getOrInitProductionCapacityInDb(env.DB),
+      listAllOrdersInDb(env.DB),
+    ]);
+    const validation = validateOfferedCompletionDate(dateInput, {
+      today: now,
+      categoryId: found.order.categoryId,
+      standardLeadDays: capacity.standardLeadDays,
+      categoryLeadDays: capacity.categoryLeadDays,
+      blockedDates: capacity.blockedDates,
+      dailyTargetLimit: capacity.dailyTargetLimit,
+      activeOrders: orders,
+      ignoreOrderId: found.order.id,
+    });
+    return validation.ok ? null : validation.error;
+  };
+
   switch (body.action) {
-    case "send_quote":
+    case "send_quote": {
+      const scheduleError = await validateSchedule(body.estimatedCompletionDate);
+      if (scheduleError) {
+        return Response.json({ error: scheduleError }, { status: 400 });
+      }
       result = adminSendQuote(
         found.order,
         {
@@ -104,6 +156,32 @@ export async function POST(request: Request, context: RouteContext) {
           estimatedCompletionDate: body.estimatedCompletionDate,
           quoteNote: body.quoteNote,
         },
+        now
+      );
+      break;
+    }
+    case "send_quote_section": {
+      const scheduleError = await validateSchedule(
+        body.content?.estimatedCompletionDate
+      );
+      if (scheduleError) {
+        return Response.json({ error: scheduleError }, { status: 400 });
+      }
+      result = adminSendQuoteSection(
+        found.order,
+        {
+          section: body.section,
+          content: body.content,
+          note: body.note,
+        },
+        now
+      );
+      break;
+    }
+    case "mark_cod_received":
+      result = adminMarkCodSettlement(
+        found.order,
+        { note: body.note },
         now
       );
       break;

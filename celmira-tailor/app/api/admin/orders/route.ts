@@ -1,3 +1,4 @@
+import { getOrderJourney } from "@/lib/order-journey";
 import { getAdminSession } from "@/lib/server/auth";
 import { getChatEnv } from "@/lib/server/cf-env";
 import { getOrInitPaymentConfigInDb, listAllOrdersInDb } from "@/lib/server/order-repo";
@@ -16,7 +17,10 @@ export async function GET(request: Request) {
 
   return Response.json(
     {
-      orders,
+      orders: orders.map((order) => ({
+        ...order,
+        journey: getOrderJourney(order),
+      })),
       paymentConfig,
       serverTime: new Date().toISOString(),
     },
