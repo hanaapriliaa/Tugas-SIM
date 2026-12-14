@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CheckIcon, LockIcon } from "@/components/ui/icons";
+import { CheckIcon } from "@/components/ui/icons";
 import {
   mapOrderStatusToDisplay,
   selectPrimaryGuestOrder,
@@ -54,8 +54,12 @@ export function SiteBrandMark({ collapsed = false }: { collapsed?: boolean }) {
       className={`flex items-center gap-3 ${collapsed ? "justify-center" : ""}`}
       href="/"
     >
-      <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-cocoa/15 bg-cream text-cocoa shadow-xs">
-        <ScissorsLogoIcon className="h-5 w-5" />
+      <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-cocoa/15 bg-cream shadow-xs">
+        <img
+          alt="Logo Celmira Tailor"
+          className="h-8 w-8 object-contain"
+          src="/images/logo.png"
+        />
       </span>
       {!collapsed ? (
         <span className="flex flex-col leading-none">
@@ -510,7 +514,6 @@ export function SiteNavMenu({ collapsed = false, onNavigate, idPrefix }: SiteNav
                       </span>
                       <span className="truncate">{sub.label}</span>
                     </span>
-                    <LockIcon className="h-3.5 w-3.5 shrink-0 text-muted/70" />
                   </button>
                 </li>
               );

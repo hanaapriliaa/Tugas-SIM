@@ -230,7 +230,8 @@ export function getMaxUnlockedStep(
 }
 
 export function getLockedStepHint(maxUnlockedStep: number): string {
-  return `Selesaikan langkah ${formatCircledStep(maxUnlockedStep)} dulu`;
+  const clamped = Math.min(5, Math.max(1, Math.trunc(maxUnlockedStep)));
+  return `Selesaikan langkah ${clamped} dulu`;
 }
 
 /**

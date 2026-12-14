@@ -132,7 +132,7 @@ describe("Site Navigation Config, Anchors, Step Guard, & Order Status Display", 
   it("getMaxUnlockedStep mengunci langkah secara berurutan berdasarkan validasi draf aktual", () => {
     const emptyDraft = createInitialOrderDraft();
     assert.equal(getMaxUnlockedStep(emptyDraft), 1);
-    assert.equal(getLockedStepHint(1), "Selesaikan langkah ① dulu");
+    assert.equal(getLockedStepHint(1), "Selesaikan langkah 1 dulu");
 
     // Langkah 1 & 2 selesai -> langkah 3 terbuka (langkah 4-5 terkunci)
     const step12Done = {

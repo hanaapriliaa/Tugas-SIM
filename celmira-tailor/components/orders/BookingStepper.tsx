@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckIcon, LockIcon } from "@/components/ui/icons";
+import { CheckIcon } from "@/components/ui/icons";
 import { getLockedStepHint } from "@/lib/site-nav";
 
 export type BookingStepMeta = {
@@ -91,9 +91,6 @@ export function BookingStepper({
                       {step.shortTitle}
                     </span>
                   </span>
-                  {isLocked ? (
-                    <LockIcon className="h-3.5 w-3.5 shrink-0 text-muted/70" />
-                  ) : null}
                 </button>
               </li>
             );
