@@ -336,7 +336,6 @@ export function InvoicePaymentPanel({
   errorMessage,
 }: InvoicePaymentPanelProps) {
   const [showRejectBox, setShowRejectBox] = useState(false);
-  const [showPaymentInfo, setShowPaymentInfo] = useState(false);
   const [rejectionReason, setRejectionReason] = useState("");
 
   const latestDp = getLatestPaymentByStage(order, "dp");
@@ -361,24 +360,13 @@ export function InvoicePaymentPanel({
   return (
     <section className="space-y-5 rounded-[1.75rem] border border-cocoa/14 bg-ivory p-6 sm:p-7">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-cocoa/10 pb-4">
-        <div className="flex items-center gap-2">
-          <h3 className="font-[family-name:var(--font-display)] text-xl text-espresso sm:text-2xl">
-            Invoice &amp; Pembayaran
-          </h3>
-          <button
-            aria-expanded={showPaymentInfo}
-            aria-label="Info pembayaran dua tahap"
-            className="inline-flex min-h-[28px] items-center rounded-full border border-cocoa/20 px-2.5 py-0.5 text-[0.6875rem] font-medium text-cocoa hover:border-espresso hover:text-espresso"
-            onClick={() => setShowPaymentInfo((prev) => !prev)}
-            type="button"
-          >
-            Info
-          </button>
-        </div>
+        <h2 className="font-[family-name:var(--font-display)] text-xl text-espresso sm:text-2xl">
+          Invoice &amp; Pembayaran
+        </h2>
 
         {order.invoice.tailoringFee ? (
           <button
-            className="no-print inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-cocoa/25 bg-ivory px-3.5 py-1.5 text-[0.6875rem] font-medium text-espresso transition-colors hover:border-espresso"
+            className="no-print inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-cocoa/25 bg-ivory px-4 py-2 text-xs font-medium text-espresso transition-colors hover:border-espresso"
             onClick={() => window.print()}
             type="button"
           >
@@ -388,12 +376,10 @@ export function InvoicePaymentPanel({
         ) : null}
       </div>
 
-      {showPaymentInfo ? (
-        <p className="rounded-xl border border-cocoa/15 bg-cream/60 px-3.5 py-2.5 text-xs leading-relaxed text-espresso">
-          Tahap 1: DP 50% biaya jahit sebelum produksi. Tahap 2: Pelunasan 50% sisa biaya jahit
-          (ditambah ongkir terpisah jika menggunakan pengiriman) setelah jahitan selesai.
-        </p>
-      ) : null}
+      <ul className="space-y-1.5 rounded-2xl border border-cocoa/12 bg-cream/55 px-4 py-3 text-sm leading-relaxed text-espresso">
+        <li>Tahap 1: DP 50% dibayar sebelum produksi dimulai.</li>
+        <li>Tahap 2: Pelunasan 50% + ongkir (bila dikirim) setelah jahitan selesai.</li>
+      </ul>
 
       {order.invoice.tailoringFee !== null ? (
         <dl className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
