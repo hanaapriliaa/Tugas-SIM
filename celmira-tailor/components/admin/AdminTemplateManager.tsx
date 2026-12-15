@@ -1,5 +1,6 @@
 "use client";
 
+import { BannerManager } from "@/components/admin/BannerManager";
 import { useCallback, useEffect, useState } from "react";
 import { buttonClass } from "@/components/ui/ButtonLink";
 import { AlertCircleIcon, CheckIcon, SlidersIcon } from "@/components/ui/icons";
@@ -540,6 +541,8 @@ export function AdminTemplateManager() {
           )}
         </section>
       </div>
+
+      <BannerManager />
     </div>
   );
 }
