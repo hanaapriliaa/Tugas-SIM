@@ -3,10 +3,14 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { CollapsibleDetail } from "@/components/track/CollapsibleDetail";
 import { InvoicePaymentPanel } from "@/components/track/InvoicePaymentPanel";
 import { OrderHistoryLog } from "@/components/track/OrderHistoryLog";
 import { OrderJourneyStepper } from "@/components/track/OrderJourneyStepper";
 import { OrderShippingInfo } from "@/components/track/OrderShippingInfo";
+import { OrderStatusBadge } from "@/components/track/OrderStatusBadge";
+import { OrderSummaryCard } from "@/components/track/OrderSummaryCard";
+import { OrderTimeline } from "@/components/track/OrderTimeline";
 import { StatusBadge } from "@/components/track/StatusBadge";
 import { buttonClass } from "@/components/ui/ButtonLink";
 import { StatusMessage } from "@/components/ui/StatusMessage";
@@ -21,6 +25,7 @@ import { buildChatHref } from "@/lib/chat";
 import { startChatRealtime } from "@/lib/chat-realtime";
 import { getMeasurementTemplateById } from "@/lib/measurement-studio";
 import { getOrderJourney } from "@/lib/order-journey";
+import { getOrderStatusPresentation } from "@/lib/order-status-presentation";
 import {
   createDefaultAdminPaymentConfig,
   formatDateOnlyId,
@@ -58,6 +63,9 @@ export function OrderTrackingWorkspace() {
     createDefaultAdminPaymentConfig
   );
   const [hydrated, setHydrated] = useState(false);
+  const [isMeasurementOpen, setIsMeasurementOpen] = useState(false);
+  const [isReferenceOpen, setIsReferenceOpen] = useState(false);
+  const [isMoreActionsOpen, setIsMoreActionsOpen] = useState(false);
   const [accountPhone, setAccountPhone] = useState<string | null>(null);
 
   const [orderCodeInput, setOrderCodeInput] = useState("");
@@ -447,262 +455,236 @@ export function OrderTrackingWorkspace() {
         </aside>
       </div>
 
+      {/* Loading Skeleton */}
+      {!hydrated && !activeOrder ? (
+        <div
+          aria-label="Memuat status pesanan"
+          className="mt-8 space-y-4 rounded-[1.75rem] border border-cocoa/12 bg-ivory p-5 shadow-sm"
+        >
+          <div className="h-5 w-40 animate-pulse rounded-full bg-cream" />
+          <div className="h-7 w-64 animate-pulse rounded-full bg-cream" />
+          <div className="grid grid-cols-6 gap-2 pt-2">
+            {Array.from({ length: 6 }).map((_, idx) => (
+              <div className="h-9 w-9 animate-pulse rounded-full bg-cream" key={idx} />
+            ))}
+          </div>
+          <div className="h-16 w-full animate-pulse rounded-2xl bg-cream" />
+        </div>
+      ) : null}
+
       {/* Konten Tracking Terverifikasi */}
       {activeOrder ? (
-        <div className="mt-10 space-y-7">
-          {/* Ringkasan Identitas & Status Pesanan */}
-          <section className="rounded-[2rem] border border-cocoa/18 bg-cream/55 p-6 sm:p-8">
-            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-cocoa/12 pb-6">
-              <div>
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <span className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-cocoa">
-                    {activeOrder.orderCode}
-                  </span>
-                  {(() => {
-                    const orderBadge = getOrderJourney(activeOrder);
-                    const orderLabel =
-                      orderBadge.subStatus || orderBadge.stageLabel;
-                    const paymentBadge = getPaymentSummaryBadge(activeOrder);
-                    const isDuplicateLabel =
-                      orderLabel.trim().toLowerCase() ===
-                      paymentBadge.label.trim().toLowerCase();
-
-                    return (
-                      <>
-                        <StatusBadge label={orderLabel} tone={orderBadge.tone} />
-                        {!isDuplicateLabel ? (
-                          <StatusBadge label={paymentBadge.label} tone={paymentBadge.tone} />
-                        ) : null}
-                      </>
-                    );
-                  })()}
-                </div>
-                <h2 className="mt-2 font-[family-name:var(--font-display)] text-2xl text-espresso sm:text-3xl">
-                  {activeOrder.designTitle}
-                </h2>
-                <p className="mt-1 text-sm text-muted">
-                  {getOrderJourney(activeOrder).helperText}
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2.5">
-                <Link
-                  className="inline-flex items-center gap-1.5 rounded-full bg-espresso px-4 py-2 text-xs font-medium text-ivory transition-colors hover:bg-cocoa"
-                  href={buildChatHref({
-                    source: "track",
-                    orderCode: activeOrder.orderCode,
-                    category: activeOrder.categoryId,
-                  })}
-                >
-                  <ChatIcon className="h-3.5 w-3.5" />
-                  Tanya Admin di Chat
-                </Link>
-                <button
-                  className="rounded-full border border-cocoa/25 bg-ivory px-4 py-2 text-xs font-medium text-espresso transition-colors hover:border-espresso"
-                  onClick={handleLockOrder}
-                  type="button"
-                >
-                  Tutup / Ganti Pesanan
-                </button>
-              </div>
-            </div>
-
-            <dl className="mt-6 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
-              <div className="rounded-2xl border border-cocoa/10 bg-ivory p-4">
-                <dt className="text-[0.625rem] font-semibold uppercase tracking-[0.16em] text-muted">
-                  Identitas Pesanan
-                </dt>
-                <dd className="mt-1.5 font-medium text-espresso">
-                  {activeOrder.customer.fullName}
-                </dd>
-                <dd className="mt-0.5 text-xs text-muted">{activeOrder.customer.whatsapp}</dd>
-              </div>
-
-              <div className="rounded-2xl border border-cocoa/10 bg-ivory p-4">
-                <dt className="text-[0.625rem] font-semibold uppercase tracking-[0.16em] text-muted">
-                  Jenis Pakaian &amp; Tanggal Pesan
-                </dt>
-                <dd className="mt-1.5 font-medium text-espresso">{activeOrder.categoryName}</dd>
-                <dd className="mt-0.5 text-xs text-muted">
-                  Dipesan {formatDateTimeId(activeOrder.createdAt)}
-                </dd>
-              </div>
-
-              <div className="rounded-2xl border border-cocoa/10 bg-ivory p-4">
-                <dt className="text-[0.625rem] font-semibold uppercase tracking-[0.16em] text-muted">
-                  Tahap Pesanan Saat Ini
-                </dt>
-                <dd className="mt-1.5 font-medium text-espresso">
-                  {getOrderJourney(activeOrder).stageLabel}
-                </dd>
-                <dd className="mt-0.5 text-xs text-muted">
-                  {getOrderJourney(activeOrder).stage
-                    ? `Tahap ${getOrderJourney(activeOrder).stage} dari 6`
-                    : "Pesanan dibatalkan"}
-                </dd>
-              </div>
-
-              <div className="rounded-2xl border border-cocoa/10 bg-ivory p-4">
-                <dt className="text-[0.625rem] font-semibold uppercase tracking-[0.16em] text-muted">
-                  Estimasi Penyelesaian Admin
-                </dt>
-                <dd className="mt-1.5 font-medium text-espresso">
-                  {formatDateOnlyId(activeOrder.estimatedCompletionDate)}
-                </dd>
-                <dd className="mt-0.5 text-xs text-muted">
-                  {activeOrder.delivery.method === "shipping"
-                    ? `Pengiriman ke ${activeOrder.delivery.city}`
-                    : "Ambil sendiri di butik"}
-                </dd>
-              </div>
-            </dl>
-
-            {/* Enam langkah status pesanan */}
-            <div className="mt-6 border-t border-cocoa/12 pt-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[0.625rem] font-semibold uppercase tracking-[0.18em] text-cocoa">
-                  Status Pesanan
-                </p>
-                <p className="text-[0.6875rem] text-muted">
-                  {getOrderJourney(activeOrder).subStatus}
-                </p>
-              </div>
-              <OrderJourneyStepper order={activeOrder} />
-            </div>
-
-            {/* Ringkasan spesifikasi busana */}
-            <div className="mt-5 grid gap-3 rounded-2xl border border-cocoa/10 bg-ivory/85 p-4 text-xs sm:grid-cols-2 lg:grid-cols-4">
-              <div>
-                <span className="text-[0.625rem] uppercase tracking-[0.14em] text-muted">
-                  Bahan &amp; Warna
-                </span>
-                <p className="mt-0.5 font-medium text-espresso">
-                  {activeOrder.specifications.fabric} · {activeOrder.specifications.colorName}
-                </p>
-              </div>
-              <div>
-                <span className="text-[0.625rem] uppercase tracking-[0.14em] text-muted">
-                  Lengan &amp; Kerah
-                </span>
-                <p className="mt-0.5 font-medium text-espresso">
-                  {activeOrder.specifications.sleeveStyle} · {activeOrder.specifications.collarStyle}
-                </p>
-              </div>
-              <div>
-                <span className="text-[0.625rem] uppercase tracking-[0.14em] text-muted">
-                  Panjang Busana
-                </span>
-                <p className="mt-0.5 font-medium text-espresso">
-                  {activeOrder.specifications.lengthOption}
-                </p>
-              </div>
-              <div>
-                <span className="text-[0.625rem] uppercase tracking-[0.14em] text-muted">
-                  Metode Ukuran
-                </span>
-                <p className="mt-0.5 font-medium text-espresso">
-                  {activeOrder.measurements.mode === "profile"
-                    ? `Profil: ${activeOrder.measurements.profileName ?? "Tersimpan"}`
-                    : activeOrder.measurements.mode === "sample_garment"
-                      ? "Menggunakan baju contoh"
-                      : "Input ukuran manual"}
-                </p>
-              </div>
-            </div>
-
-            {/* Snapshot Ukuran Terkunci & Lampiran Referensi */}
-            <div className="mt-4 grid gap-4 lg:grid-cols-2">
-              <div className="rounded-2xl border border-cocoa/10 bg-ivory/85 p-4 text-xs">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[0.625rem] font-semibold uppercase tracking-[0.14em] text-cocoa">
-                    Snapshot Ukuran Pesanan (Terkunci)
-                  </span>
-                  {activeOrder.measurements.templateId ? (
-                    <span className="text-[0.625rem] text-muted">
-                      Template {getMeasurementTemplateById(activeOrder.measurements.templateId).shortLabel}
-                    </span>
-                  ) : null}
-                </div>
-                {activeOrder.measurements.mode === "sample_garment" ? (
-                  <p className="mt-2 text-espresso">
-                    {activeOrder.measurements.sampleGarmentNote || "Replikasi baju contoh."}
-                  </p>
-                ) : (
-                  <dl className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                    {(
-                      [
-                        ["Lingkar badan", activeOrder.measurements.values.bust],
-                        ["Lingkar pinggang", activeOrder.measurements.values.waist],
-                        ["Lingkar panggul", activeOrder.measurements.values.hip],
-                        ["Lebar bahu", activeOrder.measurements.values.shoulderWidth],
-                        ["Panjang lengan", activeOrder.measurements.values.sleeveLength],
-                        ["Panjang busana", activeOrder.measurements.values.garmentLength],
-                        ["Lingkar leher", activeOrder.measurements.values.neckCircumference],
-                        ...(activeOrder.measurements.templateId &&
-                        activeOrder.measurements.extraValues
-                          ? getMeasurementTemplateById(activeOrder.measurements.templateId)
-                              .fields.filter((f) => f.storageTarget === "extra")
-                              .map((f): [string, string] => [
-                                f.shortLabel,
-                                activeOrder.measurements.extraValues?.[f.key] ?? "",
-                              ])
-                          : []),
-                      ] as Array<[string, string]>
-                    )
-                      .filter(([, val]) => val.trim().length > 0)
-                      .map(([label, val]) => (
-                        <div className="rounded-xl border border-cocoa/10 bg-cream/40 px-2.5 py-1.5" key={label}>
-                          <dt className="text-[0.5625rem] uppercase tracking-[0.1em] text-muted">
-                            {label}
-                          </dt>
-                          <dd className="font-semibold text-espresso">{val} cm</dd>
-                        </div>
-                      ))}
-                  </dl>
-                )}
-              </div>
-
-              <div className="rounded-2xl border border-cocoa/10 bg-ivory/85 p-4 text-xs">
-                <span className="text-[0.625rem] font-semibold uppercase tracking-[0.14em] text-cocoa">
-                  Referensi Desain ({activeOrder.attachments.length})
-                </span>
-                {activeOrder.designModelName ? (
-                  <p className="mt-1 text-muted">
-                    Model:{" "}
-                    <strong className="font-medium text-espresso">{activeOrder.designModelName}</strong>
-                  </p>
-                ) : null}
-                {activeOrder.attachments.length === 0 ? (
-                  <p className="mt-2 text-muted">Tidak ada file referensi terlampir.</p>
-                ) : (
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {activeOrder.attachments.map((att) => {
-                      const src = att.url ?? att.previewDataUrl;
-                      return (
-                        <a
-                          className="inline-flex items-center gap-2 rounded-xl border border-cocoa/15 bg-cream/40 px-2.5 py-1.5 text-espresso transition-colors hover:border-espresso"
-                          href={src || "#"}
-                          key={att.id}
-                          rel="noreferrer"
-                          target="_blank"
-                        >
-                          {att.kind === "image" && src ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              alt={att.name}
-                              className="h-7 w-7 rounded-md object-cover"
-                              src={src}
-                            />
-                          ) : null}
-                          <span className="max-w-[10rem] truncate font-medium">{att.name}</span>
-                        </a>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            </div>
+        <div className="mt-8 space-y-4 pb-20 lg:pb-0">
+          {/* 1. Header status (permukaan) + Stepper 6 langkah ringkas */}
+          <section className="rounded-[1.75rem] border border-cocoa/15 bg-ivory p-5 shadow-sm">
+            <OrderStatusBadge
+              dpDueAt={activeOrder.invoice.dpDueAt}
+              orderCode={activeOrder.orderCode}
+              status={activeOrder.status}
+            />
+            <OrderJourneyStepper order={activeOrder} />
           </section>
+
+          {/* 2. Ringkasan pesanan (1 kartu ringkas) */}
+          <OrderSummaryCard order={activeOrder} />
+
+          {/* 3. Ukuran Pesanan (collapsed by default) */}
+          <CollapsibleDetail
+            id={`order-measurements-${activeOrder.id}`}
+            isOpen={isMeasurementOpen}
+            onToggle={() => setIsMeasurementOpen((prev) => !prev)}
+            summary={
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-semibold text-espresso">
+                  Ukuran Pesanan
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full border border-cocoa/15 bg-cream px-2 py-0.5 text-[0.6875rem] font-medium text-cocoa">
+                  <LockIcon className="h-3 w-3" />
+                  Terkunci
+                </span>
+                {activeOrder.measurements.templateId ? (
+                  <span className="text-xs text-muted">
+                    {getMeasurementTemplateById(activeOrder.measurements.templateId).shortLabel}
+                  </span>
+                ) : null}
+              </div>
+            }
+            title="Ukuran Pesanan"
+          >
+            {activeOrder.measurements.mode === "sample_garment" ? (
+              <p className="text-espresso">
+                {activeOrder.measurements.sampleGarmentNote || "Replikasi baju contoh."}
+              </p>
+            ) : (
+              <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+                {(
+                  [
+                    ["Lingkar badan", activeOrder.measurements.values.bust],
+                    ["Lingkar pinggang", activeOrder.measurements.values.waist],
+                    ["Lingkar panggul", activeOrder.measurements.values.hip],
+                    ["Lebar bahu", activeOrder.measurements.values.shoulderWidth],
+                    ["Panjang lengan", activeOrder.measurements.values.sleeveLength],
+                    ["Panjang busana", activeOrder.measurements.values.garmentLength],
+                    ["Lingkar leher", activeOrder.measurements.values.neckCircumference],
+                    ...(activeOrder.measurements.templateId &&
+                    activeOrder.measurements.extraValues
+                      ? getMeasurementTemplateById(activeOrder.measurements.templateId)
+                          .fields.filter((f) => f.storageTarget === "extra")
+                          .map((f): [string, string] => [
+                            f.shortLabel,
+                            activeOrder.measurements.extraValues?.[f.key] ?? "",
+                          ])
+                      : []),
+                  ] as Array<[string, string]>
+                )
+                  .filter(([, val]) => val.trim().length > 0)
+                  .map(([label, val]) => (
+                    <div
+                      className="rounded-xl border border-cocoa/10 bg-cream/40 px-2.5 py-2"
+                      key={label}
+                    >
+                      <dt className="text-[0.6875rem] text-muted">{label}</dt>
+                      <dd className="mt-0.5 font-semibold text-espresso">{val} cm</dd>
+                    </div>
+                  ))}
+              </dl>
+            )}
+          </CollapsibleDetail>
+
+          {/* 4. Referensi desain (disembunyikan sepenuhnya jika 0 file) */}
+          {activeOrder.attachments.length > 0 ? (
+            <CollapsibleDetail
+              id={`order-references-${activeOrder.id}`}
+              isOpen={isReferenceOpen}
+              onToggle={() => setIsReferenceOpen((prev) => !prev)}
+              summary={
+                <div className="flex items-center gap-3">
+                  {(() => {
+                    const firstImg = activeOrder.attachments.find(
+                      (att) => att.kind === "image" && (att.url || att.previewDataUrl)
+                    );
+                    const thumb = firstImg?.url ?? firstImg?.previewDataUrl;
+                    return thumb ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        alt={firstImg?.name ?? "Referensi"}
+                        className="h-8 w-8 shrink-0 rounded-lg border border-cocoa/15 object-cover"
+                        src={thumb}
+                      />
+                    ) : null;
+                  })()}
+                  <span className="text-sm font-semibold text-espresso">
+                    Referensi ({activeOrder.attachments.length})
+                  </span>
+                </div>
+              }
+              title={`Referensi (${activeOrder.attachments.length})`}
+            >
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                {activeOrder.attachments.map((att) => {
+                  const src = att.url ?? att.previewDataUrl;
+                  return (
+                    <a
+                      className="flex items-center gap-2 rounded-xl border border-cocoa/15 bg-cream/40 p-2 text-espresso transition-colors hover:border-espresso"
+                      href={src || "#"}
+                      key={att.id}
+                      rel="noreferrer"
+                      target="_blank"
+                    >
+                      {att.kind === "image" && src ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          alt={att.name}
+                          className="h-10 w-10 shrink-0 rounded-lg object-cover"
+                          src={src}
+                        />
+                      ) : null}
+                      <span className="min-w-0 truncate font-medium">{att.name}</span>
+                    </a>
+                  );
+                })}
+              </div>
+            </CollapsibleDetail>
+          ) : null}
+
+          {/* 5. Rincian status (timeline vertikal 10 tahap produksi, collapsed) */}
+          <OrderTimeline order={activeOrder} />
+
+          {/* 6. Aksi utama (sticky di mobile) + menu titik tiga */}
+          {(() => {
+            const presentation = getOrderStatusPresentation(activeOrder.status);
+            const primaryAction = presentation.primaryAction;
+            return (
+              <div className="fixed inset-x-0 bottom-0 z-30 border-t border-cocoa/15 bg-ivory/95 py-3 pl-4 pr-20 backdrop-blur-sm lg:static lg:rounded-2xl lg:border lg:bg-ivory lg:px-5 lg:py-3.5">
+                <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
+                  {primaryAction ? (
+                    <button
+                      className={`${buttonClass("solid")} min-h-[44px] flex-1 justify-center lg:flex-none`}
+                      onClick={() => {
+                        const target = document.getElementById(primaryAction.targetId);
+                        target?.scrollIntoView({ behavior: "smooth", block: "start" });
+                      }}
+                      type="button"
+                    >
+                      {primaryAction.label}
+                    </button>
+                  ) : (
+                    <Link
+                      className={`${buttonClass("solid")} min-h-[44px] flex-1 justify-center lg:flex-none`}
+                      href="/orders"
+                    >
+                      Buat Pesanan Baru
+                    </Link>
+                  )}
+
+                  <div className="relative">
+                    <button
+                      aria-expanded={isMoreActionsOpen}
+                      aria-haspopup="menu"
+                      aria-label="Aksi lainnya"
+                      className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-cocoa/20 bg-cream/60 text-base font-bold text-espresso transition-colors hover:border-espresso"
+                      onClick={() => setIsMoreActionsOpen((prev) => !prev)}
+                      type="button"
+                    >
+                      ⋮
+                    </button>
+                    {isMoreActionsOpen ? (
+                      <div
+                        className="absolute bottom-13 right-0 z-40 w-48 rounded-2xl border border-cocoa/15 bg-ivory p-1.5 shadow-lg"
+                        role="menu"
+                      >
+                        <Link
+                          className="flex min-h-[40px] items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-espresso hover:bg-cream"
+                          href={buildChatHref({
+                            source: "track",
+                            orderCode: activeOrder.orderCode,
+                            category: activeOrder.categoryId,
+                          })}
+                          onClick={() => setIsMoreActionsOpen(false)}
+                          role="menuitem"
+                        >
+                          <ChatIcon className="h-3.5 w-3.5" />
+                          Chat Admin
+                        </Link>
+                        <button
+                          className="flex min-h-[40px] w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-medium text-espresso hover:bg-cream"
+                          onClick={() => {
+                            setIsMoreActionsOpen(false);
+                            handleLockOrder();
+                          }}
+                          role="menuitem"
+                          type="button"
+                        >
+                          <ArrowRight className="h-3.5 w-3.5" />
+                          Ganti Pesanan
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Invoice & Pembayaran + Informasi Pengiriman */}
           <div className="grid gap-7 xl:grid-cols-12">
