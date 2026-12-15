@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { InvoicePaymentPanel } from "@/components/track/InvoicePaymentPanel";
-import { OrderHistoryLog } from "@/components/track/OrderHistoryLog";
 import { OrderJourneyStepper } from "@/components/track/OrderJourneyStepper";
 import { OrderShippingInfo } from "@/components/track/OrderShippingInfo";
 import { OrderStatusBadge } from "@/components/track/OrderStatusBadge";
@@ -576,9 +575,6 @@ export function OrderTrackingWorkspace() {
               <OrderShippingInfo order={activeOrder} />
             </div>
           </div>
-
-          {/* Riwayat Status & Transaksi */}
-          <OrderHistoryLog history={activeOrder.history} />
         </div>
       ) : null}
     </div>

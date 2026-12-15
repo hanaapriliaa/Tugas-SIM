@@ -336,6 +336,7 @@ export function InvoicePaymentPanel({
   errorMessage,
 }: InvoicePaymentPanelProps) {
   const [showRejectBox, setShowRejectBox] = useState(false);
+  const [showPaymentInfo, setShowPaymentInfo] = useState(false);
   const [rejectionReason, setRejectionReason] = useState("");
 
   const latestDp = getLatestPaymentByStage(order, "dp");
@@ -359,48 +360,107 @@ export function InvoicePaymentPanel({
 
   return (
     <section className="space-y-5 rounded-[1.75rem] border border-cocoa/14 bg-ivory p-6 sm:p-7">
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-cocoa/10 pb-5">
-        <div>
-          <p className="text-[0.625rem] font-semibold uppercase tracking-[0.22em] text-cocoa">
-            Penawaran & Tagihan Resmi
-          </p>
-          <h3 className="mt-1 font-[family-name:var(--font-display)] text-xl text-espresso sm:text-2xl">
-            Invoice & Pembayaran Dua Tahap
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-cocoa/10 pb-4">
+        <div className="flex items-center gap-2">
+          <h3 className="font-[family-name:var(--font-display)] text-xl text-espresso sm:text-2xl">
+            Invoice &amp; Pembayaran
           </h3>
-          <p className="mt-1 text-xs leading-relaxed text-muted">
-            Tahap 1: DP 50% biaya jahit sebelum produksi. Tahap 2: Pelunasan 50% sisa biaya jahit
-            (ditambah ongkir terpisah jika menggunakan pengiriman) setelah jahitan selesai.
-          </p>
+          <button
+            aria-expanded={showPaymentInfo}
+            aria-label="Info pembayaran dua tahap"
+            className="inline-flex min-h-[28px] items-center rounded-full border border-cocoa/20 px-2.5 py-0.5 text-[0.6875rem] font-medium text-cocoa hover:border-espresso hover:text-espresso"
+            onClick={() => setShowPaymentInfo((prev) => !prev)}
+            type="button"
+          >
+            Info
+          </button>
         </div>
 
-        <div className="flex flex-col items-end gap-2">
-          <div className="rounded-2xl border border-cocoa/14 bg-cream/65 px-4 py-3 text-right">
-            <p className="text-[0.625rem] font-semibold uppercase tracking-[0.16em] text-cocoa">
-              Harga Akhir Jahit
-            </p>
-            <p className="mt-1 font-[family-name:var(--font-display)] text-xl text-espresso">
-              {formatRupiah(order.invoice.tailoringFee)}
-            </p>
-            <p className="mt-0.5 text-[0.6875rem] text-muted">
-              {order.delivery.method === "pickup"
-                ? "Ambil di butik · Ongkir Rp 0"
-                : order.invoice.shippingFee !== null
-                  ? `Ongkir terpisah: ${formatRupiah(order.invoice.shippingFee)}`
-                  : "Ongkir ditetapkan terpisah oleh admin"}
-            </p>
-          </div>
-          {order.invoice.tailoringFee ? (
-            <button
-              className="no-print inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-cocoa/25 bg-ivory px-3.5 py-1.5 text-[0.6875rem] font-medium uppercase tracking-[0.12em] text-espresso transition-colors hover:border-espresso"
-              onClick={() => window.print()}
-              type="button"
-            >
-              <FileTextIcon className="h-3.5 w-3.5 text-cocoa" />
-              Cetak / Simpan PDF
-            </button>
-          ) : null}
-        </div>
+        {order.invoice.tailoringFee ? (
+          <button
+            className="no-print inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-cocoa/25 bg-ivory px-3.5 py-1.5 text-[0.6875rem] font-medium text-espresso transition-colors hover:border-espresso"
+            onClick={() => window.print()}
+            type="button"
+          >
+            <FileTextIcon className="h-3.5 w-3.5 text-cocoa" />
+            Cetak PDF
+          </button>
+        ) : null}
       </div>
+
+      {showPaymentInfo ? (
+        <p className="rounded-xl border border-cocoa/15 bg-cream/60 px-3.5 py-2.5 text-xs leading-relaxed text-espresso">
+          Tahap 1: DP 50% biaya jahit sebelum produksi. Tahap 2: Pelunasan 50% sisa biaya jahit
+          (ditambah ongkir terpisah jika menggunakan pengiriman) setelah jahitan selesai.
+        </p>
+      ) : null}
+
+      {order.invoice.tailoringFee !== null ? (
+        <dl className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          {(() => {
+            const dpPayment = order.payments.find((p) => p.stage === "dp");
+            const settlementPayment = order.payments.find((p) => p.stage === "pelunasan");
+            const dpPaid = dpPayment?.verificationStatus === "terverifikasi";
+            const settlementPaid = settlementPayment?.verificationStatus === "terverifikasi";
+            const shippingFee = order.delivery.method === "pickup" ? 0 : (order.invoice.shippingFee ?? 0);
+            const totalAmount =
+              order.invoice.tailoringFee +
+              (order.delivery.method === "pickup" ? 0 : (order.invoice.shippingFee ?? 0));
+
+            const items = [
+              {
+                label: "DP 50%",
+                value: formatRupiah(order.invoice.dpAmount ?? Math.round(order.invoice.tailoringFee / 2)),
+                paid: dpPaid,
+              },
+              {
+                label: "Pelunasan",
+                value: formatRupiah(
+                  order.invoice.settlementTailoringAmount ??
+                    order.invoice.tailoringFee - (order.invoice.dpAmount ?? Math.round(order.invoice.tailoringFee / 2))
+                ),
+                paid: settlementPaid,
+              },
+              {
+                label: "Ongkir",
+                value:
+                  order.delivery.method === "pickup"
+                    ? "Rp 0"
+                    : order.invoice.shippingFee !== null
+                      ? formatRupiah(shippingFee)
+                      : "Menunggu",
+                paid: order.delivery.method === "pickup" || settlementPaid,
+              },
+              {
+                label: "Total",
+                value: formatRupiah(totalAmount),
+                paid: dpPaid && settlementPaid,
+              },
+            ];
+
+            return items.map((item) => (
+              <div
+                className="rounded-2xl border border-cocoa/12 bg-cream/45 px-3 py-2.5"
+                key={item.label}
+              >
+                <div className="flex items-center justify-between gap-1.5">
+                  <dt className="text-[0.6875rem] text-muted">{item.label}</dt>
+                  <span
+                    className={`rounded-full border px-1.5 py-0.5 text-[0.625rem] font-semibold ${
+                      item.paid
+                        ? "border-status-success-border bg-status-success-bg text-status-success-text"
+                        : "border-status-warning-border bg-status-warning-bg text-status-warning-text"
+                    }`}
+                  >
+                    {item.paid ? "Lunas" : "Belum Bayar"}
+                  </span>
+                </div>
+                <dd className="mt-1 text-sm font-semibold text-espresso">{item.value}</dd>
+              </div>
+            ));
+          })()}
+        </dl>
+      ) : null}
 
       {feedbackMessage ? (
         <StatusMessage variant="success">{feedbackMessage}</StatusMessage>
@@ -412,14 +472,9 @@ export function InvoicePaymentPanel({
 
       {/* Status 0: Belum ada penawaran dari admin */}
       {order.invoice.quoteStatus === "belum_dikirim" ? (
-        <div className="rounded-2xl border border-cocoa/14 bg-cream/55 p-5 text-sm leading-relaxed text-muted">
-          <p className="font-medium text-espresso">Menunggu penawaran harga akhir dari admin</p>
-          <p className="mt-1.5 text-xs">
-            Tim Celmira Tailor sedang memeriksa detail kain, kerumitan model, dan ukuran Anda.
-            Setelah harga akhir ditetapkan, Anda dapat menyetujui atau menolak penawaran langsung
-            dari halaman ini.
-          </p>
-        </div>
+        <p className="rounded-2xl border border-cocoa/14 bg-cream/55 px-4 py-3 text-sm font-medium text-espresso">
+          Menunggu harga dari admin
+        </p>
       ) : null}
 
       {/* Status 1: Penawaran dikirim — Menunggu persetujuan pelanggan */}
