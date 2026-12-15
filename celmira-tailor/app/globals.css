@@ -27,15 +27,15 @@
 }
 
 @theme {
-  --color-ivory: #fbf7f2;
-  --color-cream: #f5ece3;
-  --color-sand: #eaded3;
-  --color-blush: #d9bdb2;
-  --color-rose: #c19a90;
-  --color-cocoa: #704f46;
-  --color-espresso: #3b2b25;
-  --color-ink: #2b211d;
-  --color-muted: #7d6a62;
+  --color-ivory: #faf8f7;
+  --color-cream: #f3f2f1;
+  --color-sand: #e8e4e2;
+  --color-blush: #e8d5d7;
+  --color-rose: #b9777c;
+  --color-cocoa: #8f5164;
+  --color-espresso: #5c3a2e;
+  --color-ink: #3a3a3a;
+  --color-muted: #7a7472;
 
   /* Token warna pesan status semantik (kontras >= 7:1 WCAG AAA) */
   --color-status-error-bg: #fef2f2;

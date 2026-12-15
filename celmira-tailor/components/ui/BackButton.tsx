@@ -67,7 +67,7 @@ export function BackButton({
   return (
     <button
       aria-label="Kembali ke halaman sebelumnya"
-      className={`inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-cocoa/20 bg-ivory text-espresso transition-colors duration-200 hover:border-espresso hover:bg-cream/65 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cocoa ${className}`}
+      className={`inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink transition-colors duration-200 hover:bg-cream focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cocoa ${className}`}
       onClick={handleClick}
       title="Kembali"
       type="button"
@@ -96,7 +96,7 @@ export function CustomerDesktopBackBar() {
   if (pathname === "/") return null;
 
   return (
-    <div className="no-print hidden border-b border-cocoa/8 bg-ivory/75 lg:block">
+    <div className="no-print hidden border-b border-sand bg-white/95 lg:block">
       <div className="shell py-3">
         <BackButton fallbackHref="/" />
       </div>

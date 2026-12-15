@@ -78,11 +78,11 @@ export function MobileNavigation({ isOpen, onClose, returnFocusRef }: MobileNavi
         }`}
         role="dialog"
       >
-        <div className="flex items-center justify-between border-b border-cocoa/10 px-4 py-3.5 pt-[max(0.875rem,env(safe-area-inset-top))]">
+        <div className="flex items-center justify-between border-b border-sand bg-white px-4 py-3.5 pt-[max(0.875rem,env(safe-area-inset-top))]">
           <SiteBrandMark />
           <button
             aria-label="Tutup menu navigasi"
-            className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-cocoa/20 text-espresso transition-colors hover:border-espresso"
+            className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink transition-colors hover:bg-cream"
             onClick={onClose}
             ref={closeButtonRef}
             type="button"
