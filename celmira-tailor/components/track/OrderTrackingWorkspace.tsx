@@ -3,22 +3,21 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { CollapsibleDetail } from "@/components/track/CollapsibleDetail";
 import { InvoicePaymentPanel } from "@/components/track/InvoicePaymentPanel";
 import { OrderHistoryLog } from "@/components/track/OrderHistoryLog";
 import { OrderJourneyStepper } from "@/components/track/OrderJourneyStepper";
 import { OrderShippingInfo } from "@/components/track/OrderShippingInfo";
 import { OrderStatusBadge } from "@/components/track/OrderStatusBadge";
+import { OrderHelpLink } from "@/components/track/OrderHelpLink";
 import { OrderSummaryCard } from "@/components/track/OrderSummaryCard";
-import { OrderTimeline } from "@/components/track/OrderTimeline";
 import { StatusBadge } from "@/components/track/StatusBadge";
 import { buttonClass } from "@/components/ui/ButtonLink";
 import { StatusMessage } from "@/components/ui/StatusMessage";
 import {
   ArrowRight,
   ChatIcon,
-  LockIcon,
   SearchIcon,
+  LockIcon,
   ShieldIcon,
 } from "@/components/ui/icons";
 import { buildChatHref } from "@/lib/chat";
@@ -63,8 +62,6 @@ export function OrderTrackingWorkspace() {
     createDefaultAdminPaymentConfig
   );
   const [hydrated, setHydrated] = useState(false);
-  const [isMeasurementOpen, setIsMeasurementOpen] = useState(false);
-  const [isReferenceOpen, setIsReferenceOpen] = useState(false);
   const [isMoreActionsOpen, setIsMoreActionsOpen] = useState(false);
   const [accountPhone, setAccountPhone] = useState<string | null>(null);
 
@@ -485,157 +482,32 @@ export function OrderTrackingWorkspace() {
             <OrderJourneyStepper order={activeOrder} />
           </section>
 
-          {/* 2. Ringkasan pesanan (1 kartu ringkas) */}
+          {/* 2. Kartu gabungan Pesanan Kamu + link bantuan */}
           <OrderSummaryCard order={activeOrder} />
+          <OrderHelpLink
+            categoryId={activeOrder.categoryId}
+            orderCode={activeOrder.orderCode}
+          />
 
-          {/* 3. Ukuran Pesanan (collapsed by default) */}
-          <CollapsibleDetail
-            id={`order-measurements-${activeOrder.id}`}
-            isOpen={isMeasurementOpen}
-            onToggle={() => setIsMeasurementOpen((prev) => !prev)}
-            summary={
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-semibold text-espresso">
-                  Ukuran Pesanan
-                </span>
-                <span className="inline-flex items-center gap-1 rounded-full border border-cocoa/15 bg-cream px-2 py-0.5 text-[0.6875rem] font-medium text-cocoa">
-                  <LockIcon className="h-3 w-3" />
-                  Terkunci
-                </span>
-                {activeOrder.measurements.templateId ? (
-                  <span className="text-xs text-muted">
-                    {getMeasurementTemplateById(activeOrder.measurements.templateId).shortLabel}
-                  </span>
-                ) : null}
-              </div>
-            }
-            title="Ukuran Pesanan"
-          >
-            {activeOrder.measurements.mode === "sample_garment" ? (
-              <p className="text-espresso">
-                {activeOrder.measurements.sampleGarmentNote || "Replikasi baju contoh."}
-              </p>
-            ) : (
-              <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-                {(
-                  [
-                    ["Lingkar badan", activeOrder.measurements.values.bust],
-                    ["Lingkar pinggang", activeOrder.measurements.values.waist],
-                    ["Lingkar panggul", activeOrder.measurements.values.hip],
-                    ["Lebar bahu", activeOrder.measurements.values.shoulderWidth],
-                    ["Panjang lengan", activeOrder.measurements.values.sleeveLength],
-                    ["Panjang busana", activeOrder.measurements.values.garmentLength],
-                    ["Lingkar leher", activeOrder.measurements.values.neckCircumference],
-                    ...(activeOrder.measurements.templateId &&
-                    activeOrder.measurements.extraValues
-                      ? getMeasurementTemplateById(activeOrder.measurements.templateId)
-                          .fields.filter((f) => f.storageTarget === "extra")
-                          .map((f): [string, string] => [
-                            f.shortLabel,
-                            activeOrder.measurements.extraValues?.[f.key] ?? "",
-                          ])
-                      : []),
-                  ] as Array<[string, string]>
-                )
-                  .filter(([, val]) => val.trim().length > 0)
-                  .map(([label, val]) => (
-                    <div
-                      className="rounded-xl border border-cocoa/10 bg-cream/40 px-2.5 py-2"
-                      key={label}
-                    >
-                      <dt className="text-[0.6875rem] text-muted">{label}</dt>
-                      <dd className="mt-0.5 font-semibold text-espresso">{val} cm</dd>
-                    </div>
-                  ))}
-              </dl>
-            )}
-          </CollapsibleDetail>
-
-          {/* 4. Referensi desain (disembunyikan sepenuhnya jika 0 file) */}
-          {activeOrder.attachments.length > 0 ? (
-            <CollapsibleDetail
-              id={`order-references-${activeOrder.id}`}
-              isOpen={isReferenceOpen}
-              onToggle={() => setIsReferenceOpen((prev) => !prev)}
-              summary={
-                <div className="flex items-center gap-3">
-                  {(() => {
-                    const firstImg = activeOrder.attachments.find(
-                      (att) => att.kind === "image" && (att.url || att.previewDataUrl)
-                    );
-                    const thumb = firstImg?.url ?? firstImg?.previewDataUrl;
-                    return thumb ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        alt={firstImg?.name ?? "Referensi"}
-                        className="h-8 w-8 shrink-0 rounded-lg border border-cocoa/15 object-cover"
-                        src={thumb}
-                      />
-                    ) : null;
-                  })()}
-                  <span className="text-sm font-semibold text-espresso">
-                    Referensi ({activeOrder.attachments.length})
-                  </span>
-                </div>
-              }
-              title={`Referensi (${activeOrder.attachments.length})`}
-            >
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-                {activeOrder.attachments.map((att) => {
-                  const src = att.url ?? att.previewDataUrl;
-                  return (
-                    <a
-                      className="flex items-center gap-2 rounded-xl border border-cocoa/15 bg-cream/40 p-2 text-espresso transition-colors hover:border-espresso"
-                      href={src || "#"}
-                      key={att.id}
-                      rel="noreferrer"
-                      target="_blank"
-                    >
-                      {att.kind === "image" && src ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          alt={att.name}
-                          className="h-10 w-10 shrink-0 rounded-lg object-cover"
-                          src={src}
-                        />
-                      ) : null}
-                      <span className="min-w-0 truncate font-medium">{att.name}</span>
-                    </a>
-                  );
-                })}
-              </div>
-            </CollapsibleDetail>
-          ) : null}
-
-          {/* 5. Rincian status (timeline vertikal 10 tahap produksi, collapsed) */}
-          <OrderTimeline order={activeOrder} />
-
-          {/* 6. Aksi utama (sticky di mobile) + menu titik tiga */}
+          {/* 3. Aksi utama (sticky di mobile) hanya jika ada aksi nyata */}
           {(() => {
             const presentation = getOrderStatusPresentation(activeOrder.status);
             const primaryAction = presentation.primaryAction;
+            if (!primaryAction) return null;
+
             return (
               <div className="fixed inset-x-0 bottom-0 z-30 border-t border-cocoa/15 bg-ivory/95 py-3 pl-4 pr-20 backdrop-blur-sm lg:static lg:rounded-2xl lg:border lg:bg-ivory lg:px-5 lg:py-3.5">
                 <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
-                  {primaryAction ? (
-                    <button
-                      className={`${buttonClass("solid")} min-h-[44px] flex-1 justify-center lg:flex-none`}
-                      onClick={() => {
-                        const target = document.getElementById(primaryAction.targetId);
-                        target?.scrollIntoView({ behavior: "smooth", block: "start" });
-                      }}
-                      type="button"
-                    >
-                      {primaryAction.label}
-                    </button>
-                  ) : (
-                    <Link
-                      className={`${buttonClass("solid")} min-h-[44px] flex-1 justify-center lg:flex-none`}
-                      href="/orders"
-                    >
-                      Buat Pesanan Baru
-                    </Link>
-                  )}
+                  <button
+                    className={`${buttonClass("solid")} min-h-[44px] flex-1 justify-center lg:flex-none`}
+                    onClick={() => {
+                      const target = document.getElementById(primaryAction.targetId);
+                      target?.scrollIntoView({ behavior: "smooth", block: "start" });
+                    }}
+                    type="button"
+                  >
+                    {primaryAction.label}
+                  </button>
 
                   <div className="relative">
                     <button
