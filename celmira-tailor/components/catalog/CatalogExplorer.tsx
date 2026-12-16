@@ -110,7 +110,7 @@ export function CatalogExplorer() {
 
           <nav aria-label="Navigasi bagian halaman" className="flex items-center gap-5 text-xs">
             <button
-              className={`min-h-[36px] border-b-2 pb-1 tracking-[0.12em] uppercase transition-colors hover:translate-y-0! hover:shadow-none! motion-reduce:transition-none ${
+              className={`border-b-2 py-0.5 tracking-[0.12em] uppercase transition-colors hover:translate-y-0! hover:shadow-none! motion-reduce:transition-none ${
                 activeAnchor === "katalog"
                   ? "border-cocoa font-semibold text-espresso"
                   : "border-transparent text-muted hover:text-espresso"
@@ -124,7 +124,7 @@ export function CatalogExplorer() {
               /
             </span>
             <button
-              className={`min-h-[36px] border-b-2 pb-1 tracking-[0.12em] uppercase transition-colors hover:translate-y-0! hover:shadow-none! motion-reduce:transition-none ${
+              className={`border-b-2 py-0.5 tracking-[0.12em] uppercase transition-colors hover:translate-y-0! hover:shadow-none! motion-reduce:transition-none ${
                 activeAnchor === "portofolio"
                   ? "border-cocoa font-semibold text-espresso"
                   : "border-transparent text-muted hover:text-espresso"
