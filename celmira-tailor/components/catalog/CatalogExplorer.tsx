@@ -1,222 +1,326 @@
 "use client";
 
-import { useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
-import { celmiraDesignReferences, getCategoryById } from "@/lib/booking-options";
-import {
-  buildCatalogOrderHref,
-  catalogFilterOptions,
-  catalogMaterialNotes,
-  countCatalogReferencesByCategory,
-  filterCatalogReferences,
-  type CatalogFilter,
-} from "@/lib/catalog";
+import { useEffect, useRef, useState } from "react";
+import { PortfolioLightbox } from "@/components/catalog/PortfolioLightbox";
+import { buttonClass } from "@/components/ui/ButtonLink";
 import { ArrowRight } from "@/components/ui/icons";
-import { SectionHeading } from "@/components/ui/SectionHeading";
-import type { CelmiraDesignReference } from "@/lib/types/tailor";
-
-const smallPrimary =
-  "inline-flex items-center justify-center gap-1.5 rounded-full bg-espresso px-4 py-2 text-[0.625rem] font-medium uppercase tracking-[0.12em] text-ivory transition-colors hover:bg-cocoa";
-
-function CatalogReferenceCard({ reference }: { reference: CelmiraDesignReference }) {
-  const category = getCategoryById(reference.categoryId);
-
-  return (
-    <article className="flex flex-col overflow-hidden rounded-[1.5rem] border border-cocoa/15 bg-ivory transition-colors duration-500 hover:border-cocoa/30">
-      <div className="relative aspect-[4/3] overflow-hidden bg-sand/40">
-        {reference.imageSrc ? (
-          <Image
-            alt={reference.imageAlt ?? reference.title}
-            className="h-full w-full object-cover transition-transform duration-[900ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-[1.02]"
-            height={480}
-            sizes="(min-width: 1024px) 30vw, (min-width: 640px) 45vw, 92vw"
-            src={reference.imageSrc}
-            width={640}
-          />
-        ) : (
-          <div className="flex h-full w-full flex-col justify-between bg-gradient-to-br from-cream to-sand/70 p-5">
-            <span className="font-[family-name:var(--font-display)] text-[2.75rem] leading-none text-cocoa/30">
-              {category?.index ?? "—"}
-            </span>
-            <div>
-              <p className="text-[0.625rem] font-semibold uppercase tracking-[0.2em] text-cocoa/70">
-                {category?.name ?? "Kategori"}
-              </p>
-              <p className="mt-1 font-[family-name:var(--font-display)] text-xl leading-snug text-espresso">
-                {reference.title}
-              </p>
-            </div>
-          </div>
-        )}
-
-        <span className="absolute left-4 top-4 rounded-full bg-ivory/90 px-3 py-1 text-[0.5625rem] font-medium uppercase tracking-[0.14em] text-cocoa shadow-sm">
-          {category?.index} · {category?.name}
-        </span>
-      </div>
-
-      <div className="flex flex-1 flex-col gap-3 p-5">
-        <div>
-          <h2 className="font-[family-name:var(--font-display)] text-xl leading-snug text-espresso">
-            {reference.title}
-          </h2>
-          <p className="mt-1.5 text-[0.8125rem] leading-[1.7] text-muted">
-            {reference.description}
-          </p>
-        </div>
-
-        <dl className="grid gap-2 text-xs">
-          <div className="flex items-baseline justify-between gap-3 border-t border-cocoa/10 pt-2">
-            <dt className="uppercase tracking-[0.12em] text-muted">Bahan</dt>
-            <dd className="text-right font-medium text-espresso">{reference.defaults.fabric}</dd>
-          </div>
-          <div className="flex items-baseline justify-between gap-3 border-t border-cocoa/10 pt-2">
-            <dt className="uppercase tracking-[0.12em] text-muted">Warna</dt>
-            <dd className="flex items-center gap-2 text-right font-medium text-espresso">
-              <span
-                aria-hidden="true"
-                className="h-3 w-3 rounded-full border border-cocoa/20"
-                style={{ backgroundColor: reference.defaults.colorHex }}
-              />
-              {reference.defaults.colorName}
-            </dd>
-          </div>
-          <div className="flex items-baseline justify-between gap-3 border-t border-cocoa/10 pt-2">
-            <dt className="uppercase tracking-[0.12em] text-muted">Kerah</dt>
-            <dd className="text-right font-medium text-espresso">{reference.defaults.collarStyle}</dd>
-          </div>
-        </dl>
-
-        <div className="mt-auto flex flex-wrap gap-2 pt-2">
-          <Link
-            className={smallPrimary}
-            href={buildCatalogOrderHref(reference.categoryId, reference.id)}
-          >
-            Pesan model ini
-          </Link>
-        </div>
-
-        <p className="text-[0.625rem] leading-relaxed text-muted/80">{reference.sourceNote}</p>
-      </div>
-    </article>
-  );
-}
+import {
+  buildWhatsAppUrl,
+  CATALOG_CLOSING_CTA,
+  CATALOG_HERO_COPY,
+  CATALOG_ORDER_TYPES,
+  PORTFOLIO_PHOTOS,
+  PORTFOLIO_SECTION_COPY,
+} from "@/lib/catalog-content";
 
 export function CatalogExplorer() {
-  const [activeFilter, setActiveFilter] = useState<CatalogFilter>("all");
-  const references = filterCatalogReferences(activeFilter);
+  const [officialWhatsapp, setOfficialWhatsapp] = useState<string | null>(null);
+  const [activeAnchor, setActiveAnchor] = useState<"katalog" | "portofolio">("katalog");
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const lastTriggerRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadContact() {
+      try {
+        const res = await fetch("/api/site/contact-info");
+        if (!res.ok) return;
+        const data = (await res.json()) as { officialWhatsappNumber?: string | null };
+        if (!cancelled) {
+          setOfficialWhatsapp(data.officialWhatsappNumber ?? null);
+        }
+      } catch {
+        // Biarkan kosong jika gagal memuat
+      }
+    }
+    void loadContact();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const konsultasiUrl = buildWhatsAppUrl(
+    officialWhatsapp,
+    "Halo Celmira Boutique, saya ingin berkonsultasi mengenai jasa jahit custom."
+  );
+  const kebayaUrl = buildWhatsAppUrl(
+    officialWhatsapp,
+    "Halo Celmira Boutique, saya ingin berkonsultasi mengenai kebaya brokat custom."
+  );
+  const adminUrl = buildWhatsAppUrl(
+    officialWhatsapp,
+    "Halo Admin Celmira Boutique, saya punya model busana yang ingin dibuat."
+  );
+
+  const latestPhotos = PORTFOLIO_PHOTOS.filter((p) => p.group === "terbaru");
+  const otherPhotos = PORTFOLIO_PHOTOS.filter((p) => p.group === "lainnya");
+
+  function scrollToSection(id: "katalog" | "portofolio") {
+    setActiveAnchor(id);
+    const el = document.getElementById(id);
+    if (!el) return;
+    const reduced =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+  }
 
   return (
-    <div>
-      <section className="shell pb-8 pt-12 sm:pt-16">
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-          <div className="flex max-w-2xl flex-col gap-3">
-            <p className="eyebrow">Katalog Jahit</p>
-            <h1 className="text-balance text-[2.2rem] leading-[1.1] text-espresso sm:text-[2.9rem]">
-              Temukan Inspirasi Busana yang Sesuai dengan Keinginanmu.
-            </h1>
-            <p className="max-w-xl text-pretty text-sm leading-relaxed text-muted sm:text-[0.95rem]">
-              Jelajahi berbagai pilihan model busana dari Celmira Boutique sebagai inspirasi untuk
-              pesananmu. Temukan model yang kamu sukai, lalu konsultasikan detail, bahan, dan ukuran
-              agar dapat disesuaikan dengan kebutuhanmu.
-            </p>
-          </div>
-
-          <div className="flex items-center">
-            <Link
-              className="group inline-flex w-fit shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-cocoa/25 bg-ivory px-5 py-2.5 text-[0.6875rem] font-medium uppercase tracking-[0.14em] text-espresso transition-all duration-200 hover:border-espresso hover:bg-espresso hover:text-ivory active:scale-[0.97]"
-              href="/cara-pemesanan"
+    <div className="mx-auto max-w-[1200px] px-5 py-12 sm:px-8 lg:py-16">
+      {/* 1. Hero ringkas */}
+      <section className="max-w-3xl">
+        <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.22em] text-cocoa">
+          {CATALOG_HERO_COPY.eyebrow}
+        </p>
+        <h1 className="mt-3 font-[family-name:var(--font-display)] text-3xl leading-tight text-espresso sm:text-4xl lg:text-[2.75rem]">
+          {CATALOG_HERO_COPY.title}
+        </h1>
+        <p className="mt-4 text-sm leading-relaxed text-muted sm:text-base">
+          {CATALOG_HERO_COPY.intro}
+        </p>
+        <div className="mt-7 flex flex-wrap items-center gap-3">
+          <Link className={buttonClass("solid")} href="/orders">
+            Mulai Pesanan
+          </Link>
+          {konsultasiUrl ? (
+            <a
+              className={buttonClass("outline")}
+              href={konsultasiUrl}
+              rel="noreferrer"
+              target="_blank"
             >
-              CARA PEMESANAN
-              <ArrowRight className="h-3.5 w-3.5 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5" />
-            </Link>
-          </div>
+              Konsultasi Jasa Jahit
+            </a>
+          ) : null}
         </div>
       </section>
 
-      <div className="shell">
-        <div className="flex flex-col gap-3 border-y border-cocoa/12 py-4">
-          <div aria-label="Filter kategori katalog" className="flex flex-wrap gap-2" role="group">
-            {catalogFilterOptions.map((option) => {
-              const active = activeFilter === option.id;
-              const count =
-                option.id === "all"
-                  ? celmiraDesignReferences.length
-                  : countCatalogReferencesByCategory(option.id);
+      {/* 2. Dua tautan anchor kecil */}
+      <nav
+        aria-label="Navigasi bagian halaman"
+        className="mt-10 flex items-center gap-6 border-b border-sand pb-3 text-sm"
+      >
+        <button
+          className={`min-h-[44px] border-b-2 pb-1 font-medium transition-colors motion-reduce:transition-none ${
+            activeAnchor === "katalog"
+              ? "border-cocoa text-espresso"
+              : "border-transparent text-muted hover:text-espresso"
+          }`}
+          onClick={() => scrollToSection("katalog")}
+          type="button"
+        >
+          Katalog
+        </button>
+        <button
+          className={`min-h-[44px] border-b-2 pb-1 font-medium transition-colors motion-reduce:transition-none ${
+            activeAnchor === "portofolio"
+              ? "border-cocoa text-espresso"
+              : "border-transparent text-muted hover:text-espresso"
+          }`}
+          onClick={() => scrollToSection("portofolio")}
+          type="button"
+        >
+          Portofolio
+        </button>
+      </nav>
 
-              return (
-                <button
-                  aria-pressed={active}
-                  className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs transition-colors duration-300 ${
-                    active
-                      ? "border-cocoa bg-cocoa text-ivory"
-                      : "border-cocoa/20 text-muted hover:border-cocoa/45 hover:text-espresso"
-                  }`}
-                  key={option.id}
-                  onClick={() => setActiveFilter(option.id)}
-                  type="button"
-                >
-                  <span className={`text-[0.5625rem] tracking-[0.16em] ${active ? "text-ivory/60" : "text-cocoa/50"}`}>
-                    {option.index}
-                  </span>
-                  {option.label}
-                  <span
-                    className={`rounded-full px-1.5 py-0.5 text-[0.5625rem] ${
-                      active ? "bg-ivory/15 text-ivory" : "bg-cocoa/8 text-cocoa/70"
-                    }`}
-                  >
-                    {count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          <p aria-live="polite" className="text-[0.6875rem] uppercase tracking-[0.14em] text-muted">
-            Menampilkan {references.length} acuan model
-            {activeFilter === "all"
-              ? ""
-              : ` · ${catalogFilterOptions.find((option) => option.id === activeFilter)?.label}`}
+      {/* 3. KATALOG (Jenis pesanan) */}
+      <section className="scroll-mt-24 py-16 lg:py-24" id="katalog">
+        <div className="max-w-2xl">
+          <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.22em] text-cocoa">
+            Katalog
           </p>
+          <h2 className="mt-2 font-[family-name:var(--font-display)] text-2xl text-espresso sm:text-3xl">
+            Jenis pesanan
+          </h2>
         </div>
 
-        <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {references.map((reference) => (
-            <CatalogReferenceCard key={reference.id} reference={reference} />
-          ))}
-        </div>
-
-        <p className="mt-6 max-w-2xl text-xs leading-relaxed text-muted/90">
-          Katalog ini memuat acuan model untuk layanan jahit custom, bukan katalog produk jadi.
-          Ketersediaan bahan, detail akhir, harga, dan estimasi pengerjaan ditentukan setelah
-          konsultasi dengan tim Celmira.
-        </p>
-      </div>
-
-      <section aria-labelledby="material-notes-title" className="shell pb-20 pt-16 sm:pb-24 sm:pt-20">
-        <SectionHeading
-          description="Setiap bahan memiliki karakteristik yang berbeda. Temukan pilihan bahan yang sesuai dengan model busana, kebutuhan, dan kenyamanan yang kamu inginkan."
-          eyebrow="Panduan Bahan"
-          title={<span id="material-notes-title">Nyaman Dimulai dari Pilihan Bahan yang Tepat.</span>}
-        />
-
-        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {catalogMaterialNotes.map((note) => (
+        <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+          {CATALOG_ORDER_TYPES.map((item) => (
             <article
-              className="flex flex-col gap-3 rounded-[1.5rem] border border-cocoa/12 bg-cream/40 p-5"
-              key={note.material}
+              className="group flex flex-col justify-between rounded-xl border border-sand bg-white p-6 transition-colors hover:border-cocoa/45 motion-reduce:transition-none sm:p-7"
+              key={item.number}
             >
-              <h3 className="font-[family-name:var(--font-display)] text-lg leading-snug text-espresso">
-                {note.material}
-              </h3>
-              <p className="text-[0.8125rem] leading-[1.75] text-muted">{note.description}</p>
-              <p className="mt-auto border-t border-cocoa/10 pt-3 text-[0.625rem] uppercase tracking-[0.12em] text-cocoa/70">
-                {note.recommendedFor}
-              </p>
+              <div>
+                <span className="font-mono text-xs font-semibold tracking-[0.14em] text-cocoa">
+                  {item.number}
+                </span>
+                <h3 className="mt-2 font-[family-name:var(--font-display)] text-xl text-espresso">
+                  {item.displayName}
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-muted">
+                  {item.description}
+                </p>
+              </div>
+
+              <div className="mt-5 border-t border-sand/80 pt-4">
+                <Link
+                  className="inline-flex min-h-[44px] items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-cocoa transition-colors group-hover:text-espresso"
+                  href={item.orderHref}
+                >
+                  <span>Pesan</span>
+                  <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" />
+                </Link>
+              </div>
             </article>
           ))}
         </div>
       </section>
+
+      {/* 4. PORTOFOLIO (Sebagian hasil jahitan kami) */}
+      <section
+        className="scroll-mt-24 border-t border-sand py-16 lg:py-24"
+        id="portofolio"
+      >
+        <div className="max-w-2xl">
+          <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.22em] text-cocoa">
+            Portofolio
+          </p>
+          <h2 className="mt-2 font-[family-name:var(--font-display)] text-2xl text-espresso sm:text-3xl">
+            {PORTFOLIO_SECTION_COPY.title}
+          </h2>
+          <p className="mt-3 text-sm leading-relaxed text-muted sm:text-base">
+            {PORTFOLIO_SECTION_COPY.intro}
+          </p>
+        </div>
+
+        {/* 4b. Karya terbaru: Kebaya Brokat */}
+        <div className="mt-12">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="max-w-xl">
+              <h3 className="font-[family-name:var(--font-display)] text-xl text-espresso sm:text-2xl">
+                {PORTFOLIO_SECTION_COPY.latestTitle}
+              </h3>
+              <p className="mt-1.5 text-sm text-muted">
+                {PORTFOLIO_SECTION_COPY.latestIntro}
+              </p>
+            </div>
+            {kebayaUrl ? (
+              <a
+                className={buttonClass("outline")}
+                href={kebayaUrl}
+                rel="noreferrer"
+                target="_blank"
+              >
+                Konsultasi Kebaya
+              </a>
+            ) : null}
+          </div>
+
+          <div className="mt-6 grid gap-6 md:grid-cols-2">
+            {latestPhotos.map((photo) => {
+              const globalIdx = PORTFOLIO_PHOTOS.findIndex((p) => p.id === photo.id);
+              return (
+                <figure className="space-y-3" key={photo.id}>
+                  <button
+                    aria-label={`Buka pratinjau ${photo.alt}`}
+                    className="group block w-full overflow-hidden rounded-2xl border border-sand bg-cream text-left"
+                    onClick={(e) => {
+                      lastTriggerRef.current = e.currentTarget;
+                      setLightboxIndex(globalIdx);
+                    }}
+                    type="button"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      alt={photo.alt}
+                      className="aspect-[3/4] w-full object-cover transition-transform duration-300 group-hover:scale-[1.02] motion-reduce:transition-none"
+                      decoding="async"
+                      height={1600}
+                      loading="lazy"
+                      src={photo.src}
+                      width={1200}
+                    />
+                  </button>
+                  {photo.caption ? (
+                    <figcaption className="text-xs leading-relaxed text-muted">
+                      {photo.caption}
+                    </figcaption>
+                  ) : null}
+                </figure>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* 4c. Karya lainnya: 9 foto tanpa keterangan */}
+        <div className="mt-16">
+          <h3 className="font-[family-name:var(--font-display)] text-xl text-espresso sm:text-2xl">
+            {PORTFOLIO_SECTION_COPY.othersTitle}
+          </h3>
+
+          <div className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-3 lg:gap-6">
+            {otherPhotos.map((photo) => {
+              const globalIdx = PORTFOLIO_PHOTOS.findIndex((p) => p.id === photo.id);
+              return (
+                <button
+                  aria-label={`Buka pratinjau ${photo.alt}`}
+                  className="group block w-full overflow-hidden rounded-2xl border border-sand bg-cream"
+                  key={photo.id}
+                  onClick={(e) => {
+                    lastTriggerRef.current = e.currentTarget;
+                    setLightboxIndex(globalIdx);
+                  }}
+                  type="button"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    alt={photo.alt}
+                    className="aspect-[3/4] w-full object-cover transition-transform duration-300 group-hover:scale-[1.02] motion-reduce:transition-none"
+                    decoding="async"
+                    height={1600}
+                    loading="lazy"
+                    src={photo.src}
+                    width={1200}
+                  />
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <p className="mt-10 max-w-2xl text-sm leading-relaxed text-muted">
+          {PORTFOLIO_SECTION_COPY.closingNote}
+        </p>
+      </section>
+
+      {/* 5. Penutup ajakan */}
+      <section className="border-t border-sand py-16 lg:py-20">
+        <div className="max-w-2xl">
+          <h2 className="font-[family-name:var(--font-display)] text-2xl text-espresso sm:text-3xl">
+            {CATALOG_CLOSING_CTA.title}
+          </h2>
+          <p className="mt-3 text-sm leading-relaxed text-muted sm:text-base">
+            {CATALOG_CLOSING_CTA.description}
+          </p>
+          <div className="mt-7 flex flex-wrap items-center gap-3">
+            <Link className={buttonClass("solid")} href="/orders">
+              Mulai Pesanan
+            </Link>
+            {adminUrl ? (
+              <a
+                className={buttonClass("outline")}
+                href={adminUrl}
+                rel="noreferrer"
+                target="_blank"
+              >
+                Hubungi Admin
+              </a>
+            ) : null}
+          </div>
+        </div>
+      </section>
+
+      <PortfolioLightbox
+        activeIndex={lightboxIndex}
+        onChangeIndex={setLightboxIndex}
+        onClose={() => {
+          setLightboxIndex(null);
+          lastTriggerRef.current?.focus();
+        }}
+        photos={PORTFOLIO_PHOTOS}
+      />
     </div>
   );
 }
