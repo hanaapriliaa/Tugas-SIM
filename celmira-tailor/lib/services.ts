@@ -13,49 +13,57 @@ export const serviceCategories: ServiceCategory[] = [
   {
     index: "01",
     name: "Kebaya",
-    description: "Brokat, lace, dan detail bordir untuk acara yang istimewa.",
+    description:
+      "Kebaya custom dengan pilihan bahan, termasuk brokat, serta model dan detail yang dapat disesuaikan dengan kebutuhan acara.",
     detail: "Kartini, modern, maupun potongan klasik",
   },
   {
     index: "02",
     name: "Gamis",
-    description: "Potongan longgar yang nyaman, dari bahan harian hingga pesta.",
+    description:
+      "Pengerjaan gamis untuk kebutuhan sehari-hari maupun acara khusus, dengan model dan ukuran yang dapat disesuaikan.",
     detail: "Harian, syar'i, dan model pesta",
   },
   {
     index: "03",
-    name: "Kemeja",
-    description: "Kerah, manset, dan ukuran yang presisi untuk pemakaian formal.",
+    name: "Kemeja Pria",
+    description:
+      "Pembuatan kemeja pria dengan ukuran dan model yang dapat disesuaikan dengan kebutuhan.",
     detail: "Formal, kerja, dan kasual",
   },
   {
     index: "04",
     name: "Blazer",
-    description: "Struktur rapi untuk kerja, wisuda, dan acara resmi.",
+    description:
+      "Pembuatan blazer untuk kebutuhan formal maupun acara tertentu, dengan model yang dapat dikonsultasikan.",
     detail: "Wanita dan pria",
   },
   {
     index: "05",
     name: "Mukena",
-    description: "Bahan yang adem dengan finishing nyaman untuk beribadah.",
+    description:
+      "Custom mukena dengan pilihan ukuran, bahan, dan detail yang dapat disesuaikan dengan kebutuhan.",
     detail: "Harian, travel, dan hadiah",
   },
   {
     index: "06",
     name: "Busana Wisuda",
-    description: "Busana wisudawan dan pendamping dalam satu koordinasi.",
+    description:
+      "Busana khusus untuk momen wisuda dengan model dan detail yang dapat disesuaikan dengan keinginan.",
     detail: "Kebaya wisuda dan toga",
   },
   {
     index: "07",
-    name: "Busana Pernikahan",
-    description: "Kebaya akad, gaun, dan busana keluarga untuk hari sakral.",
+    name: "Busana Pernikahan & Pengiring",
+    description:
+      "Pengerjaan busana untuk acara pernikahan, termasuk busana pengiring dan busana kelompok untuk kebutuhan keluarga.",
     detail: "Akad, resepsi, dan busana keluarga",
   },
   {
     index: "08",
     name: "Custom Lainnya",
-    description: "Seragam keluarga, busana anak, hingga kebutuhan kelompok.",
+    description:
+      "Menerima berbagai kebutuhan jahit dan custom busana lainnya di luar kategori yang tersedia. Konsultasikan terlebih dahulu sebelum memesan.",
     detail: "Sesuai kebutuhan Anda",
   },
 ];

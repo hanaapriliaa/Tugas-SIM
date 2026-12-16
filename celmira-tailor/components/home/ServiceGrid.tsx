@@ -4,6 +4,9 @@ import { ArrowRight } from "@/components/ui/icons";
 import { serviceCategories } from "@/lib/services";
 
 export function ServiceGrid() {
+  const leftCategories = serviceCategories.slice(0, 2);
+  const rightCategories = serviceCategories.slice(2);
+
   return (
     <section
       aria-labelledby="layanan-title"
@@ -11,8 +14,8 @@ export function ServiceGrid() {
       id="layanan"
     >
       <div className="shell">
-        <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,39fr)_minmax(0,61fr)] lg:items-center lg:gap-12 xl:gap-14">
-          {/* Kolom kiri (± 39%) — Pengantar Editorial (statis, tanpa sticky) */}
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:items-start lg:gap-8 xl:gap-10">
+          {/* Kolom kiri — Pengantar Editorial + 2 Kartu Pertama (Kebaya & Gamis) */}
           <div className="flex flex-col gap-5">
             <p className="eyebrow">Kategori Pesanan</p>
             <h2
@@ -38,14 +41,21 @@ export function ServiceGrid() {
               Setiap kebutuhan memiliki cerita. Mari mulai rancang busana Anda bersama Celmira
               Boutique.
             </p>
+
+            {/* 2 Kartu Kategori Pertama (01 Kebaya & 02 Gamis) */}
+            <div className="grid grid-cols-1 gap-3 pt-2 sm:grid-cols-2 lg:gap-3.5">
+              {leftCategories.map((service) => (
+                <ServiceCategoryCard key={service.name} service={service} />
+              ))}
+            </div>
           </div>
 
-          {/* Kolom kanan (± 61%) — Grid Statis 2 kolom × 4 baris (8 kategori tampil bersamaan) */}
+          {/* Kolom kanan — Grid Statis 2 kolom × 3 baris (6 kategori sisanya: 03–08) */}
           <div
             aria-label="Daftar kategori layanan"
             className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:gap-3.5"
           >
-            {serviceCategories.map((service) => (
+            {rightCategories.map((service) => (
               <ServiceCategoryCard key={service.name} service={service} />
             ))}
           </div>
