@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ButtonLink } from "@/components/ui/ButtonLink";
+import { OrderingStepGuide } from "@/components/cara-pemesanan/OrderingStepGuide";
 import { PageIntro } from "@/components/ui/PageIntro";
-import { ArrowRight, CheckIcon } from "@/components/ui/icons";
+import { CheckIcon } from "@/components/ui/icons";
 import { PRODUCTION_STAGES } from "@/lib/order-tracking";
-import { processSteps } from "@/lib/process";
 
 export const metadata: Metadata = {
   title: "Cara Pemesanan",
@@ -44,43 +43,14 @@ export default function CaraPemesananPage() {
       />
 
       <div className="shell space-y-16 pb-20">
-        {/* 7 Langkah Pemesanan */}
+        {/* Modern Step-by-Step Ordering Guide — 6 Tahap Pemesanan */}
         <section
           aria-labelledby="langkah-pemesanan-heading"
           className="scroll-mt-24 focus:outline-none"
           id="alur"
           tabIndex={-1}
         >
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <p className="eyebrow">Alur Utama</p>
-              <h2
-                className="mt-1 font-[family-name:var(--font-display)] text-2xl text-espresso sm:text-3xl"
-                id="langkah-pemesanan-heading"
-              >
-                7 langkah pemesanan custom
-              </h2>
-            </div>
-            <ButtonLink href="/orders">
-              Mulai Pesanan Sekarang
-              <ArrowRight className="h-4 w-4" />
-            </ButtonLink>
-          </div>
-
-          <ol className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {processSteps.map((item) => (
-              <li
-                className="flex flex-col gap-2 rounded-2xl border border-cocoa/14 bg-ivory p-5"
-                key={item.step}
-              >
-                <span className="font-[family-name:var(--font-display)] text-xl italic text-rose">
-                  {item.step}
-                </span>
-                <h3 className="text-base font-medium text-espresso">{item.title}</h3>
-                <p className="text-xs leading-relaxed text-muted">{item.description}</p>
-              </li>
-            ))}
-          </ol>
+          <OrderingStepGuide />
         </section>
 
         {/* Skema Penawaran & Pembayaran */}
