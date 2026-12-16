@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { OrderingStepGuide } from "@/components/cara-pemesanan/OrderingStepGuide";
+import { ProductionStagesGrid } from "@/components/cara-pemesanan/ProductionStagesGrid";
 import { PageIntro } from "@/components/ui/PageIntro";
 import { ArrowUpRight } from "@/components/ui/icons";
-import { PRODUCTION_STAGES } from "@/lib/order-tracking";
 
 export const metadata: Metadata = {
   title: "Cara Pemesanan",
@@ -71,37 +71,8 @@ export default function CaraPemesananPage() {
           </div>
         </section>
 
-        {/* 10 Tahap Produksi */}
-        <section aria-labelledby="sepuluh-tahap-heading">
-          <p className="eyebrow">Transparansi Produksi</p>
-          <h2
-            className="mt-1 font-[family-name:var(--font-display)] text-2xl text-espresso sm:text-3xl"
-            id="sepuluh-tahap-heading"
-          >
-            10 tahap produksi Celmira Tailor
-          </h2>
-          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
-            Setiap pesanan yang telah diverifikasi pembayarannya akan melewati tahapan berikut yang
-            dapat dipantau secara real-time di halaman Lacak Pesanan.
-          </p>
-
-          <ol className="mt-6 grid gap-3 sm:grid-cols-2">
-            {PRODUCTION_STAGES.map((stage) => (
-              <li
-                className="flex items-start gap-3.5 rounded-2xl border border-cocoa/12 bg-ivory p-4"
-                key={stage.id}
-              >
-                <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-cream font-mono text-xs font-semibold text-cocoa">
-                  {String(stage.step).padStart(2, "0")}
-                </span>
-                <div>
-                  <h3 className="text-sm font-semibold text-espresso">{stage.label}</h3>
-                  <p className="mt-1 text-xs leading-relaxed text-muted">{stage.description}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </section>
+        {/* Transparansi Produksi — 10 Tahap Pengerjaan */}
+        <ProductionStagesGrid />
       </div>
     </div>
   );
