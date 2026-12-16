@@ -121,10 +121,15 @@ function PortfolioCarousel({
       data-total-slides={total}
     >
       <div
-        className="relative aspect-square w-full overflow-hidden rounded-[1.5rem] bg-sand/50"
+        className="group/frame relative aspect-[4/5] w-full overflow-hidden rounded-[1.5rem] bg-sand/50 ring-1 ring-[#E8D7C5] shadow-[0_0_16px_-2px_rgba(232,215,197,0.75),0_10px_28px_-18px_rgba(89,64,57,0.3)] transition-all duration-300 ease-out hover:ring-[#FFF9F5] hover:shadow-[0_0_26px_2px_rgba(232,215,197,0.95),0_0_10px_rgba(255,249,245,0.85),0_14px_32px_-16px_rgba(89,64,57,0.32)]"
         onTouchEnd={handleTouchEnd}
         onTouchStart={handleTouchStart}
       >
+        {/* Edge glow highlight (champagne / ivory) di sepanjang tepi & sudut kotak */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-[5] rounded-[1.5rem] ring-[1.5px] ring-inset ring-[#FFF9F5]/80 shadow-[inset_0_0_18px_rgba(255,249,245,0.35)] transition-all duration-300 ease-out group-hover/frame:ring-[#FFF9F5] group-hover/frame:shadow-[inset_0_0_28px_rgba(255,249,245,0.55)]"
+        />
         <div
           className="flex h-full w-full transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
           style={{ transform: `translate3d(-${activeIndex * 100}%, 0, 0)` }}
