@@ -122,24 +122,20 @@ export function CatalogExplorer() {
       <section className="shell pb-8 pt-12 sm:pt-16">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="flex max-w-2xl flex-col gap-3">
-            <div className="flex flex-wrap items-center gap-3">
-              <p className="eyebrow">Katalog Jahit</p>
-              <span className="rounded-full border border-cocoa/25 px-3 py-1 text-[0.625rem] font-medium uppercase tracking-[0.16em] text-cocoa">
-                8 kategori · Tahap 2
-              </span>
-            </div>
+            <p className="eyebrow">Katalog Jahit</p>
             <h1 className="text-balance text-[2.2rem] leading-[1.1] text-espresso sm:text-[2.9rem]">
-              Delapan kategori jahit, satu standar pengerjaan.
+              Temukan Inspirasi Busana yang Sesuai dengan Keinginanmu.
             </h1>
             <p className="max-w-xl text-pretty text-sm leading-relaxed text-muted sm:text-[0.95rem]">
-              Telusuri acuan model dari dokumentasi Celmira Boutique, pahami karakter bahan, lalu
-              mulai pesanan atau lanjutkan kustomisasi di Design Studio.
+              Jelajahi berbagai pilihan model busana dari Celmira Boutique sebagai inspirasi untuk
+              pesananmu. Temukan model yang kamu sukai, lalu konsultasikan detail, bahan, dan ukuran
+              agar dapat disesuaikan dengan kebutuhanmu.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-4">
-            <Link className={buttonClass("solid", "w-fit shrink-0")} href="/orders">
-              Mulai Pesanan
+            <Link className={buttonClass("solid", "w-fit shrink-0")} href="/cara-pemesanan">
+              Cara Pemesanan
               <ArrowRight className="h-4 w-4 transition-transform duration-500 group-hover:translate-x-1" />
             </Link>
             <a
