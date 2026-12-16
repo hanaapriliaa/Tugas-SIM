@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { site } from "@/lib/site";
 
 const FOOTER_MAIN_LINKS = [
   { label: "Akun Saya", href: "/akun" },
@@ -31,8 +32,9 @@ export function Footer() {
               src="/images/logo.png"
               width={1600}
             />
-            <p className="text-sm leading-relaxed text-[#57534e]">
-              Layanan jahit custom Celmira Boutique.
+            <p className="max-w-xs text-sm leading-relaxed text-[#57534e]">
+              Layanan jahit custom oleh Celmira Boutique — butik yang memproduksi sendiri koleksi
+              fashion perempuan dan anak sejak {site.since}.
             </p>
           </div>
 
