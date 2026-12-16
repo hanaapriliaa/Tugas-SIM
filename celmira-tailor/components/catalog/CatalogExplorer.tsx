@@ -12,7 +12,6 @@ import {
   filterCatalogReferences,
   type CatalogFilter,
 } from "@/lib/catalog";
-import { buttonClass } from "@/components/ui/ButtonLink";
 import { ArrowRight } from "@/components/ui/icons";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import type { CelmiraDesignReference } from "@/lib/types/tailor";
@@ -124,9 +123,12 @@ export function CatalogExplorer() {
           </div>
 
           <div className="flex items-center">
-            <Link className={buttonClass("solid", "w-fit shrink-0")} href="/cara-pemesanan">
-              Cara Pemesanan
-              <ArrowRight className="h-4 w-4 transition-transform duration-500 group-hover:translate-x-1" />
+            <Link
+              className="group inline-flex w-fit shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-cocoa/25 bg-ivory px-5 py-2.5 text-[0.6875rem] font-medium uppercase tracking-[0.14em] text-espresso transition-all duration-200 hover:border-espresso hover:bg-espresso hover:text-ivory active:scale-[0.97]"
+              href="/cara-pemesanan"
+            >
+              CARA PEMESANAN
+              <ArrowRight className="h-3.5 w-3.5 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5" />
             </Link>
           </div>
         </div>
