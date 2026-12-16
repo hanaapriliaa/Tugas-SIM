@@ -1,9 +1,12 @@
 "use client";
 
+import Image from "next/image";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, type RefObject } from "react";
-import { SiteBrandMark, SiteNavMenu } from "@/components/layout/SiteNavMenu";
+import { SiteNavMenu } from "@/components/layout/SiteNavMenu";
 import { CloseIcon } from "@/components/ui/icons";
+import { site } from "@/lib/site";
 
 type MobileNavigationProps = {
   isOpen: boolean;
@@ -79,7 +82,25 @@ export function MobileNavigation({ isOpen, onClose, returnFocusRef }: MobileNavi
         role="dialog"
       >
         <div className="flex items-center justify-between border-b border-sand bg-white px-4 py-3.5 pt-[max(0.875rem,env(safe-area-inset-top))]">
-          <SiteBrandMark />
+          <Link
+            aria-label={`${site.name} — beranda`}
+            className="flex shrink-0 items-center gap-2.5"
+            href="/"
+            onClick={onClose}
+          >
+            <Image
+              alt="Celmira Boutique"
+              className="h-9 w-auto"
+              height={533}
+              src="/images/logo.png"
+              width={1600}
+            />
+            <span className="border-l border-cocoa/20 pl-2.5 text-[0.5625rem] font-medium uppercase leading-[1.45] tracking-[0.22em] text-muted">
+              Tailor
+              <br />
+              Atelier
+            </span>
+          </Link>
           <button
             aria-label="Tutup menu navigasi"
             className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink transition-colors hover:bg-cream"
