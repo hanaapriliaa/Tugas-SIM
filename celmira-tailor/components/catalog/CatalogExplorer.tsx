@@ -110,7 +110,7 @@ export function CatalogExplorer() {
 
           <nav aria-label="Navigasi bagian halaman" className="flex items-center gap-5 text-xs">
             <button
-              className={`min-h-[36px] tracking-[0.12em] uppercase transition-colors motion-reduce:transition-none ${
+              className={`min-h-[36px] tracking-[0.12em] uppercase transition-colors hover:translate-y-0! hover:shadow-none! motion-reduce:transition-none ${
                 activeAnchor === "katalog"
                   ? "font-semibold text-espresso"
                   : "text-muted hover:text-espresso"
@@ -124,7 +124,7 @@ export function CatalogExplorer() {
               /
             </span>
             <button
-              className={`min-h-[36px] tracking-[0.12em] uppercase transition-colors motion-reduce:transition-none ${
+              className={`min-h-[36px] tracking-[0.12em] uppercase transition-colors hover:translate-y-0! hover:shadow-none! motion-reduce:transition-none ${
                 activeAnchor === "portofolio"
                   ? "font-semibold text-espresso"
                   : "text-muted hover:text-espresso"
