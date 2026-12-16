@@ -41,21 +41,14 @@ export function ServiceGrid() {
               Setiap kebutuhan memiliki cerita. Mari mulai rancang busana Anda bersama Celmira
               Boutique.
             </p>
-
-            {/* 2 Kartu Kategori Pertama (01 Kebaya & 02 Gamis) */}
-            <div className="grid grid-cols-1 gap-3 pt-2 sm:grid-cols-2 lg:gap-3.5">
-              {leftCategories.map((service) => (
-                <ServiceCategoryCard key={service.name} service={service} />
-              ))}
-            </div>
           </div>
 
-          {/* Kolom kanan — Grid Statis 2 kolom × 3 baris (6 kategori sisanya: 03–08) */}
+          {/* Grid Statis 2 kolom × 4 baris (semua 8 kategori: 01–08) */}
           <div
             aria-label="Daftar kategori layanan"
             className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:gap-3.5"
           >
-            {rightCategories.map((service) => (
+            {[...leftCategories, ...rightCategories].map((service) => (
               <ServiceCategoryCard key={service.name} service={service} />
             ))}
           </div>
