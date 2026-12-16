@@ -45,12 +45,13 @@ export function MenuIcon({ className = "h-5 w-5" }: IconProps) {
       className={className}
       fill="none"
       stroke="currentColor"
-      strokeWidth={1.3}
+      strokeWidth={1.5}
       strokeLinecap="round"
       viewBox="0 0 24 24"
     >
-      <path d="M4 8h16" />
-      <path d="M4 16h16" />
+      <path d="M4 7h16" />
+      <path d="M4 12h16" />
+      <path d="M4 17h16" />
     </svg>
   );
 }
@@ -453,8 +454,8 @@ export function UserIcon({ className = "h-5 w-5" }: IconProps) {
       strokeLinejoin="round"
       viewBox="0 0 24 24"
     >
-      <circle cx="12" cy="8" r="4" />
-      <path d="M5 20a7 7 0 0 1 14 0" />
+      <circle cx="12" cy="7.5" r="3.2" />
+      <path d="M4 20.5c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" />
     </svg>
   );
 }
