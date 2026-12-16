@@ -67,16 +67,16 @@ export function AboutService() {
           </div>
 
           <div className="flex flex-col gap-5">
-            {/* Kartu 01 — Offline (Soft Blush Pink) */}
-            <article className="flex flex-col gap-5 rounded-[1.5rem] border border-[#594039]/12 bg-[#F0D5D2] p-6 text-[#594039] shadow-[0_14px_32px_-24px_rgba(89,64,57,0.3)] sm:p-7">
+            {/* Kartu 01 — Offline */}
+            <article className="flex flex-col gap-5 rounded-[1.5rem] border border-cocoa/14 bg-cream/45 p-6 text-espresso shadow-[0_14px_32px_-24px_rgba(89,64,57,0.22)] sm:p-7">
               <div className="flex flex-col gap-3.5">
-                <span className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#594039]/28 bg-[#FFF9F5]/55 text-[0.6875rem] font-semibold tracking-[0.12em] text-[#594039]">
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-cocoa/25 bg-ivory text-[0.6875rem] font-semibold tracking-[0.12em] text-espresso">
                   01
                 </span>
-                <h3 className="font-[family-name:var(--font-display)] text-[1.35rem] leading-snug text-[#594039]">
+                <h3 className="font-[family-name:var(--font-display)] text-[1.35rem] leading-snug text-espresso">
                   Jika Anda dekat dengan toko
                 </h3>
-                <p className="text-[0.875rem] leading-[1.75] text-[#594039]/85">
+                <p className="text-[0.875rem] leading-[1.75] text-muted">
                   Datang langsung ke offline store Celmira Boutique. Anda dapat berkonsultasi,
                   melihat bahan, membawa referensi model, dan melakukan pengukuran langsung agar
                   hasil lebih optimal.
@@ -85,7 +85,7 @@ export function AboutService() {
 
               <div className="pt-1">
                 <a
-                  className="group inline-flex w-fit items-center gap-2 rounded-full border border-[#594039]/30 bg-[#FFF9F5]/55 px-4 py-2 text-[0.625rem] font-medium uppercase tracking-[0.14em] text-[#594039] transition-all duration-200 ease-out hover:border-[#594039] hover:bg-[#594039] hover:text-[#FFF9F5] active:scale-[0.97]"
+                  className="group inline-flex w-fit items-center gap-2 rounded-full border border-cocoa/25 bg-ivory px-4 py-2 text-[0.625rem] font-medium uppercase tracking-[0.14em] text-espresso transition-all duration-200 ease-out hover:border-espresso hover:bg-espresso hover:text-ivory active:scale-[0.97]"
                   href={site.location.mapsUrl}
                   rel="noreferrer"
                   target="_blank"
@@ -96,16 +96,16 @@ export function AboutService() {
               </div>
             </article>
 
-            {/* Kartu 02 — Online (Warm Sand Taupe) */}
-            <article className="flex flex-col gap-5 rounded-[1.5rem] border border-[#594039]/14 bg-[#D6BCB0] p-6 text-[#594039] shadow-[0_14px_32px_-24px_rgba(89,64,57,0.3)] sm:p-7">
+            {/* Kartu 02 — Online */}
+            <article className="flex flex-col gap-5 rounded-[1.5rem] border border-cocoa/14 bg-cream/45 p-6 text-espresso shadow-[0_14px_32px_-24px_rgba(89,64,57,0.22)] sm:p-7">
               <div className="flex flex-col gap-3.5">
-                <span className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#594039]/28 bg-[#FFF9F5]/55 text-[0.6875rem] font-semibold tracking-[0.12em] text-[#594039]">
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-cocoa/25 bg-ivory text-[0.6875rem] font-semibold tracking-[0.12em] text-espresso">
                   02
                 </span>
-                <h3 className="font-[family-name:var(--font-display)] text-[1.35rem] leading-snug text-[#594039]">
+                <h3 className="font-[family-name:var(--font-display)] text-[1.35rem] leading-snug text-espresso">
                   Jika Anda berada di luar kota
                 </h3>
-                <p className="text-[0.875rem] leading-[1.75] text-[#594039]/85">
+                <p className="text-[0.875rem] leading-[1.75] text-muted">
                   Anda dapat mengirimkan baju yang ukurannya paling pas dan nyaman sebagai acuan.
                   Tim kami dapat mereplikasi ukuran tersebut untuk membantu mendapatkan hasil yang
                   lebih akurat dibanding hanya mengandalkan perkiraan ukuran.
@@ -114,7 +114,7 @@ export function AboutService() {
 
               <div className="pt-1">
                 <Link
-                  className="group inline-flex w-fit items-center gap-2 rounded-full border border-[#594039]/30 bg-[#FFF9F5]/55 px-4 py-2 text-[0.625rem] font-medium uppercase tracking-[0.14em] text-[#594039] transition-all duration-200 ease-out hover:border-[#594039] hover:bg-[#594039] hover:text-[#FFF9F5] active:scale-[0.97]"
+                  className="group inline-flex w-fit items-center gap-2 rounded-full border border-cocoa/25 bg-ivory px-4 py-2 text-[0.625rem] font-medium uppercase tracking-[0.14em] text-espresso transition-all duration-200 ease-out hover:border-espresso hover:bg-espresso hover:text-ivory active:scale-[0.97]"
                   href="/chat"
                 >
                   KONSULTASI PENGIRIMAN BAJU CONTOH
