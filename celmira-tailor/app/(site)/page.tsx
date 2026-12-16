@@ -10,8 +10,8 @@ import { CTASection } from "@/components/home/CTASection";
 export default function HomePage() {
   return (
     <>
-      <HeroBanner />
       <HeroSection />
+      <HeroBanner />
       <AdvantagesSection />
       <ServiceGrid />
       <PortfolioGrid />
