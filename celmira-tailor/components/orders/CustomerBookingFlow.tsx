@@ -412,6 +412,15 @@ export function CustomerBookingFlow() {
       if (stage4Issue) {
         setStage4ValidationSignal({ ...stage4Issue, nonce: Date.now() });
         setValidationToast(stage4Issue.message);
+        window.requestAnimationFrame(() => {
+          const targetEl = document.getElementById(stage4Issue.fieldId);
+          if (targetEl) {
+            targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+            if (typeof (targetEl as HTMLElement).focus === "function") {
+              (targetEl as HTMLElement).focus({ preventScroll: true });
+            }
+          }
+        });
         return;
       }
       const step4Check = validateForStep(4, draft);
@@ -421,7 +430,15 @@ export function CustomerBookingFlow() {
           Object.values(step4Check.errors).find((msg) => Boolean(msg)) ??
           "Lengkapi data identitas dan pengiriman terlebih dahulu.";
         setValidationToast(firstMsg);
-        window.scrollTo({ top: 0, behavior: "smooth" });
+        window.requestAnimationFrame(() => {
+          const invalidEl = document.querySelector<HTMLElement>('[aria-invalid="true"]');
+          if (invalidEl) {
+            invalidEl.scrollIntoView({ behavior: "smooth", block: "center" });
+            invalidEl.focus({ preventScroll: true });
+          } else {
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }
+        });
         return;
       }
       setValidationToast(null);
@@ -946,14 +963,14 @@ export function CustomerBookingFlow() {
     <div>
       {validationToast ? (
         <div
-          className="fixed bottom-6 left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center justify-between gap-3 rounded-2xl border border-rose/40 bg-espresso px-5 py-3.5 text-sm font-medium text-ivory shadow-xl"
+          className="fixed bottom-6 left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center justify-between gap-3 rounded-2xl border border-red-700 bg-red-600 px-5 py-3.5 text-sm font-medium text-white shadow-xl"
           role="alert"
         >
           <span>{validationToast}</span>
           <div className="flex shrink-0 items-center gap-2">
             {currentStep === 4 && stage4ValidationSignal ? (
               <button
-                className="cursor-pointer rounded-full bg-ivory px-3 py-1 text-xs font-semibold text-espresso transition-colors hover:bg-cream"
+                className="cursor-pointer rounded-full bg-white px-3 py-1 text-xs font-semibold text-red-700 transition-colors hover:bg-red-50"
                 onClick={() => {
                   const targetEl = document.getElementById(stage4ValidationSignal.fieldId);
                   if (targetEl) {
@@ -970,7 +987,7 @@ export function CustomerBookingFlow() {
             ) : null}
             <button
               aria-label="Tutup pemberitahuan"
-              className="shrink-0 rounded-full px-2 py-0.5 text-xs text-ivory/80 transition-colors hover:bg-ivory/15 hover:text-ivory"
+              className="shrink-0 rounded-full px-2 py-0.5 text-xs text-white/90 transition-colors hover:bg-white/20 hover:text-white"
               onClick={() => setValidationToast(null)}
               type="button"
             >
