@@ -8,7 +8,7 @@ const base =
 
 const variants: Record<Variant, string> = {
   solid:
-    "bg-cocoa text-white hover:bg-espresso focus-visible:bg-espresso shadow-[0_12px_30px_-18px_rgba(92,58,46,0.55)]",
+    "bg-cocoa text-white hover:bg-espresso focus-visible:bg-espresso shadow-[0_12px_30px_-18px_rgba(92,58,46,0.55)] hover:shadow-[0_14px_32px_-12px_rgba(92,58,46,0.65)]",
   outline:
     "border border-cocoa/30 text-espresso hover:border-cocoa hover:bg-cream/70 focus-visible:bg-cream/70",
   "solid-inverse":
