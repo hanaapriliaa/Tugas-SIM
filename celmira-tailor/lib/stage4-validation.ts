@@ -25,14 +25,18 @@ export function getAltContactError(type: string, value: string): string | null {
   ) {
     return `Format ${type} tidak valid (harus 9–15 digit angka).`;
   }
-  if (type === "Instagram" && !/^@?[A-Za-z0-9._]{2,30}$/.test(altVal)) {
-    return "Format username Instagram tidak valid (contoh: @username).";
+  if (type === "Instagram" || type === "TikTok" || type === "Twitter/X") {
+    if (!altVal.startsWith("@") || altVal.length < 5 || !/^@[A-Za-z0-9._]{4,30}$/.test(altVal)) {
+      return `Username ${type} wajib diawali @ dan minimal 5 karakter (contoh: @celmira.tailor).`;
+    }
   }
   if (type === "LINE" && !/^[A-Za-z0-9._-]{2,30}$/.test(altVal)) {
     return "Format ID LINE tidak valid (minimal 2 karakter tanpa spasi).";
   }
-  if (type === "Telegram" && !/^@?[A-Za-z0-9_]{5,32}$/.test(altVal)) {
-    return "Format username Telegram tidak valid (contoh: @username, minimal 5 karakter).";
+  if (type === "Telegram") {
+    if (!altVal.startsWith("@") || altVal.length < 5 || !/^@[A-Za-z0-9_]{4,32}$/.test(altVal)) {
+      return "Username Telegram wajib diawali @ dan minimal 5 karakter (contoh: @celmira.tailor).";
+    }
   }
   if (type === "Facebook" && altVal.length < 3) {
     return "Masukkan nama atau tautan profil Facebook yang valid.";
