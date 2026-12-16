@@ -12,14 +12,10 @@ import {
   filterCatalogReferences,
   type CatalogFilter,
 } from "@/lib/catalog";
-import { buildDesignStudioHref } from "@/lib/design-studio";
 import { buttonClass } from "@/components/ui/ButtonLink";
-import { ArrowRight, ArrowUpRight } from "@/components/ui/icons";
+import { ArrowRight } from "@/components/ui/icons";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import type { CelmiraDesignReference } from "@/lib/types/tailor";
-
-const smallAction =
-  "inline-flex items-center justify-center gap-1.5 rounded-full border border-cocoa/25 px-4 py-2 text-[0.625rem] font-medium uppercase tracking-[0.12em] text-espresso transition-colors hover:border-cocoa hover:bg-cream/70";
 
 const smallPrimary =
   "inline-flex items-center justify-center gap-1.5 rounded-full bg-espresso px-4 py-2 text-[0.625rem] font-medium uppercase tracking-[0.12em] text-ivory transition-colors hover:bg-cocoa";
@@ -99,12 +95,6 @@ function CatalogReferenceCard({ reference }: { reference: CelmiraDesignReference
           >
             Pesan model ini
           </Link>
-          <Link
-            className={smallAction}
-            href={buildDesignStudioHref({ referenceId: reference.id })}
-          >
-            Kustomisasi
-          </Link>
         </div>
 
         <p className="text-[0.625rem] leading-relaxed text-muted/80">{reference.sourceNote}</p>
@@ -133,20 +123,11 @@ export function CatalogExplorer() {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-4">
+          <div className="flex items-center">
             <Link className={buttonClass("solid", "w-fit shrink-0")} href="/cara-pemesanan">
               Cara Pemesanan
               <ArrowRight className="h-4 w-4 transition-transform duration-500 group-hover:translate-x-1" />
             </Link>
-            <a
-              className="link-underline shrink-0"
-              href="https://celmiraboutique.com/katalog"
-              rel="noreferrer"
-              target="_blank"
-            >
-              Katalog produk resmi
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </a>
           </div>
         </div>
       </section>
@@ -212,9 +193,9 @@ export function CatalogExplorer() {
 
       <section aria-labelledby="material-notes-title" className="shell pb-20 pt-16 sm:pb-24 sm:pt-20">
         <SectionHeading
-          description="Panduan awal sebelum berkonsultasi. Karakter bahan memengaruhi jatuh kain, kenyamanan, dan detail yang bisa dikerjakan."
-          eyebrow="Catatan Bahan"
-          title={<span id="material-notes-title">Bahan menentukan jatuh dan kenyamanan.</span>}
+          description="Setiap bahan memiliki karakteristik yang berbeda. Temukan pilihan bahan yang sesuai dengan model busana, kebutuhan, dan kenyamanan yang kamu inginkan."
+          eyebrow="Panduan Bahan"
+          title={<span id="material-notes-title">Nyaman Dimulai dari Pilihan Bahan yang Tepat.</span>}
         />
 
         <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -232,17 +213,6 @@ export function CatalogExplorer() {
               </p>
             </article>
           ))}
-        </div>
-
-        <div className="mt-8 flex flex-col gap-4 rounded-[1.5rem] border border-cocoa/15 bg-ivory/70 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-          <p className="max-w-xl text-sm leading-relaxed text-muted">
-            Sudah punya gambaran desain? Susun kombinasi bahan, warna, dan detail di Design Studio,
-            lalu ajukan bersama pesanan custom.
-          </p>
-          <Link className={buttonClass("outline", "w-fit shrink-0")} href="/design-studio">
-            Buka Design Studio
-            <ArrowRight className="h-4 w-4" />
-          </Link>
         </div>
       </section>
     </div>

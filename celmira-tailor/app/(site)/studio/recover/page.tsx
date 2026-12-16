@@ -24,7 +24,7 @@ export default function StudioRecoverPage() {
       const rawHash = typeof window !== "undefined" ? window.location.hash : "";
       const params = new URLSearchParams(rawHash.replace(/^#/, ""));
       const token = params.get("t") || rawHash.replace(/^#/, "").trim();
-      const target = params.get("to") === "measurement" ? "/measurement-studio?view=saved" : "/design-studio";
+      const target = params.get("to") === "measurement" ? "/measurement-studio?view=saved" : "/orders";
 
       // Hapus fragment token segera dari address bar & riwayat browser agar tidak tertinggal
       if (typeof window !== "undefined" && rawHash) {
@@ -100,8 +100,8 @@ export default function StudioRecoverPage() {
         ) : null}
 
         <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <Link className={buttonClass("solid")} href="/design-studio">
-            Buka Design Studio
+          <Link className={buttonClass("solid")} href="/orders">
+            Mulai Pesanan
           </Link>
           <Link className={buttonClass("outline")} href="/measurement-studio">
             Buka Measurement Studio

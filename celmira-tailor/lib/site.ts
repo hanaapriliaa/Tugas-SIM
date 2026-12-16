@@ -43,7 +43,6 @@ export const navigation: ReadonlyArray<{ label: string; href: string; icon: NavI
 ];
 
 export const studioNavigation: ReadonlyArray<{ label: string; href: string; icon: NavIconKey }> = [
-  { label: "Design Studio", href: "/design-studio", icon: "design" },
   { label: "Measurement Studio", href: "/measurement-studio", icon: "measure" },
   { label: "Lacak Pesanan", href: "/track", icon: "track" },
   { label: "Chat", href: "/chat", icon: "chat" },

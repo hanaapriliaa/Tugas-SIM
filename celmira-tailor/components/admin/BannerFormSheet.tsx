@@ -27,7 +27,6 @@ const LINK_OPTIONS = [
   { label: "Tanpa link", value: "" },
   { label: "Pesan Sekarang (/orders)", value: "/orders" },
   { label: "Katalog (/catalog)", value: "/catalog" },
-  { label: "Design Studio (/design-studio)", value: "/design-studio" },
   { label: "Measurement Studio (/measurement-studio)", value: "/measurement-studio" },
 ];
 

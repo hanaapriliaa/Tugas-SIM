@@ -123,14 +123,6 @@ export function ChatContextBanner({
               Lacak Pesanan
               <ArrowUpRight className="h-3 w-3" />
             </Link>
-          ) : context.source === "design-studio" ? (
-            <Link
-              className="inline-flex items-center gap-1 rounded-full border border-cocoa/25 bg-ivory px-3 py-1.5 text-[0.625rem] font-medium uppercase tracking-[0.12em] text-espresso transition-colors hover:border-espresso"
-              href="/design-studio"
-            >
-              Design Studio
-              <ArrowUpRight className="h-3 w-3" />
-            </Link>
           ) : context.source === "measurement-studio" ? (
             <Link
               className="inline-flex items-center gap-1 rounded-full border border-cocoa/25 bg-ivory px-3 py-1.5 text-[0.625rem] font-medium uppercase tracking-[0.12em] text-espresso transition-colors hover:border-espresso"
