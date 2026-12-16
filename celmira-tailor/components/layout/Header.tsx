@@ -61,26 +61,26 @@ export function Header() {
             </Link>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-3">
             <Link
               aria-label="Akun Saya"
-              className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-cocoa/20 bg-ivory text-espresso transition-colors duration-300 hover:border-cocoa/50"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-espresso transition-colors duration-200 hover:bg-cream"
               href="/akun"
               title="Akun Saya"
             >
-              <UsersIcon className="h-5 w-5" />
+              <UsersIcon className="h-[18px] w-[18px]" />
             </Link>
 
             <button
               aria-controls="mobile-navigation"
               aria-expanded={isMenuOpen}
               aria-label="Buka menu navigasi"
-              className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-cocoa/20 bg-ivory text-espresso transition-colors duration-300 hover:border-cocoa/50"
+              className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg text-espresso transition-colors duration-200 hover:bg-cream"
               onClick={() => setIsMenuOpen(true)}
               ref={menuButtonRef}
               type="button"
             >
-              <MenuIcon />
+              <MenuIcon className="h-[18px] w-[18px]" />
             </button>
           </div>
         </div>
