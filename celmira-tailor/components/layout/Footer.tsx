@@ -19,7 +19,7 @@ export function Footer() {
   return (
     <footer className="border-t border-[#ead9d2] bg-[#fbf8f6] text-[#57534e]">
       <div className="shell py-10 sm:py-12">
-        <div className="flex flex-col justify-between gap-8 md:flex-row md:items-start">
+        <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
           <div className="flex max-w-sm flex-col gap-3">
             <Image
               alt="Celmira Boutique"
@@ -35,7 +35,7 @@ export function Footer() {
           </div>
 
           <nav aria-label="Jelajahi Celmira Tailor" className="flex flex-col gap-2">
-            <h2 className="text-base font-bold text-[#5f4039]">Jelajahi</h2>
+            <h2 className="font-sans text-base font-semibold text-[#5f4039]">Jelajahi</h2>
             {FOOTER_EXPLORE_LINKS.map((item) => (
               <Link
                 className="text-sm text-[#57534e] transition-colors duration-200 hover:text-[#8b5d51]"
