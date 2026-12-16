@@ -140,7 +140,7 @@ export function CatalogExplorer() {
         <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
           {CATALOG_ORDER_TYPES.map((item) => (
             <article
-              className="group flex flex-col justify-between rounded-xl border border-sand bg-white p-6 transition-colors hover:border-cocoa/45 motion-reduce:transition-none sm:p-7"
+              className="group flex flex-col justify-between rounded-xl border border-sand bg-white p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-cocoa/45 hover:shadow-md motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:p-7"
               key={item.number}
             >
               <div>
