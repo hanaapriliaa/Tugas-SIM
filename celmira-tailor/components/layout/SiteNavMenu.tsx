@@ -51,26 +51,31 @@ export function SiteBrandMark({ collapsed = false }: { collapsed?: boolean }) {
   return (
     <Link
       aria-label="Celmira Tailor — beranda"
-      className={`flex items-center gap-3 ${collapsed ? "justify-center" : ""}`}
+      className={`flex items-center gap-2.5 ${collapsed ? "justify-center" : ""}`}
       href="/"
     >
-      <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-cocoa/15 bg-cream shadow-xs">
-        <img
-          alt="Logo Celmira Tailor"
-          className="h-8 w-8 object-contain"
-          src="/images/logo.png"
-        />
-      </span>
-      {!collapsed ? (
-        <span className="flex flex-col leading-none">
-          <span className="font-[family-name:var(--font-display)] text-base font-bold tracking-[0.12em] text-espresso">
-            CELMIRA
-          </span>
-          <span className="mt-0.5 text-[0.625rem] font-medium uppercase tracking-[0.26em] text-cocoa">
-            TAILOR
-          </span>
+      {collapsed ? (
+        <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-cocoa/15 bg-cream shadow-xs">
+          <img
+            alt="Logo Celmira Tailor"
+            className="h-8 w-8 object-contain"
+            src="/images/logo.png"
+          />
         </span>
-      ) : null}
+      ) : (
+        <>
+          <img
+            alt="Celmira Boutique"
+            className="h-9 w-auto shrink-0"
+            src="/images/logo.png"
+          />
+          <span className="border-l border-cocoa/20 pl-2.5 text-[0.5625rem] font-medium uppercase leading-[1.45] tracking-[0.22em] text-muted">
+            Tailor
+            <br />
+            Atelier
+          </span>
+        </>
+      )}
     </Link>
   );
 }
