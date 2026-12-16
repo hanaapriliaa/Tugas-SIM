@@ -7,6 +7,9 @@ const FOOTER_EXPLORE_LINKS = [
   { label: "Katalog", href: "/catalog" },
   { label: "Cara Pemesanan", href: "/cara-pemesanan" },
   { label: "Mulai Pesanan", href: "/orders" },
+] as const;
+
+const FOOTER_OTHER_LINKS = [
   { label: "Status Pesanan", href: "/track" },
   { label: "Kontak", href: "/kontak" },
   { label: "Tentang Kami", href: "/tentang-kami" },
@@ -19,8 +22,8 @@ export function Footer() {
   return (
     <footer className="border-t border-[#ead9d2] bg-[#fbf8f6] text-[#57534e]">
       <div className="shell py-10 sm:py-12">
-        <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
-          <div className="flex max-w-sm flex-col gap-3">
+        <div className="grid grid-cols-2 gap-8 lg:grid-cols-[1.4fr_1fr_1fr]">
+          <div className="col-span-2 flex max-w-sm flex-col gap-3 lg:col-span-1">
             <Image
               alt="Celmira Boutique"
               className="h-9 w-auto self-start"
@@ -37,6 +40,19 @@ export function Footer() {
           <nav aria-label="Jelajahi Celmira Tailor" className="flex flex-col gap-2">
             <h2 className="font-sans text-base font-semibold text-[#5f4039]">Jelajahi</h2>
             {FOOTER_EXPLORE_LINKS.map((item) => (
+              <Link
+                className="text-sm text-[#57534e] transition-colors duration-200 hover:text-[#8b5d51]"
+                href={item.href}
+                key={item.href}
+              >
+                {item.label}
+              </Link>
+            ))}
+          </nav>
+
+          <nav aria-label="Lainnya Celmira Tailor" className="flex flex-col gap-2">
+            <h2 className="font-sans text-base font-semibold text-[#5f4039]">Lainnya</h2>
+            {FOOTER_OTHER_LINKS.map((item) => (
               <Link
                 className="text-sm text-[#57534e] transition-colors duration-200 hover:text-[#8b5d51]"
                 href={item.href}
