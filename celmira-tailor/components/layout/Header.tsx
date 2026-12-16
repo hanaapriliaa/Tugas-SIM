@@ -70,7 +70,7 @@ export function Header() {
           <div className="flex items-center gap-3">
             <Link
               aria-label="Akun Saya"
-              className={`inline-flex items-center justify-center rounded-lg text-espresso transition-all duration-200 hover:bg-cream motion-reduce:transition-none ${
+              className={`inline-flex items-center justify-center rounded-full text-espresso transition-all duration-200 hover:bg-cream motion-reduce:transition-none ${
                 isScrolled ? "h-10 w-10" : "h-11 w-11"
               }`}
               href="/akun"
@@ -83,7 +83,7 @@ export function Header() {
               aria-controls="mobile-navigation"
               aria-expanded={isMenuOpen}
               aria-label="Buka menu navigasi"
-              className={`inline-flex cursor-pointer items-center justify-center rounded-lg text-espresso transition-all duration-200 hover:bg-cream motion-reduce:transition-none ${
+              className={`inline-flex cursor-pointer items-center justify-center rounded-full text-espresso transition-all duration-200 hover:bg-cream motion-reduce:transition-none ${
                 isScrolled ? "h-10 w-10" : "h-11 w-11"
               }`}
               onClick={() => setIsMenuOpen(true)}
