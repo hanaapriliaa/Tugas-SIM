@@ -498,10 +498,18 @@ export function StepOrderReview({
           </div>
         </div>
 
-        <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-cocoa/15 bg-cream/40 p-3.5 text-sm text-espresso">
+        <label
+          className={`mt-4 flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-sm text-espresso transition-colors ${
+            errors.agreedToTerms
+              ? "border-rose-700/70 bg-rose-50/40"
+              : "border-cocoa/15 bg-cream/40"
+          }`}
+        >
           <input
+            aria-invalid={errors.agreedToTerms ? "true" : undefined}
             checked={draft.agreedToTerms}
             className="mt-1 h-4 w-4 accent-espresso"
+            id="agreed-to-terms-checkbox"
             onChange={(e) => onToggleAgreed(e.target.checked)}
             type="checkbox"
           />
@@ -514,7 +522,7 @@ export function StepOrderReview({
           </span>
         </label>
         {errors.agreedToTerms ? (
-          <p className="mt-2 text-xs font-medium text-espresso" role="alert">
+          <p className="mt-2 text-xs font-medium text-rose-800" role="alert">
             {errors.agreedToTerms}
           </p>
         ) : null}

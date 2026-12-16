@@ -643,7 +643,21 @@ export function CustomerBookingFlow() {
     const result = validateStep5(draft);
     if (!result.valid) {
       setErrors(result.errors);
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      const firstMsg =
+        Object.values(result.errors).find((msg) => Boolean(msg)) ??
+        "Setujui ketentuan pengajuan pesanan dan alur penawaran terlebih dahulu.";
+      setValidationToast(firstMsg);
+      window.setTimeout(() => {
+        const targetEl =
+          document.getElementById("agreed-to-terms-checkbox") ??
+          document.querySelector<HTMLElement>('[aria-invalid="true"]');
+        if (targetEl) {
+          targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+          targetEl.focus({ preventScroll: true });
+        } else {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+      }, 60);
       return;
     }
 
