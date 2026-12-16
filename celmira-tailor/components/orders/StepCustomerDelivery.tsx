@@ -1308,12 +1308,6 @@ export function StepCustomerDelivery({
                       </div>
                     ) : null}
 
-                    {localError ? (
-                      <p className="mt-3 text-xs font-medium text-espresso" role="alert">
-                        {localError}
-                      </p>
-                    ) : null}
-
                     {cp.id < 5 ? (
                       <div className="mt-4 flex justify-end">
                         <button
