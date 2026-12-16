@@ -19,7 +19,7 @@ export function HeroSection() {
       <div className="shell relative">
         <div className="grid gap-12 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:items-center lg:gap-16">
           <div className="flex flex-col gap-8 lg:pb-6">
-            <p className="eyebrow fade">{site.brand} · Tailor Atelier</p>
+            <p className="eyebrow fade">{site.brand}</p>
 
             <h1 className="rise text-balance text-[2.25rem] leading-[1.1] text-espresso sm:text-[2.9rem] lg:text-[3.4rem]">
               Dibuat sesuai kebutuhan Anda,
