@@ -32,9 +32,8 @@ export function Footer() {
               src="/images/logo.png"
               width={1600}
             />
-            <p className="max-w-xs text-sm leading-relaxed text-[#57534e]">
-              Layanan jahit custom oleh Celmira Boutique — butik yang memproduksi sendiri koleksi
-              fashion perempuan dan anak sejak {site.since}.
+            <p className="max-w-xs font-[family-name:var(--font-display)] text-base italic leading-relaxed text-[#5f4039]">
+              {site.tagline}
             </p>
           </div>
 
