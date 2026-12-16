@@ -63,7 +63,7 @@ export function MobileNavigation({ isOpen, onClose, returnFocusRef }: MobileNavi
       {/* Overlay gelap */}
       <div
         aria-hidden="true"
-        className={`absolute inset-0 bg-espresso/45 backdrop-blur-[2px] transition-opacity duration-300 motion-reduce:transition-none ${
+        className={`absolute inset-0 bg-black/30 backdrop-blur-sm transition-opacity duration-300 motion-reduce:transition-none ${
           isOpen ? "opacity-100" : "opacity-0"
         }`}
         onClick={onClose}
