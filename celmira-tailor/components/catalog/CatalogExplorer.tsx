@@ -96,44 +96,45 @@ export function CatalogExplorer() {
         </div>
       </section>
 
-      {/* 2. Dua tautan anchor kecil */}
-      <nav
-        aria-label="Navigasi bagian halaman"
-        className="mt-10 flex items-center gap-6 border-b border-sand pb-3 text-sm"
-      >
-        <button
-          className={`min-h-[44px] border-b-2 pb-1 font-medium transition-colors motion-reduce:transition-none ${
-            activeAnchor === "katalog"
-              ? "border-cocoa text-espresso"
-              : "border-transparent text-muted hover:text-espresso"
-          }`}
-          onClick={() => scrollToSection("katalog")}
-          type="button"
-        >
-          Katalog
-        </button>
-        <button
-          className={`min-h-[44px] border-b-2 pb-1 font-medium transition-colors motion-reduce:transition-none ${
-            activeAnchor === "portofolio"
-              ? "border-cocoa text-espresso"
-              : "border-transparent text-muted hover:text-espresso"
-          }`}
-          onClick={() => scrollToSection("portofolio")}
-          type="button"
-        >
-          Portofolio
-        </button>
-      </nav>
-
-      {/* 3. KATALOG (Jenis pesanan) */}
+      {/* 2. KATALOG (Jenis pesanan) */}
       <section className="scroll-mt-24 py-16 lg:py-24" id="katalog">
-        <div className="max-w-2xl">
-          <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.22em] text-cocoa">
-            Katalog
-          </p>
-          <h2 className="mt-2 font-[family-name:var(--font-display)] text-2xl text-espresso sm:text-3xl">
-            Jenis pesanan
-          </h2>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="max-w-2xl">
+            <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.22em] text-cocoa">
+              Katalog
+            </p>
+            <h2 className="mt-2 font-[family-name:var(--font-display)] text-2xl text-espresso sm:text-3xl">
+              Jenis pesanan
+            </h2>
+          </div>
+
+          <nav aria-label="Navigasi bagian halaman" className="flex items-center gap-5 text-xs">
+            <button
+              className={`min-h-[36px] tracking-[0.12em] uppercase transition-colors motion-reduce:transition-none ${
+                activeAnchor === "katalog"
+                  ? "font-semibold text-espresso"
+                  : "text-muted hover:text-espresso"
+              }`}
+              onClick={() => scrollToSection("katalog")}
+              type="button"
+            >
+              Katalog
+            </button>
+            <span aria-hidden="true" className="text-sand">
+              /
+            </span>
+            <button
+              className={`min-h-[36px] tracking-[0.12em] uppercase transition-colors motion-reduce:transition-none ${
+                activeAnchor === "portofolio"
+                  ? "font-semibold text-espresso"
+                  : "text-muted hover:text-espresso"
+              }`}
+              onClick={() => scrollToSection("portofolio")}
+              type="button"
+            >
+              Portofolio
+            </button>
+          </nav>
         </div>
 
         <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
