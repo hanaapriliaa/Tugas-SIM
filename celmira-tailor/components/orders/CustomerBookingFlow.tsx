@@ -964,14 +964,14 @@ export function CustomerBookingFlow() {
     <div>
       {validationToast ? (
         <div
-          className="fixed bottom-6 left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center justify-between gap-3 rounded-2xl border border-rose-950/60 bg-rose-900/95 px-5 py-3.5 text-sm font-medium text-white shadow-xl"
+          className="fixed bottom-6 left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center justify-between gap-3 rounded-2xl border border-sand bg-ivory px-5 py-3.5 text-sm font-medium text-rose-800 shadow-xl"
           role="alert"
         >
           <span>{validationToast}</span>
           <div className="flex shrink-0 items-center gap-2">
             {currentStep === 4 && stage4ValidationSignal ? (
               <button
-                className="cursor-pointer rounded-full bg-white px-3 py-1 text-xs font-semibold text-rose-900 transition-colors hover:bg-rose-50"
+                className="cursor-pointer rounded-full bg-cream px-3 py-1 text-xs font-semibold text-rose-900 transition-colors hover:bg-sand"
                 onClick={() => {
                   const targetEl = document.getElementById(stage4ValidationSignal.fieldId);
                   if (targetEl) {
@@ -988,7 +988,7 @@ export function CustomerBookingFlow() {
             ) : null}
             <button
               aria-label="Tutup pemberitahuan"
-              className="shrink-0 rounded-full px-2 py-0.5 text-xs text-white/90 transition-colors hover:bg-white/20 hover:text-white"
+              className="shrink-0 rounded-full px-2 py-0.5 text-xs text-rose-800/80 transition-colors hover:bg-cream hover:text-rose-900"
               onClick={() => setValidationToast(null)}
               type="button"
             >
