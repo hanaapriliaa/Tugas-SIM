@@ -37,7 +37,7 @@ export function Header() {
             : "border-cocoa/8 bg-ivory/85 backdrop-blur-sm"
         }`}
       >
-        <div className="shell flex h-16 items-center justify-between gap-3">
+        <div className="shell flex h-20 items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
             <CustomerBackButton />
             <Link
@@ -47,7 +47,7 @@ export function Header() {
             >
               <Image
                 alt="Celmira Boutique"
-                className="h-8 w-auto"
+                className="h-11 w-auto sm:h-12"
                 height={533}
                 priority
                 src="/images/logo.png"
