@@ -63,7 +63,7 @@ export function ProcessSteps() {
           Klik tombol di samping untuk informasi lengkap.
         </p>
         <Link
-          className="group inline-flex w-fit items-center gap-2 rounded-md bg-espresso px-5 py-2.5 text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-ivory shadow-[0_12px_26px_-18px_rgba(59,43,37,0.9)] transition-colors duration-300 hover:bg-cocoa focus-visible:bg-cocoa active:bg-espresso/90"
+          className="group inline-flex w-fit items-center gap-2 rounded-full bg-espresso px-6 py-3 text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-ivory shadow-[0_12px_26px_-18px_rgba(59,43,37,0.9)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-cocoa hover:shadow-[0_14px_32px_-12px_rgba(92,58,46,0.65)] focus-visible:bg-cocoa active:translate-y-0 active:bg-espresso/90 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
           href="/cara-pemesanan"
         >
           Cara Pemesanan
