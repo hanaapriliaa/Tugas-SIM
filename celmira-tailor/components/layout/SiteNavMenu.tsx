@@ -600,7 +600,7 @@ export function SiteNavMenu({ collapsed = false, onNavigate, idPrefix }: SiteNav
                       } ${
                         active
                           ? "bg-espresso text-ivory shadow-xs"
-                          : "text-espresso/85 hover:translate-x-0.5 hover:bg-ivory hover:text-espresso motion-reduce:hover:translate-x-0"
+                          : "text-espresso/85 hover:translate-x-0.5 hover:bg-sand/70 hover:text-espresso motion-reduce:hover:translate-x-0"
                       }`}
                       href={item.href}
                       onClick={() => {
