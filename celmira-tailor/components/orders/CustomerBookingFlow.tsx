@@ -414,6 +414,16 @@ export function CustomerBookingFlow() {
         setValidationToast(stage4Issue.message);
         return;
       }
+      const step4Check = validateForStep(4, draft);
+      if (!step4Check.valid) {
+        setErrors(step4Check.errors);
+        const firstMsg =
+          Object.values(step4Check.errors).find((msg) => Boolean(msg)) ??
+          "Lengkapi data identitas dan pengiriman terlebih dahulu.";
+        setValidationToast(firstMsg);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
       setValidationToast(null);
       setErrors({});
       setStepGuardNotice(null);
