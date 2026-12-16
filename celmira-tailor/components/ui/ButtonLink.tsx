@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 type Variant = "solid" | "outline" | "quiet" | "solid-inverse" | "outline-inverse";
 
 const base =
-  "group inline-flex items-center justify-center gap-2.5 rounded-full px-7 py-3.5 text-[0.8125rem] font-medium tracking-[0.12em] uppercase transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.99] disabled:pointer-events-none disabled:opacity-50";
+  "group inline-flex items-center justify-center gap-2.5 rounded-full px-7 py-3.5 text-[0.8125rem] font-medium tracking-[0.12em] uppercase transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:shadow-md active:translate-y-0 active:scale-[0.99] motion-reduce:transition-none motion-reduce:hover:translate-y-0 disabled:pointer-events-none disabled:opacity-50";
 
 const variants: Record<Variant, string> = {
   solid:

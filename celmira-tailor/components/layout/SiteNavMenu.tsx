@@ -595,12 +595,12 @@ export function SiteNavMenu({ collapsed = false, onNavigate, idPrefix }: SiteNav
                     <Link
                       aria-current={active ? "page" : undefined}
                       aria-label={collapsed ? item.label : undefined}
-                      className={`flex min-h-[44px] items-center rounded-xl text-[0.8125rem] font-medium transition-colors duration-200 ${
+                      className={`group flex min-h-[44px] items-center rounded-xl text-[0.8125rem] font-medium transition-all duration-200 motion-reduce:transition-none ${
                         collapsed ? "justify-center px-2" : "gap-3 px-3.5"
                       } ${
                         active
                           ? "bg-espresso text-ivory shadow-xs"
-                          : "text-espresso/85 hover:bg-ivory hover:text-espresso"
+                          : "text-espresso/85 hover:translate-x-0.5 hover:bg-ivory hover:text-espresso motion-reduce:hover:translate-x-0"
                       }`}
                       href={item.href}
                       onClick={() => {
