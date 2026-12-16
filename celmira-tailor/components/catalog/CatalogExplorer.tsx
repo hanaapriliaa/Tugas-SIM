@@ -144,7 +144,7 @@ export function CatalogExplorer() {
               key={item.number}
             >
               <div>
-                <span className="font-mono text-xs font-semibold tracking-[0.14em] text-cocoa">
+                <span className="text-[0.65rem] font-medium tracking-[0.22em] text-cocoa/65">
                   {item.number}
                 </span>
                 <h3 className="mt-2 font-[family-name:var(--font-display)] text-xl text-espresso">
