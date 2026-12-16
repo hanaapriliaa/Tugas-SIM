@@ -15,8 +15,8 @@ export default function HomePage() {
       <AdvantagesSection />
       <ServiceGrid />
       <PortfolioGrid />
-      <AboutService />
       <ProcessSteps />
+      <AboutService />
       <CTASection />
     </>
   );
