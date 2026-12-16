@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MobileNavigation } from "@/components/layout/MobileNavigation";
 import { CustomerBackButton } from "@/components/ui/BackButton";
-import { MenuIcon, UsersIcon } from "@/components/ui/icons";
+import { MenuIcon, UserIcon } from "@/components/ui/icons";
 import { site } from "@/lib/site";
 
 /**
@@ -68,7 +68,7 @@ export function Header() {
               href="/akun"
               title="Akun Saya"
             >
-              <UsersIcon className="h-[18px] w-[18px]" />
+              <UserIcon className="h-[19px] w-[19px]" />
             </Link>
 
             <button
