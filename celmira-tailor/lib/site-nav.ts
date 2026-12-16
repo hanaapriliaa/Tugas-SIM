@@ -68,6 +68,13 @@ export const SITE_NAV_GROUPS: readonly SiteNavGroup[] = [
     label: "MENU UTAMA",
     items: [
       {
+        id: "akun-pelanggan",
+        type: "link",
+        label: "Akun Saya",
+        icon: "account",
+        href: "/akun",
+      },
+      {
         id: "beranda",
         type: "link",
         label: "Beranda",

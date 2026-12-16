@@ -58,10 +58,10 @@ describe("Site Navigation Config, Anchors, Step Guard, & Order Status Display", 
     }
   });
 
-  it("memuat struktur grup MENU UTAMA (5 item) dan INFORMASI (3 item) sesuai referensi", () => {
+  it("memuat struktur grup MENU UTAMA (6 item) dan INFORMASI (3 item) sesuai referensi", () => {
     assert.equal(SITE_NAV_GROUPS.length, 2);
     assert.equal(SITE_NAV_GROUPS[0].label, "MENU UTAMA");
-    assert.equal(SITE_NAV_GROUPS[0].items.length, 5);
+    assert.equal(SITE_NAV_GROUPS[0].items.length, 6);
     assert.equal(SITE_NAV_GROUPS[1].label, "INFORMASI");
     assert.equal(SITE_NAV_GROUPS[1].items.length, 3);
   });
