@@ -1,54 +1,86 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageIntro } from "@/components/ui/PageIntro";
-import { site } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Syarat & Ketentuan",
   description:
-    "Syarat dan ketentuan layanan jahit custom Celmira Tailor mengenai pengajuan pesanan, penawaran harga, DP 50%, verifikasi manual, ukuran, dan pengiriman.",
+    "Syarat & Ketentuan Layanan Jahit Custom Celmira Boutique mengenai pesanan custom, penawaran harga, pembayaran DP 50%, ukuran, pengerjaan, pelunasan, dan pengiriman.",
 };
 
 const termsSections = [
   {
-    title: "1. Pengajuan Pesanan & Penawaran Harga",
+    number: "01",
+    title: "Ketentuan Pesanan Custom",
     points: [
-      "Pengajuan pesanan custom melalui halaman Pemesanan bersifat permintaan peninjauan dan belum menimbulkan kewajiban pembayaran otomatis.",
-      "Tim admin Celmira Tailor akan meninjau desain, bahan, detail pengerjaan, serta ukuran sebelum menetapkan dan mengirimkan penawaran biaya jahit akhir serta estimasi tanggal selesai.",
-      "Pelanggan berhak menyetujui atau menolak penawaran melalui halaman Lacak Pesanan.",
+      "Setiap pesanan dibuat berdasarkan kebutuhan dan permintaan pelanggan, termasuk model, bahan, ukuran, serta detail pengerjaan yang telah disepakati.",
+      "Pelanggan bertanggung jawab memastikan informasi dan referensi yang diberikan sudah sesuai dengan keinginan.",
+      "Tim Celmira berhak melakukan peninjauan terhadap detail pesanan sebelum menyetujui pengerjaan.",
+      "Ketersediaan bahan, model, dan detail tertentu dapat disesuaikan berdasarkan kondisi serta kemampuan produksi.",
     ],
   },
   {
-    title: "2. Skema Pembayaran DP 50% & Batas Waktu 24 Jam",
+    number: "02",
+    title: "Penawaran Harga",
     points: [
-      "Setelah penawaran disetujui pelanggan, Invoice DP sebesar 50% dari biaya jahit diterbitkan dengan batas waktu pembayaran 24 jam (atau sesuai pengaturan resmi pada invoice).",
-      "Pembayaran dilakukan melalui QRIS resmi Celmira Boutique yang tampil pada invoice, dan pelanggan wajib mengunggah bukti pembayaran pada halaman Lacak Pesanan.",
-      "Seluruh bukti pembayaran diverifikasi secara manual oleh admin — sistem tidak menganggap pembayaran lunas secara otomatis tanpa pemeriksaan admin.",
-      "Apabila batas waktu DP terlewati tanpa unggahan bukti pembayaran, status pesanan berubah menjadi Perlu Tinjauan Admin. Jika pelanggan sudah mengunggah bukti pembayaran sebelum tenggat, pesanan tidak dibatalkan otomatis selama menunggu verifikasi admin.",
+      "Harga setiap pesanan ditentukan berdasarkan model, jenis bahan, ukuran, tingkat kerumitan, dan detail pengerjaan.",
+      "Harga belum bersifat final sebelum ditinjau dan dikonfirmasi oleh admin Celmira.",
+      "Pelanggan berhak mempertimbangkan penawaran yang diberikan sebelum menyetujui pesanan.",
+      "Apabila terdapat perubahan permintaan yang memengaruhi biaya pengerjaan, penyesuaian harga akan dikomunikasikan terlebih dahulu kepada pelanggan.",
     ],
   },
   {
-    title: "3. Produksi & Snapshot Ukuran",
+    number: "03",
+    title: "Ketentuan Pembayaran",
     points: [
-      "Proses produksi (10 tahap produksi Celmira Tailor) hanya dimulai setelah pembayaran DP 50% berstatus terverifikasi oleh admin.",
-      "Pratinjau siluet pada Design Studio dan mannequin 2D pada Measurement Studio berfungsi sebagai ilustrasi acuan, bukan foto hasil akhir busana.",
-      "Saat pesanan diajukan, angka ukuran dan detail desain dikunci sebagai snapshot khusus pesanan tersebut. Perubahan profil ukuran di Measurement Studio pada kemudian hari tidak mengubah ukuran pesanan yang sudah diajukan.",
-      "Tim produksi tetap meninjau kelayakan ukuran sebelum pemotongan bahan dan dapat menghubungi pelanggan melalui Chat bila diperlukan klarifikasi.",
+      "Pembayaran dilakukan dengan sistem uang muka (DP) sebesar 50% dari total biaya jahit setelah penawaran harga disetujui.",
+      "Invoice DP memiliki batas waktu pembayaran selama 24 jam atau mengikuti tenggat yang tercantum pada invoice.",
+      "Pembayaran dilakukan melalui QRIS resmi Celmira Boutique yang tersedia pada halaman pembayaran.",
+      "Pelanggan wajib mengunggah bukti pembayaran untuk proses verifikasi oleh admin.",
+      "Pembayaran dinyatakan terverifikasi setelah diperiksa dan dikonfirmasi oleh admin.",
+      "Apabila batas waktu pembayaran terlewati tanpa adanya bukti pembayaran, pesanan dapat berstatus Perlu Tinjauan Admin dan perlu dikonfirmasi kembali kepada admin.",
     ],
   },
   {
-    title: "4. Pelunasan & Penyerahan / Pengiriman",
+    number: "04",
+    title: "Ketentuan Ukuran dan Detail Busana",
     points: [
-      "Setelah jahitan selesai dan lulus tahap Finishing & Quality Control, admin menerbitkan Invoice Pelunasan sebesar sisa 50% biaya jahit.",
-      "Biaya pengiriman (jika memilih metode kirim kurir) dipisahkan dari biaya jahit dan ditagihkan pada tahap pelunasan. Pengambilan langsung di Official Store Celmira Boutique tidak dikenakan biaya pengiriman (Rp 0).",
-      "Pesanan hanya diserahkan atau dikirim dengan nomor resi resmi setelah bukti pelunasan diverifikasi manual oleh admin.",
+      "Pelanggan bertanggung jawab memberikan informasi ukuran yang sesuai dan memastikan referensi ukuran yang dikirimkan dapat digunakan sebagai acuan pengerjaan.",
+      "Untuk pelanggan yang menggunakan baju contoh sebagai referensi ukuran, pastikan baju tersebut merupakan pakaian yang paling nyaman dan sesuai dengan ukuran yang diinginkan.",
+      "Detail ukuran, model, dan spesifikasi yang telah disepakati menjadi acuan pengerjaan pesanan.",
+      "Apabila diperlukan klarifikasi mengenai ukuran atau detail busana, tim Celmira dapat menghubungi pelanggan sebelum proses pengerjaan dilanjutkan.",
     ],
   },
   {
-    title: "5. Ketentuan Tambahan & Konsultasi",
+    number: "05",
+    title: "Perubahan Pesanan dan Proses Pengerjaan",
     points: [
-      "Hal-hal teknis khusus di luar alur standar di atas (seperti penyesuaian jadwal mendesak, perubahan detail setelah produksi dimulai, atau penanganan kendala pengiriman) disepakati secara tertulis bersama admin melalui Chat Pelanggan.",
-      `Ketentuan ini merangkum aturan operasional yang aktif di platform ${site.name} dan dapat diperbarui mengikuti kebijakan resmi ${site.brand}.`,
+      "Perubahan model, ukuran, bahan, atau detail pesanan setelah disepakati perlu dikonsultasikan terlebih dahulu dengan admin.",
+      "Perubahan yang diajukan setelah proses produksi dimulai dapat memengaruhi biaya maupun waktu penyelesaian.",
+      "Setiap perubahan hanya dapat dilakukan setelah mendapatkan persetujuan dari pihak Celmira.",
+      "Estimasi waktu pengerjaan dapat menyesuaikan tingkat kesulitan, antrean produksi, ketersediaan bahan, dan kondisi operasional.",
+    ],
+  },
+  {
+    number: "06",
+    title: "Pelunasan dan Pengiriman",
+    points: [
+      "Setelah pengerjaan selesai, pelanggan wajib melakukan pelunasan sebesar sisa 50% dari biaya jahit.",
+      "Apabila pelanggan memilih pengiriman melalui kurir, ongkos kirim dihitung secara terpisah dari biaya jahit.",
+      "Biaya pengiriman ditambahkan pada tagihan pelunasan.",
+      "Untuk pelanggan yang memilih pengambilan langsung di toko, tidak dikenakan biaya pengiriman.",
+      "Pesanan dapat diserahkan atau dikirim setelah pembayaran pelunasan diverifikasi oleh admin.",
+      "Informasi pengiriman atau pengambilan pesanan akan dikomunikasikan kepada pelanggan melalui saluran komunikasi yang tersedia.",
+    ],
+  },
+  {
+    number: "07",
+    title: "Komunikasi dan Ketentuan Tambahan",
+    points: [
+      "Pelanggan dapat menghubungi admin Celmira untuk berkonsultasi mengenai model, bahan, ukuran, maupun kebutuhan khusus lainnya.",
+      "Permintaan khusus yang berpotensi memengaruhi biaya, jadwal, atau detail pengerjaan perlu disepakati terlebih dahulu dengan admin.",
+      "Apabila terjadi kendala selama proses pengerjaan atau pengiriman, pelanggan dapat menghubungi admin untuk mendapatkan informasi dan penyelesaian lebih lanjut.",
+      "Celmira Boutique dapat memperbarui ketentuan layanan sesuai kebutuhan operasional. Setiap perubahan ketentuan akan diinformasikan melalui saluran komunikasi resmi Celmira.",
     ],
   },
 ];
@@ -57,28 +89,49 @@ export default function SyaratKetentuanPage() {
   return (
     <div>
       <PageIntro
-        description={`Ketentuan operasional pemesanan jahit custom, penawaran harga, pembayaran DP 50%, produksi, dan pelunasan pada platform ${site.name}.`}
+        description="Ketentuan ini dibuat sebagai panduan bagi pelanggan dalam menggunakan layanan jahit dan custom busana Celmira Boutique. Dengan mengajukan pesanan, pelanggan dianggap telah memahami ketentuan berikut."
+        descriptionClassName="max-w-2xl text-pretty text-sm leading-relaxed text-muted sm:text-[0.95rem]"
         eyebrow="Syarat & Ketentuan"
-        title="Ketentuan layanan jahit custom Celmira Tailor."
+        showExternalHelp={false}
+        status=""
+        title="Syarat & Ketentuan Layanan Jahit Custom Celmira Boutique"
+        titleClassName="max-w-3xl text-[2rem] leading-[1.15] sm:text-[2.6rem]"
       />
 
       <div className="shell pb-20">
-        <div className="mx-auto max-w-3xl space-y-6">
+        <div className="mx-auto max-w-3xl space-y-5">
           {termsSections.map((section) => (
             <section
-              className="rounded-[1.5rem] border border-cocoa/14 bg-ivory p-6 sm:p-7"
-              key={section.title}
+              className="rounded-[1.5rem] border border-cocoa/14 bg-ivory p-6 shadow-[0_10px_28px_-24px_rgba(89,64,57,0.28)] sm:p-7"
+              key={section.number}
             >
-              <h2 className="font-[family-name:var(--font-display)] text-xl text-espresso">
-                {section.title}
-              </h2>
-              <ul className="mt-3 flex list-disc flex-col gap-2 pl-5 text-sm leading-relaxed text-muted">
+              <div className="flex items-baseline gap-3">
+                <span className="font-[family-name:var(--font-display)] text-lg italic text-[#B67E78]">
+                  {section.number}.
+                </span>
+                <h2 className="font-[family-name:var(--font-display)] text-xl leading-snug text-espresso sm:text-[1.35rem]">
+                  {section.title}
+                </h2>
+              </div>
+              <ul className="mt-4 flex flex-col gap-2.5 pl-1 text-sm leading-[1.8] text-muted">
                 {section.points.map((point) => (
-                  <li key={point}>{point}</li>
+                  <li className="flex items-start gap-2.5" key={point}>
+                    <span
+                      aria-hidden="true"
+                      className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-cocoa/45"
+                    />
+                    <span>{point}</span>
+                  </li>
                 ))}
               </ul>
             </section>
           ))}
+
+          {/* Penutup */}
+          <div className="rounded-[1.5rem] border border-cocoa/14 bg-cream/55 p-6 text-sm leading-[1.8] text-espresso sm:p-7">
+            Dengan mengajukan dan menyetujui pesanan, pelanggan dianggap telah membaca serta
+            memahami Syarat &amp; Ketentuan layanan jahit custom Celmira Boutique.
+          </div>
 
           <div className="flex flex-wrap items-center justify-between gap-4 border-t border-cocoa/12 pt-6 text-xs text-muted">
             <p>

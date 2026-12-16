@@ -2,22 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { OrderingStepGuide } from "@/components/cara-pemesanan/OrderingStepGuide";
 import { PageIntro } from "@/components/ui/PageIntro";
-import { CheckIcon } from "@/components/ui/icons";
+import { ArrowUpRight } from "@/components/ui/icons";
 import { PRODUCTION_STAGES } from "@/lib/order-tracking";
 
 export const metadata: Metadata = {
   title: "Cara Pemesanan",
   description:
-    "Panduan lengkap pemesanan jahit custom di Celmira Tailor: Design Studio, Measurement Studio, penawaran harga, DP 50%, 10 tahap produksi, hingga pelunasan.",
+    "Panduan lengkap pemesanan jahit custom di Celmira Tailor: penawaran harga, DP 50%, 10 tahap produksi, hingga pelunasan.",
 };
-
-const paymentHighlights = [
-  "Pengajuan pesanan tidak langsung menimbulkan tagihan — admin meninjau desain, bahan, dan ukuran terlebih dahulu.",
-  "Setelah penawaran harga akhir disetujui pelanggan, Invoice DP sebesar 50% biaya jahit diterbitkan dengan batas waktu 24 jam.",
-  "Pembayaran dilakukan melalui QRIS resmi yang ditampilkan pada halaman Lacak Pesanan, lalu bukti pembayaran diunggah untuk diverifikasi manual oleh admin.",
-  "Pesanan masuk antrean produksi setelah pembayaran DP diverifikasi admin.",
-  "Biaya pengiriman dipisahkan dari biaya jahit dan ditagihkan pada tahap pelunasan (sisa 50% biaya jahit + ongkos kirim bila menggunakan kurir).",
-];
 
 export default function CaraPemesananPage() {
   return (
@@ -53,31 +45,30 @@ export default function CaraPemesananPage() {
           <OrderingStepGuide />
         </section>
 
-        {/* Skema Penawaran & Pembayaran */}
+        {/* Penting untuk Diperhatikan — Syarat & Ketentuan Pemesanan */}
         <section
           className="scroll-mt-24 rounded-[1.75rem] border border-cocoa/14 bg-cream/45 p-6 focus:outline-none sm:p-9"
           id="ketentuan"
           tabIndex={-1}
         >
-          <p className="eyebrow">Penawaran &amp; Pembayaran</p>
+          <p className="eyebrow">PENTING UNTUK DIPERHATIKAN</p>
           <h2 className="mt-1 font-[family-name:var(--font-display)] text-2xl text-espresso sm:text-3xl">
-            Aturan Invoice DP 50% &amp; Pelunasan
+            Syarat &amp; Ketentuan Pemesanan
           </h2>
-          <ul className="mt-5 flex flex-col gap-3">
-            {paymentHighlights.map((text) => (
-              <li className="flex items-start gap-3 text-sm leading-relaxed text-muted" key={text}>
-                <CheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-cocoa" />
-                <span>{text}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-5 text-xs text-muted">
-            Baca ketentuan lengkap pada halaman{" "}
-            <Link className="font-medium text-espresso underline underline-offset-4" href="/syarat-ketentuan">
-              Syarat &amp; Ketentuan
-            </Link>
-            .
+          <p className="mt-3 max-w-2xl text-sm leading-[1.85] text-muted sm:text-[0.95rem]">
+            Sebelum melanjutkan pemesanan, setiap pelanggan wajib membaca dan memahami Syarat &amp;
+            Ketentuan layanan jahit custom Celmira Boutique. Dengan mengajukan pesanan, pelanggan
+            dianggap telah menyetujui seluruh ketentuan yang berlaku.
           </p>
+          <div className="mt-6">
+            <Link
+              className="group inline-flex w-fit items-center gap-2 rounded-full border border-cocoa/25 bg-ivory px-5 py-2.5 text-[0.6875rem] font-medium uppercase tracking-[0.14em] text-espresso transition-all duration-200 hover:border-espresso hover:bg-espresso hover:text-ivory active:scale-[0.97]"
+              href="/syarat-ketentuan"
+            >
+              BACA SYARAT &amp; KETENTUAN
+              <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+            </Link>
+          </div>
         </section>
 
         {/* 10 Tahap Produksi */}
