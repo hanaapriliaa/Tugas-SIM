@@ -211,12 +211,15 @@ export function PortfolioGrid() {
       id="portofolio"
     >
       <div className="shell py-20 sm:py-24 lg:py-28">
-        <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
+        <div className="flex flex-col gap-3">
           <SectionHeading
-            description="Dokumentasi hasil jahitan yang dipublikasikan sendiri oleh Celmira Boutique. Kami tidak menampilkan karya yang bukan milik Celmira."
+            description="Lihat berbagai hasil jahitan dan pengerjaan busana Celmira Boutique yang telah kami dokumentasikan sebagai gambaran kualitas dan ketelitian dalam setiap proses."
             eyebrow="Portofolio"
-            title={<span id="portofolio-title">Pengerjaan yang bisa dilihat langsung.</span>}
+            title={<span id="portofolio-title">Karya yang berbicara melalui setiap detail.</span>}
           />
+          <p className="max-w-xl text-xs leading-relaxed text-muted/85">
+            Seluruh foto yang ditampilkan merupakan dokumentasi hasil pengerjaan Celmira Boutique.
+          </p>
         </div>
 
         <div className="mt-12 grid items-start gap-8 md:grid-cols-2 lg:gap-10">
