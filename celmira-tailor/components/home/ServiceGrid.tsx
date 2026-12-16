@@ -1,5 +1,5 @@
-import { ServiceCategoryCard } from "@/components/home/ServiceCategoryCard";
 import Link from "next/link";
+import { ServiceCategoryCard } from "@/components/home/ServiceCategoryCard";
 import { ArrowRight } from "@/components/ui/icons";
 import { serviceCategories } from "@/lib/services";
 
@@ -7,13 +7,13 @@ export function ServiceGrid() {
   return (
     <section
       aria-labelledby="layanan-title"
-      className="bg-cream/35 py-20 sm:py-24 lg:py-28"
+      className="bg-cream/35 py-16 sm:py-20 lg:py-24"
       id="layanan"
     >
       <div className="shell">
-        <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,39fr)_minmax(0,61fr)] lg:items-start lg:gap-14 xl:gap-16">
-          {/* Kolom kiri (± 39%) — Pengantar Editorial (sticky di desktop) */}
-          <div className="flex flex-col gap-5 lg:sticky lg:top-24">
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,39fr)_minmax(0,61fr)] lg:items-center lg:gap-12 xl:gap-14">
+          {/* Kolom kiri (± 39%) — Pengantar Editorial (statis, tanpa sticky) */}
+          <div className="flex flex-col gap-5">
             <p className="eyebrow">Kategori Pesanan</p>
             <h2
               className="text-balance font-[family-name:var(--font-display)] text-[2rem] leading-[1.14] text-espresso sm:text-[2.45rem] lg:text-[2.6rem]"
@@ -40,17 +40,14 @@ export function ServiceGrid() {
             </p>
           </div>
 
-          {/* Kolom kanan (± 61%) — 8 Kartu Kategori (2 kolom × 4 baris, scroll independen di desktop) */}
+          {/* Kolom kanan (± 61%) — Grid Statis 2 kolom × 4 baris (8 kategori tampil bersamaan) */}
           <div
             aria-label="Daftar kategori layanan"
-            className="lg:max-h-[min(34rem,calc(100vh-9rem))] lg:overflow-y-auto lg:overscroll-contain lg:pr-2 lg:[scrollbar-color:rgba(112,79,70,0.28)_transparent] lg:[scrollbar-width:thin]"
-            data-service-scroll-container="true"
+            className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:gap-3.5"
           >
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:gap-5">
-              {serviceCategories.map((service) => (
-                <ServiceCategoryCard key={service.name} service={service} />
-              ))}
-            </div>
+            {serviceCategories.map((service) => (
+              <ServiceCategoryCard key={service.name} service={service} />
+            ))}
           </div>
         </div>
       </div>

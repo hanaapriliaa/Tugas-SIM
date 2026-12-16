@@ -10,18 +10,18 @@ export function ServiceCategoryCard({ service }: ServiceCategoryCardProps) {
     <article className="h-full">
       <Link
         aria-label={`Lihat kategori ${service.name} di katalog jahit`}
-        className="group flex h-full flex-col justify-between gap-5 rounded-2xl border border-cocoa/12 bg-ivory p-6 transition-colors duration-300 hover:border-cocoa/30 hover:bg-cream/40 sm:p-7"
+        className="group flex h-full flex-col justify-between gap-2.5 rounded-2xl border border-cocoa/12 bg-ivory p-4 transition-colors duration-300 hover:border-cocoa/30 hover:bg-cream/40 sm:p-4.5"
         href="/catalog"
       >
-        <span className="text-[0.6875rem] font-medium tracking-[0.22em] text-cocoa/65">
+        <span className="text-[0.65rem] font-medium tracking-[0.22em] text-cocoa/65">
           {service.index}
         </span>
 
-        <div className="flex flex-col gap-2">
-          <h3 className="font-[family-name:var(--font-display)] text-[1.3rem] leading-snug text-espresso">
+        <div className="flex flex-col gap-1">
+          <h3 className="font-[family-name:var(--font-display)] text-[1.125rem] leading-snug text-espresso">
             {service.name}
           </h3>
-          <p className="text-pretty text-[0.875rem] leading-[1.7] text-muted">
+          <p className="text-pretty text-[0.8125rem] leading-[1.55] text-muted">
             {service.description}
           </p>
         </div>
