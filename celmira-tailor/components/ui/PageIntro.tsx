@@ -16,6 +16,8 @@ type PageIntroProps = {
   note?: string;
   primaryCta?: { href: string; label: string };
   secondaryCta?: { href: string; label: string };
+  /** Tampilkan catatan bantuan eksternal di bagian bawah intro. Default: true. */
+  showExternalHelp?: boolean;
 };
 
 /**
@@ -31,6 +33,7 @@ export function PageIntro({
   note,
   primaryCta,
   secondaryCta,
+  showExternalHelp = true,
 }: PageIntroProps) {
   return (
     <div className="shell py-20 sm:py-24 lg:py-28">
@@ -92,21 +95,23 @@ export function PageIntro({
         ) : null}
       </div>
 
-      <div className="rule mt-16 flex flex-col gap-4 pt-8 sm:flex-row sm:items-center sm:justify-between">
-        <p className="max-w-md text-sm leading-relaxed text-muted">
-          Sementara fitur ini disiapkan, pesanan custom dapat didiskusikan langsung dengan tim
-          Celmira Boutique.
-        </p>
-        <Link
-          className="link-underline"
-          href="https://celmiraboutique.com/jahit"
-          rel="noreferrer"
-          target="_blank"
-        >
-          Layanan jahit Celmira
-          <ArrowRight className="h-3.5 w-3.5" />
-        </Link>
-      </div>
+      {showExternalHelp ? (
+        <div className="rule mt-16 flex flex-col gap-4 pt-8 sm:flex-row sm:items-center sm:justify-between">
+          <p className="max-w-md text-sm leading-relaxed text-muted">
+            Sementara fitur ini disiapkan, pesanan custom dapat didiskusikan langsung dengan tim
+            Celmira Boutique.
+          </p>
+          <Link
+            className="link-underline"
+            href="https://celmiraboutique.com/jahit"
+            rel="noreferrer"
+            target="_blank"
+          >
+            Layanan jahit Celmira
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+      ) : null}
     </div>
   );
 }

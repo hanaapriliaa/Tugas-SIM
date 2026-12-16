@@ -26,6 +26,7 @@ export default function CaraPemesananPage() {
       <PageIntro
         description="Ikuti alur terukur dari perancangan desain, pencatatan ukuran, konfirmasi penawaran harga, pembayaran DP 50%, hingga pelacakan 10 tahap produksi."
         eyebrow="Cara Pemesanan"
+        showExternalHelp={false}
         title="Langkah jelas dari ide sampai busana siap dipakai."
       />
 
