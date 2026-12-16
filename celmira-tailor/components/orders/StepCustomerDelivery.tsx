@@ -108,6 +108,10 @@ export function StepCustomerDelivery({
     if (issue && issue.checkpointId === stepId) {
       return issue.message;
     }
+    if (stepId === 1 && altType) {
+      const altErr = getAltContactError(altType, customer.alternativeContact ?? "");
+      if (altErr) return altErr;
+    }
     return null;
   }
 
@@ -392,13 +396,18 @@ export function StepCustomerDelivery({
                                 type={altType === "Email" ? "email" : "text"}
                                 value={customer.alternativeContact ?? ""}
                               />
+                              <p className="mt-1 text-[0.6875rem] text-muted">
+                                {altType === "Instagram" || altType === "Telegram"
+                                  ? "Awali dengan @, contoh: @celmira.tailor"
+                                  : "Contoh: 0812xxxxxxxx"}
+                              </p>
                               {customer.alternativeContact &&
                               getAltContactError(altType, customer.alternativeContact) ? (
-                                <p className="mt-1 text-xs text-red-600">
+                                <p className="mt-1 text-xs text-rose-800" role="alert">
                                   {getAltContactError(altType, customer.alternativeContact)}
                                 </p>
                               ) : showCheckpointErrors[1] && !customer.alternativeContact?.trim() ? (
-                                <p className="mt-1 text-xs text-red-600">
+                                <p className="mt-1 text-xs text-rose-800" role="alert">
                                   Informasi kontak alternatif wajib diisi.
                                 </p>
                               ) : null}
