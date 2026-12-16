@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { ArrowRight } from "@/components/ui/icons";
@@ -9,8 +10,8 @@ type PlannedItem = {
 
 type PageIntroProps = {
   eyebrow: string;
-  title: string;
-  description: string;
+  title: ReactNode;
+  description: ReactNode;
   status?: string;
   planned?: PlannedItem[];
   note?: string;
@@ -18,6 +19,10 @@ type PageIntroProps = {
   secondaryCta?: { href: string; label: string };
   /** Tampilkan catatan bantuan eksternal di bagian bawah intro. Default: true. */
   showExternalHelp?: boolean;
+  /** Kelas ukuran/line-height opsional untuk heading utama halaman. */
+  titleClassName?: string;
+  /** Kelas tipografi opsional untuk deskripsi halaman. */
+  descriptionClassName?: string;
 };
 
 /**
@@ -34,23 +39,33 @@ export function PageIntro({
   primaryCta,
   secondaryCta,
   showExternalHelp = true,
+  titleClassName = "text-[2.4rem] leading-[1.08] sm:text-[3.2rem] lg:text-[3.6rem]",
+  descriptionClassName = "max-w-xl text-pretty text-[1.0125rem] leading-[1.9] text-muted",
 }: PageIntroProps) {
   return (
     <div className="shell py-20 sm:py-24 lg:py-28">
-      <div className="grid gap-14 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:gap-20">
+      <div
+        className={
+          planned.length > 0
+            ? "grid gap-14 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:gap-20"
+            : "max-w-3xl"
+        }
+      >
         <div className="flex flex-col gap-7">
           <div className="flex flex-wrap items-center gap-4">
             <p className="eyebrow">{eyebrow}</p>
-            <span className="rounded-full border border-cocoa/25 px-3 py-1 text-[0.625rem] font-medium uppercase tracking-[0.18em] text-cocoa">
-              {status}
-            </span>
+            {status ? (
+              <span className="rounded-full border border-cocoa/25 px-3 py-1 text-[0.625rem] font-medium uppercase tracking-[0.18em] text-cocoa">
+                {status}
+              </span>
+            ) : null}
           </div>
 
-          <h1 className="text-balance text-[2.4rem] leading-[1.08] text-espresso sm:text-[3.2rem] lg:text-[3.6rem]">
+          <h1 className={`text-balance text-espresso ${titleClassName}`}>
             {title}
           </h1>
 
-          <p className="max-w-xl text-pretty text-[1.0125rem] leading-[1.9] text-muted">
+          <p className={descriptionClassName}>
             {description}
           </p>
 

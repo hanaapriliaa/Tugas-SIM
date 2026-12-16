@@ -24,10 +24,23 @@ export default function CaraPemesananPage() {
   return (
     <div>
       <PageIntro
-        description="Ikuti alur terukur dari perancangan desain, pencatatan ukuran, konfirmasi penawaran harga, pembayaran DP 50%, hingga pelacakan 10 tahap produksi."
+        description={
+          <>
+            <strong className="font-bold">Yuk, ikuti langkah pemesanan berikut</strong> agar kami
+            bisa segera mulai mengerjakan busana yang kamu inginkan.
+          </>
+        }
+        descriptionClassName="max-w-xl text-pretty text-sm leading-relaxed text-muted sm:text-[0.95rem]"
         eyebrow="Cara Pemesanan"
         showExternalHelp={false}
-        title="Langkah jelas dari ide sampai busana siap dipakai."
+        status=""
+        title={
+          <>
+            <span className="block">Sudah ada gambaran busana</span>
+            <span className="block">yang ingin kamu buat?</span>
+          </>
+        }
+        titleClassName="max-w-3xl text-[2.2rem] leading-[1.1] sm:text-[2.9rem]"
       />
 
       <div className="shell space-y-16 pb-20">
