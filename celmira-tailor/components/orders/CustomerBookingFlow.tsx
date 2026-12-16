@@ -405,6 +405,11 @@ export function CustomerBookingFlow() {
     return () => window.clearTimeout(timer);
   }, [validationToast]);
 
+  const isCurrentStepValid = useMemo(() => {
+    if (currentStep === 5) return validateStep5(draft).valid;
+    return validateForStep(currentStep, draft).valid;
+  }, [currentStep, draft, productionSchedule]);
+
   function handleNext() {
     if (currentStep === 4) {
       const minWorkingDate = addWorkingDays(new Date(), 7);
@@ -869,7 +874,15 @@ export function CustomerBookingFlow() {
   const step1FooterNavigation = (
     <div className="flex flex-col-reverse gap-3 border-t border-cocoa/12 pt-6 sm:flex-row sm:items-center sm:justify-between">
       <div />
-      <button className={buttonClass("solid")} onClick={handleNext} type="button">
+      <button
+        className={buttonClass(
+          "solid",
+          "disabled:bg-muted/35 disabled:text-ink/50 disabled:shadow-none"
+        )}
+        disabled={!isCurrentStepValid}
+        onClick={handleNext}
+        type="button"
+      >
         {nextCtaLabel}
         <ArrowRight className="h-4 w-4 transition-transform duration-500 group-hover:translate-x-1" />
       </button>
@@ -1435,7 +1448,15 @@ export function CustomerBookingFlow() {
                 </button>
 
                 {currentStep < 5 ? (
-                  <button className={buttonClass("solid")} onClick={handleNext} type="button">
+                  <button
+        className={buttonClass(
+          "solid",
+          "disabled:bg-muted/35 disabled:text-ink/50 disabled:shadow-none"
+        )}
+        disabled={!isCurrentStepValid}
+        onClick={handleNext}
+        type="button"
+      >
                     {nextCtaLabel}
                     <ArrowRight className="h-4 w-4 transition-transform duration-500 group-hover:translate-x-1" />
                   </button>
@@ -1474,7 +1495,15 @@ export function CustomerBookingFlow() {
             </button>
 
             {currentStep < 5 ? (
-              <button className={buttonClass("solid")} onClick={handleNext} type="button">
+              <button
+        className={buttonClass(
+          "solid",
+          "disabled:bg-muted/35 disabled:text-ink/50 disabled:shadow-none"
+        )}
+        disabled={!isCurrentStepValid}
+        onClick={handleNext}
+        type="button"
+      >
                 {nextCtaLabel}
                 <ArrowRight className="h-4 w-4 transition-transform duration-500 group-hover:translate-x-1" />
               </button>
