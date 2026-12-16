@@ -18,7 +18,7 @@ export function Header() {
   const menuButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    const onScroll = () => setIsScrolled(window.scrollY > 12);
+    const onScroll = () => setIsScrolled(window.scrollY > 24);
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
@@ -31,13 +31,17 @@ export function Header() {
   return (
     <>
       <header
-        className={`no-print sticky top-0 z-40 border-b transition-colors duration-500 lg:hidden ${
+        className={`no-print sticky top-0 z-40 border-b transition-all duration-200 motion-reduce:transition-none lg:hidden ${
           isScrolled
-            ? "border-cocoa/10 bg-ivory/95 backdrop-blur-md"
+            ? "border-cocoa/10 bg-ivory/95 shadow-[0_1px_8px_rgba(0,0,0,0.05)] backdrop-blur-md"
             : "border-cocoa/8 bg-ivory/85 backdrop-blur-sm"
         }`}
       >
-        <div className="shell flex h-20 items-center justify-between gap-3">
+        <div
+          className={`shell flex items-center justify-between gap-3 transition-all duration-200 motion-reduce:transition-none ${
+            isScrolled ? "h-14" : "h-20"
+          }`}
+        >
           <div className="flex min-w-0 items-center gap-2.5">
             <CustomerBackButton />
             <Link
@@ -47,7 +51,9 @@ export function Header() {
             >
               <Image
                 alt="Celmira Boutique"
-                className="h-11 w-auto sm:h-12"
+                className={`w-auto transition-all duration-200 motion-reduce:transition-none ${
+                  isScrolled ? "h-8 sm:h-9" : "h-11 sm:h-12"
+                }`}
                 height={533}
                 priority
                 src="/images/logo.png"
@@ -64,7 +70,9 @@ export function Header() {
           <div className="flex items-center gap-3">
             <Link
               aria-label="Akun Saya"
-              className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-espresso transition-colors duration-200 hover:bg-cream"
+              className={`inline-flex items-center justify-center rounded-lg text-espresso transition-all duration-200 hover:bg-cream motion-reduce:transition-none ${
+                isScrolled ? "h-10 w-10" : "h-11 w-11"
+              }`}
               href="/akun"
               title="Akun Saya"
             >
@@ -75,7 +83,9 @@ export function Header() {
               aria-controls="mobile-navigation"
               aria-expanded={isMenuOpen}
               aria-label="Buka menu navigasi"
-              className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg text-espresso transition-colors duration-200 hover:bg-cream"
+              className={`inline-flex cursor-pointer items-center justify-center rounded-lg text-espresso transition-all duration-200 hover:bg-cream motion-reduce:transition-none ${
+                isScrolled ? "h-10 w-10" : "h-11 w-11"
+              }`}
               onClick={() => setIsMenuOpen(true)}
               ref={menuButtonRef}
               type="button"
