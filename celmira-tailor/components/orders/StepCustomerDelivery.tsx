@@ -396,11 +396,6 @@ export function StepCustomerDelivery({
                                 type={altType === "Email" ? "email" : "text"}
                                 value={customer.alternativeContact ?? ""}
                               />
-                              <p className="mt-1 text-[0.6875rem] text-muted">
-                                {altType === "Instagram" || altType === "Telegram"
-                                  ? "Awali dengan @, contoh: @celmira.tailor"
-                                  : "Contoh: 0812xxxxxxxx"}
-                              </p>
                               {customer.alternativeContact &&
                               getAltContactError(altType, customer.alternativeContact) ? (
                                 <p className="mt-1 text-xs text-rose-800" role="alert">
@@ -410,7 +405,13 @@ export function StepCustomerDelivery({
                                 <p className="mt-1 text-xs text-rose-800" role="alert">
                                   Informasi kontak alternatif wajib diisi.
                                 </p>
-                              ) : null}
+                              ) : (
+                                <p className="mt-1 text-[0.6875rem] text-muted">
+                                  {altType === "Instagram" || altType === "Telegram"
+                                    ? "Awali dengan @, contoh: @celmira.tailor"
+                                    : "Contoh: 0812xxxxxxxx"}
+                                </p>
+                              )}
                             </>
                           ) : null}
                         </div>
