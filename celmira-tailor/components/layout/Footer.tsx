@@ -38,7 +38,7 @@ export function Footer() {
           </div>
 
           <nav aria-label="Menu Utama Celmira Tailor" className="flex flex-col gap-2.5">
-            <h2 className="text-base font-semibold uppercase tracking-[0.14em] text-[#5f4039]">
+            <h2 className="text-base font-bold uppercase tracking-[0.14em] text-[#5f4039]">
               Menu Utama
             </h2>
             {FOOTER_MAIN_LINKS.map((item) => (
@@ -53,7 +53,7 @@ export function Footer() {
           </nav>
 
           <nav aria-label="Informasi Celmira Tailor" className="flex flex-col gap-2.5">
-            <h2 className="text-base font-semibold uppercase tracking-[0.14em] text-[#5f4039]">
+            <h2 className="text-base font-bold uppercase tracking-[0.14em] text-[#5f4039]">
               Informasi
             </h2>
             {FOOTER_INFO_LINKS.map((item) => (
