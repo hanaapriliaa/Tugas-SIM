@@ -214,6 +214,7 @@ export function PortfolioGrid() {
         <div className="flex flex-col gap-3">
           <SectionHeading
             description="Lihat berbagai hasil jahitan dan pengerjaan busana Celmira Boutique yang telah kami dokumentasikan sebagai gambaran kualitas dan ketelitian dalam setiap proses."
+            descriptionClassName="max-w-xl text-balance lg:max-w-[700px]"
             eyebrow="Portofolio"
             title={<span id="portofolio-title">Karya yang berbicara melalui setiap detail.</span>}
           />

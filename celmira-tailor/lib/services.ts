@@ -24,7 +24,7 @@ export const serviceCategories: ServiceCategory[] = [
   },
   {
     index: "03",
-    name: "Kemeja Pria",
+    name: "Kemeja",
     description: "Kerah, manset, dan ukuran yang presisi untuk pemakaian formal.",
     detail: "Formal, kerja, dan kasual",
   },
