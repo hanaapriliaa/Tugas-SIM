@@ -599,7 +599,7 @@ export function SiteNavMenu({ collapsed = false, onNavigate, idPrefix }: SiteNav
                         collapsed ? "justify-center px-2" : "gap-3 px-3.5"
                       } ${
                         active
-                          ? "bg-espresso text-ivory shadow-xs"
+                          ? "bg-espresso text-ivory shadow-[0_6px_16px_-4px_rgba(59,43,37,0.35)]"
                           : "text-espresso/85 hover:translate-x-0.5 hover:bg-sand/35 hover:text-espresso motion-reduce:hover:translate-x-0"
                       }`}
                       href={item.href}
