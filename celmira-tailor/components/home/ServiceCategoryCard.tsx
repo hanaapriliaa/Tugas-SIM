@@ -1,4 +1,3 @@
-import Link from "next/link";
 import type { ServiceCategory } from "@/lib/services";
 
 type ServiceCategoryCardProps = {
@@ -8,11 +7,7 @@ type ServiceCategoryCardProps = {
 export function ServiceCategoryCard({ service }: ServiceCategoryCardProps) {
   return (
     <article className="h-full">
-      <Link
-        aria-label={`Lihat kategori ${service.name} di katalog jahit`}
-        className="group flex h-full flex-col justify-between gap-2.5 rounded-2xl border border-cocoa/12 bg-ivory p-4 transition-colors duration-300 hover:border-cocoa/30 hover:bg-cream/40 sm:p-4.5"
-        href="/catalog"
-      >
+      <div className="flex h-full cursor-default flex-col justify-between gap-2.5 rounded-2xl border border-cocoa/12 bg-ivory p-4 transition-colors duration-300 hover:border-cocoa/25 hover:bg-cream/40 sm:p-4.5">
         <span className="text-[0.65rem] font-medium tracking-[0.22em] text-cocoa/65">
           {service.index}
         </span>
@@ -25,7 +20,7 @@ export function ServiceCategoryCard({ service }: ServiceCategoryCardProps) {
             {service.description}
           </p>
         </div>
-      </Link>
+      </div>
     </article>
   );
 }
