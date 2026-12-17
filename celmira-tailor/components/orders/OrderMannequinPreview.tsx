@@ -1759,7 +1759,6 @@ type OrderMannequinPreviewProps = {
   lockedSpecKeys?: Array<"fabric" | "color" | "motif" | "sleeve" | "collar" | "length">;
   measurementFieldsOverride?: MeasurementTemplateField[];
   className?: string;
-  floatQuickChipUp?: boolean;
 };
 
 export function OrderMannequinPreview({
@@ -1783,8 +1782,7 @@ export function OrderMannequinPreview({
   onChipFeatureFocus,
   lockedSpecKeys = [],
   measurementFieldsOverride,
-  className = "order-1 lg:order-2 lg:sticky lg:top-6 lg:self-start",
-  floatQuickChipUp = false,
+  className = "order-1 lg:order-2 lg:sticky lg:top-20 lg:self-start",
 }: OrderMannequinPreviewProps) {
   const [activeQuickChip, setActiveQuickChip] = useState<QuickChipId | null>(null);
   const [isQuickScaleOpen, setIsQuickScaleOpen] = useState(false);
@@ -2236,13 +2234,7 @@ export function OrderMannequinPreview({
             </div>
 
             {effectiveQuickChip ? (
-              <div
-                className={
-                  floatQuickChipUp
-                    ? "absolute bottom-full left-0 right-0 z-30 mb-2 rounded-2xl border border-espresso/20 bg-ivory p-3.5 shadow-lg"
-                    : "mt-3 rounded-2xl border border-espresso/20 bg-ivory p-3.5 shadow-xs"
-                }
-              >
+              <div className="mt-3 rounded-2xl border border-espresso/20 bg-ivory p-3.5 shadow-xs">
                 <div className="mb-2.5 border-b border-cocoa/10 pb-2">
                   <p className="text-[0.625rem] font-semibold uppercase tracking-[0.16em] text-cocoa">
                     {effectiveQuickChip === "color" ? (
