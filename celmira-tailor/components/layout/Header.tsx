@@ -31,7 +31,7 @@ export function Header() {
   return (
     <>
       <header
-        className={`no-print sticky top-0 z-40 border-b transition-all duration-200 motion-reduce:transition-none lg:hidden ${
+        className={`no-print sticky top-0 z-40 border-b transition-all duration-200 motion-reduce:transition-none ${
           isScrolled
             ? "border-cocoa/10 bg-ivory/95 shadow-[0_1px_8px_rgba(0,0,0,0.05)] backdrop-blur-md"
             : "border-cocoa/8 bg-ivory/85 backdrop-blur-sm"
