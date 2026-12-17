@@ -68,19 +68,12 @@ export function AdminSidebar({
       <div>
         <div className="flex items-center justify-between border-b border-cocoa/12 px-5 py-5">
           <Link
-            className="flex items-center gap-3"
+            className="flex flex-col items-start"
             href="/admin/dashboard"
             onClick={onCloseMobile}
           >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-espresso font-[family-name:var(--font-display)] text-lg font-semibold text-ivory">
-              C
-            </span>
-            <div className="min-w-0">
-              <p className="font-[family-name:var(--font-display)] text-base font-semibold tracking-[0.12em] text-espresso">
-                CELMIRA
-              </p>
-              <p className="text-[0.6875rem] text-muted">Admin Dashboard</p>
-            </div>
+            <img alt="Celmira" className="h-8 w-auto" src="/images/logo.png" />
+            <p className="mt-1 text-[0.6875rem] text-muted">Admin Dashboard</p>
           </Link>
           <button
             aria-label="Tutup menu sidebar"
