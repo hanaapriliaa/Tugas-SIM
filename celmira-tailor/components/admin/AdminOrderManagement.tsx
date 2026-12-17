@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from "react";
 import { SIMULATED_ADMIN_ORDERS } from "@/lib/admin-order-simulation";
 import type { AdminOrderActionBody } from "@/app/api/admin/orders/[orderId]/action/route";
-import { OrderHistoryLog } from "@/components/track/OrderHistoryLog";
 import { StatusBadge } from "@/components/track/StatusBadge";
 import { buttonClass } from "@/components/ui/ButtonLink";
 import {
@@ -116,6 +115,25 @@ export function AdminOrderManagement({
   const [hydrated, setHydrated] = useState(false);
 
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
+  const [designDecision, setDesignDecision] = useState<"approved" | "rejected" | null>(null);
+  const [designRevisionNote, setDesignRevisionNote] = useState("");
+  const [designSavedMsg, setDesignSavedMsg] = useState<string | null>(null);
+  const [scheduleDecision, setScheduleDecision] = useState<"approved" | "rejected" | null>(null);
+  const [scheduleRevisionNote, setScheduleRevisionNote] = useState("");
+  const [scheduleSavedMsg, setScheduleSavedMsg] = useState<string | null>(null);
+  const [courierInput, setCourierInput] = useState("");
+
+  useEffect(() => {
+    if (!isDetailModalOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsDetailModalOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isDetailModalOpen]);
   const [orderContext, setOrderContext] = useState<AdminOrderIntegratedContext | null>(null);
   const [filter, setFilter] = useState<OrderFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -862,8 +880,8 @@ export function AdminOrderManagement({
 
       {/* Layout Utama: Daftar Pesanan + Panel Pengelolaan Detail */}
       <div className="mt-7 grid gap-7 lg:grid-cols-12">
-        {/* Sidebar Daftar Pesanan */}
-        <aside className="space-y-4 lg:col-span-4">
+        {/* Daftar Pesanan Lebar Penuh */}
+        <aside className="space-y-4 lg:col-span-12">
           <div className="rounded-[1.75rem] border border-cocoa/14 bg-cream/45 p-5">
             <div className="relative">
               <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
@@ -916,20 +934,21 @@ export function AdminOrderManagement({
                 </Link>
               </div>
             ) : (
-              <ul className="mt-4 max-h-[680px] space-y-2.5 overflow-y-auto pr-1">
+              <ul className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                 {filteredOrders.map((order) => {
                   const journey = getOrderJourney(order);
                   const isSelected = order.id === selectedOrderId;
                   return (
                     <li key={order.id}>
                       <button
-                        className={`w-full rounded-2xl border p-4 text-left transition-colors ${
+                        className={`h-full w-full rounded-2xl border p-4 text-left transition-colors ${
                           isSelected
                             ? "border-espresso/45 bg-ivory shadow-sm"
                             : "border-cocoa/12 bg-ivory/70 hover:border-cocoa/35 hover:bg-ivory"
                         }`}
                         onClick={() => {
                           setSelectedOrderId(order.id);
+                          setIsDetailModalOpen(true);
                           setFeedback(null);
                           setErrorMessage(null);
                         }}
@@ -963,23 +982,55 @@ export function AdminOrderManagement({
           </div>
         </aside>
 
-        {/* Detail & Aksi Pengelolaan Pesanan Terpilih */}
-        <div className="space-y-6 lg:col-span-8">
-          {!selectedOrder ? (
-            <div className="rounded-[1.75rem] border border-cocoa/14 bg-cream/40 p-8 text-center">
-              <h2 className="font-[family-name:var(--font-display)] text-2xl text-espresso">
-                Pilih pesanan untuk dikelola
-              </h2>
-              <p className="mt-2 text-sm text-muted">
-                Klik salah satu pesanan pada daftar di samping, atau ajukan pesanan baru di{" "}
-                <Link className="underline" href="/orders">
-                  /orders
-                </Link>{" "}
-                untuk menguji alur penawaran, pembayaran DP/pelunasan, dan tracking.
-              </p>
+      </div>
+
+      {/* Pop-up / Modal Detail & Aksi Pengelolaan Pesanan Terpilih */}
+      {selectedOrder && isDetailModalOpen ? (
+        <div
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-3 backdrop-blur-sm sm:p-6"
+          onClick={() => setIsDetailModalOpen(false)}
+          role="dialog"
+        >
+          <div
+            className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-[1.75rem] border border-cocoa/15 bg-ivory shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-cocoa/12 bg-cream/40 px-5 py-3.5 sm:px-6">
+              <div>
+                <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-cocoa">
+                  Detail Pesanan
+                </p>
+                <h2 className="font-[family-name:var(--font-display)] text-lg text-espresso">
+                  {selectedOrder.id} · {selectedOrder.customer.fullName}
+                </h2>
+              </div>
+              <button
+                aria-label="Tutup detail pesanan"
+                className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-full text-xl text-muted transition-colors hover:bg-cream hover:text-espresso"
+                onClick={() => setIsDetailModalOpen(false)}
+                type="button"
+              >
+                ×
+              </button>
             </div>
-          ) : (
-            <>
+            <div className="space-y-6 overflow-y-auto p-5 sm:p-6">
+              {errorMessage ? (
+                <p
+                  className="rounded-2xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-800"
+                  role="alert"
+                >
+                  {errorMessage}
+                </p>
+              ) : null}
+              {feedback ? (
+                <p
+                  className="rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800"
+                  role="status"
+                >
+                  {feedback}
+                </p>
+              ) : null}
               {/* 1. Ringkasan Pesanan Masuk */}
               <section className="rounded-[1.75rem] border border-cocoa/16 bg-cream/55 p-6">
                 <div className="flex flex-wrap items-start justify-between gap-4 border-b border-cocoa/12 pb-4">
@@ -1172,6 +1223,72 @@ export function AdminOrderManagement({
                             ? "Desain Celmira"
                             : "Upload Custom"}
                       </span>
+                    </div>
+
+                    {/* Tombol Setuju / Tidak Setuju Desain Pilihan Pelanggan */}
+                    <div className="mt-3 rounded-xl border border-cocoa/12 bg-cream/35 p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-medium text-espresso">
+                          Persetujuan Desain Pelanggan
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <button
+                            className={`cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                              designDecision === "approved"
+                                ? "border-emerald-700 bg-emerald-700 text-white"
+                                : "border-cocoa/25 bg-ivory text-espresso hover:border-emerald-700"
+                            }`}
+                            onClick={() => {
+                              setDesignDecision("approved");
+                              setDesignSavedMsg("Desain disetujui admin.");
+                            }}
+                            type="button"
+                          >
+                            Setuju
+                          </button>
+                          <button
+                            className={`cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                              designDecision === "rejected"
+                                ? "border-rose-700 bg-rose-700 text-white"
+                                : "border-cocoa/25 bg-ivory text-espresso hover:border-rose-700"
+                            }`}
+                            onClick={() => {
+                              setDesignDecision("rejected");
+                              setDesignSavedMsg(null);
+                            }}
+                            type="button"
+                          >
+                            Tidak Setuju
+                          </button>
+                        </div>
+                      </div>
+                      {designDecision === "rejected" ? (
+                        <div className="mt-3 space-y-2">
+                          <textarea
+                            aria-label="Saran revisi desain"
+                            className="min-h-[4rem] w-full rounded-xl border border-cocoa/25 bg-ivory px-3 py-2 text-xs text-espresso placeholder:text-muted/65 focus:border-espresso focus:outline-none"
+                            onChange={(e) => setDesignRevisionNote(e.target.value)}
+                            placeholder="Tuliskan saran revisi desain untuk pelanggan..."
+                            value={designRevisionNote}
+                          />
+                          <button
+                            className="cursor-pointer rounded-full bg-espresso px-4 py-1.5 text-xs font-medium text-ivory hover:bg-cocoa"
+                            onClick={() =>
+                              setDesignSavedMsg(
+                                designRevisionNote.trim()
+                                  ? `Saran revisi tersimpan: "${designRevisionNote.trim()}"`
+                                  : "Silakan isi saran revisi terlebih dahulu."
+                              )
+                            }
+                            type="button"
+                          >
+                            Simpan Saran Revisi
+                          </button>
+                        </div>
+                      ) : null}
+                      {designSavedMsg ? (
+                        <p className="mt-2 text-xs font-medium text-cocoa">{designSavedMsg}</p>
+                      ) : null}
                     </div>
 
                     <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2">
@@ -1527,6 +1644,114 @@ export function AdminOrderManagement({
                 ) : null}
               </section>
 
+              {/* Kartu Estimasi Tanggal Penyelesaian (berdiri sendiri sebelum Langkah Admin 1) */}
+              <section className="rounded-[1.75rem] border border-cocoa/14 bg-ivory p-5 sm:p-6">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-[0.625rem] font-semibold uppercase tracking-[0.16em] text-cocoa">
+                      Jadwal Pengerjaan
+                    </p>
+                    <h3 className="font-[family-name:var(--font-display)] text-lg text-espresso">
+                      Estimasi Tanggal Penyelesaian
+                    </h3>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      className={`cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                        scheduleDecision === "approved"
+                          ? "border-emerald-700 bg-emerald-700 text-white"
+                          : "border-cocoa/25 bg-cream/40 text-espresso hover:border-emerald-700"
+                      }`}
+                      onClick={() => {
+                        setScheduleDecision("approved");
+                        setScheduleSavedMsg("Jadwal pengerjaan disetujui admin.");
+                      }}
+                      type="button"
+                    >
+                      Setuju
+                    </button>
+                    <button
+                      className={`cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                        scheduleDecision === "rejected"
+                          ? "border-rose-700 bg-rose-700 text-white"
+                          : "border-cocoa/25 bg-cream/40 text-espresso hover:border-rose-700"
+                      }`}
+                      onClick={() => {
+                        setScheduleDecision("rejected");
+                        setScheduleSavedMsg(null);
+                      }}
+                      type="button"
+                    >
+                      Tidak Setuju
+                    </button>
+                  </div>
+                </div>
+                {scheduleDecision === "rejected" ? (
+                  <div className="mt-3 space-y-3 rounded-xl border border-cocoa/12 bg-cream/35 p-3">
+                    <div>
+                      <label
+                        className="block text-[0.6875rem] font-semibold uppercase tracking-[0.12em] text-cocoa"
+                        htmlFor="admin-quote-estimate"
+                      >
+                        Rekomendasi Tanggal Penyelesaian
+                      </label>
+                      <input
+                        className="mt-1 w-full rounded-xl border border-cocoa/20 bg-ivory px-3.5 py-2 text-sm text-espresso focus:border-cocoa focus:outline-none"
+                        id="admin-quote-estimate"
+                        onChange={(event) => setQuoteEstimateInput(event.target.value)}
+                        type="date"
+                        value={quoteEstimateInput}
+                      />
+                    </div>
+                    <div>
+                      <textarea
+                        aria-label="Saran revisi jadwal atau desain"
+                        className="min-h-[4rem] w-full rounded-xl border border-cocoa/25 bg-ivory px-3 py-2 text-xs text-espresso placeholder:text-muted/65 focus:border-espresso focus:outline-none"
+                        onChange={(e) => setScheduleRevisionNote(e.target.value)}
+                        placeholder="Tuliskan alasan atau saran revisi jadwal / desain untuk pelanggan..."
+                        value={scheduleRevisionNote}
+                      />
+                    </div>
+                    <button
+                      className="cursor-pointer rounded-full bg-espresso px-4 py-2 text-xs font-medium text-ivory hover:bg-cocoa disabled:opacity-60"
+                      disabled={isActionBusy}
+                      onClick={() => {
+                        void executeAdminAction(
+                          selectedOrder.id,
+                          {
+                            action: "update_estimated_completion",
+                            estimatedCompletionDate: quoteEstimateInput,
+                          },
+                          "Rekomendasi tanggal & catatan telah disimpan."
+                        );
+                        setScheduleSavedMsg(
+                          scheduleRevisionNote.trim()
+                            ? `Rekomendasi tanggal (${quoteEstimateInput || "-"}) & catatan tersimpan.`
+                            : `Rekomendasi tanggal (${quoteEstimateInput || "-"}) tersimpan.`
+                        );
+                      }}
+                      type="button"
+                    >
+                      Simpan Rekomendasi &amp; Catatan
+                    </button>
+                  </div>
+                ) : (
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cocoa/15 bg-cream/40 px-4 py-3">
+                    <span className="text-xs font-medium uppercase tracking-[0.1em] text-cocoa">
+                      Estimasi Saat Ini
+                    </span>
+                    <span className="font-[family-name:var(--font-display)] text-lg font-semibold text-espresso">
+                      {quoteEstimateInput
+                        ? formatDateOnlyId(quoteEstimateInput)
+                        : "Belum ditetapkan"}
+                    </span>
+                  </div>
+                )}
+                {scheduleSavedMsg ? (
+                  <p className="mt-2 text-xs font-medium text-cocoa">{scheduleSavedMsg}</p>
+                ) : null}
+              </section>
+
               {/* 2. Penawaran Harga Akhir */}
               <section className="rounded-[1.75rem] border border-cocoa/14 bg-cream/40 p-6">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1544,108 +1769,141 @@ export function AdminOrderManagement({
                   />
                 </div>
 
-                <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <label
-                      className="block text-[0.6875rem] font-semibold uppercase tracking-[0.12em] text-cocoa"
-                      htmlFor="admin-tailoring-fee"
-                    >
-                      Harga Akhir Biaya Jahit (Rp)
-                    </label>
-                    <input
-                      className="mt-1 w-full rounded-xl border border-cocoa/20 bg-ivory px-3.5 py-2.5 text-sm text-espresso focus:border-cocoa focus:outline-none"
-                      disabled={isPaymentVerified(selectedOrder, "dp")}
-                      id="admin-tailoring-fee"
-                      onChange={(event) => setTailoringFeeInput(event.target.value)}
-                      placeholder="Contoh: 650000"
-                      type="text"
-                      value={tailoringFeeInput}
-                    />
-                    <p className="mt-1 text-[0.6875rem] text-muted">
-                      DP 50% dihitung otomatis:{" "}
-                      {Number.isFinite(parseRupiahInput(tailoringFeeInput))
-                        ? formatRupiah(Math.ceil(parseRupiahInput(tailoringFeeInput) / 2))
-                        : "—"}
-                    </p>
-                  </div>
+                {/* Bill / Rincian Tagihan */}
+                <div className="mt-4 rounded-2xl border border-cocoa/15 bg-ivory p-4 sm:p-5">
+                  <div className="space-y-3 text-sm">
+                    {selectedOrder.preliminaryEstimate?.totalEstimate ? (
+                      <div className="flex items-center justify-between gap-3 text-xs text-muted">
+                        <span>Harga Awal / Estimasi</span>
+                        <span className="font-medium text-espresso">
+                          {formatRupiah(selectedOrder.preliminaryEstimate.totalEstimate)}
+                        </span>
+                      </div>
+                    ) : null}
 
-                  <div>
-                    <label
-                      className="block text-[0.6875rem] font-semibold uppercase tracking-[0.12em] text-cocoa"
-                      htmlFor="admin-quote-shipping"
-                    >
-                      Biaya Pengiriman Terpisah (Rp)
-                    </label>
-                    <input
-                      className="mt-1 w-full rounded-xl border border-cocoa/20 bg-ivory px-3.5 py-2.5 text-sm text-espresso disabled:bg-sand/40 focus:border-cocoa focus:outline-none"
-                      disabled={
-                        selectedOrder.delivery.method === "pickup" ||
-                        isPaymentVerified(selectedOrder, "dp")
-                      }
-                      id="admin-quote-shipping"
-                      onChange={(event) => setQuoteShippingInput(event.target.value)}
-                      placeholder={
-                        selectedOrder.delivery.method === "pickup"
-                          ? "0 (Ambil sendiri di butik)"
-                          : "Opsional saat penawaran, final saat pelunasan"
-                      }
-                      type="text"
-                      value={quoteShippingInput}
-                    />
-                  </div>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <label
+                        className="text-xs font-semibold uppercase tracking-[0.1em] text-cocoa"
+                        htmlFor="admin-tailoring-fee"
+                      >
+                        Harga Akhir Biaya Jahit (Rp)
+                      </label>
+                      <input
+                        className="w-full rounded-xl border border-cocoa/20 bg-cream/35 px-3.5 py-2 text-right text-sm font-semibold text-espresso focus:border-cocoa focus:outline-none sm:w-52"
+                        disabled={isPaymentVerified(selectedOrder, "dp")}
+                        id="admin-tailoring-fee"
+                        onChange={(event) => setTailoringFeeInput(event.target.value)}
+                        placeholder="Contoh: 650000"
+                        type="text"
+                        value={tailoringFeeInput}
+                      />
+                    </div>
 
-                  <div>
-                    <label
-                      className="block text-[0.6875rem] font-semibold uppercase tracking-[0.12em] text-cocoa"
-                      htmlFor="admin-quote-estimate"
-                    >
-                      Estimasi Tanggal Penyelesaian
-                    </label>
-                    <input
-                      className="mt-1 w-full rounded-xl border border-cocoa/20 bg-ivory px-3.5 py-2.5 text-sm text-espresso focus:border-cocoa focus:outline-none"
-                      id="admin-quote-estimate"
-                      onChange={(event) => setQuoteEstimateInput(event.target.value)}
-                      type="date"
-                      value={quoteEstimateInput}
-                    />
-                  </div>
+                    <div className="flex items-center justify-between gap-3 text-xs">
+                      <span className="text-muted">DP 50% (Otomatis)</span>
+                      <span className="font-semibold text-espresso">
+                        {Number.isFinite(parseRupiahInput(tailoringFeeInput))
+                          ? formatRupiah(Math.ceil(parseRupiahInput(tailoringFeeInput) / 2))
+                          : "—"}
+                      </span>
+                    </div>
 
-                  <div>
-                    <label
-                      className="block text-[0.6875rem] font-semibold uppercase tracking-[0.12em] text-cocoa"
-                      htmlFor="admin-quote-note"
-                    >
-                      Catatan Penawaran (Opsional)
-                    </label>
-                    <input
-                      className="mt-1 w-full rounded-xl border border-cocoa/20 bg-ivory px-3.5 py-2.5 text-sm text-espresso focus:border-cocoa focus:outline-none"
-                      id="admin-quote-note"
-                      onChange={(event) => setQuoteNoteInput(event.target.value)}
-                      placeholder="Contoh: Termasuk furing & payet bagian kerah"
-                      type="text"
-                      value={quoteNoteInput}
-                    />
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <label
+                        className="text-xs font-semibold uppercase tracking-[0.1em] text-cocoa"
+                        htmlFor="admin-quote-courier"
+                      >
+                        Jenis Ekspedisi
+                      </label>
+                      <select
+                        className="w-full rounded-xl border border-cocoa/20 bg-cream/35 px-3.5 py-2 text-sm font-medium text-espresso disabled:bg-sand/40 focus:border-cocoa focus:outline-none sm:w-52"
+                        disabled={
+                          selectedOrder.delivery.method === "pickup" ||
+                          isPaymentVerified(selectedOrder, "dp")
+                        }
+                        id="admin-quote-courier"
+                        onChange={(event) => setCourierInput(event.target.value)}
+                        value={
+                          selectedOrder.delivery.method === "pickup"
+                            ? "Ambil di Butik"
+                            : courierInput
+                        }
+                      >
+                        <option value="">Pilih Ekspedisi</option>
+                        <option value="JNE">JNE</option>
+                        <option value="J&T Express">J&amp;T Express</option>
+                        <option value="SiCepat">SiCepat</option>
+                        <option value="AnterAja">AnterAja</option>
+                        <option value="Pos Indonesia">Pos Indonesia</option>
+                        <option value="GoSend / GrabExpress">GoSend / GrabExpress</option>
+                        <option value="Ambil di Butik">Ambil di Butik</option>
+                      </select>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <label
+                        className="text-xs font-semibold uppercase tracking-[0.1em] text-cocoa"
+                        htmlFor="admin-quote-shipping"
+                      >
+                        Biaya Pengiriman / Ongkir (Rp)
+                      </label>
+                      <input
+                        className="w-full rounded-xl border border-cocoa/20 bg-cream/35 px-3.5 py-2 text-right text-sm font-semibold text-espresso disabled:bg-sand/40 focus:border-cocoa focus:outline-none sm:w-52"
+                        disabled={
+                          selectedOrder.delivery.method === "pickup" ||
+                          isPaymentVerified(selectedOrder, "dp")
+                        }
+                        id="admin-quote-shipping"
+                        onChange={(event) => setQuoteShippingInput(event.target.value)}
+                        placeholder={
+                          selectedOrder.delivery.method === "pickup" ? "0 (Ambil di butik)" : "0"
+                        }
+                        type="text"
+                        value={quoteShippingInput}
+                      />
+                    </div>
+
+                    <hr className="border-cocoa/15" />
+
+                    <div className="flex items-center justify-between gap-3 pt-1">
+                      <span className="text-xs font-semibold uppercase tracking-[0.1em] text-espresso">
+                        Sisa Pelunasan (Akhir)
+                      </span>
+                      <span className="font-[family-name:var(--font-display)] text-lg font-semibold text-espresso">
+                        {(() => {
+                          const fee = parseRupiahInput(tailoringFeeInput);
+                          const ship =
+                            selectedOrder.delivery.method === "pickup"
+                              ? 0
+                              : parseRupiahInput(quoteShippingInput);
+                          if (!Number.isFinite(fee)) return "—";
+                          const dp = Math.ceil(fee / 2);
+                          const remaining = Math.max(0, fee - dp) + (Number.isFinite(ship) ? ship : 0);
+                          return formatRupiah(remaining);
+                        })()}
+                      </span>
+                    </div>
                   </div>
                 </div>
 
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                  <button
-                    className="rounded-full border border-cocoa/25 bg-ivory px-4 py-2 text-xs font-medium text-espresso hover:border-espresso disabled:opacity-60"
-                    disabled={isActionBusy}
-                    onClick={() =>
-                      void executeAdminAction(
-                        selectedOrder.id,
-                        {
-                          action: "update_estimated_completion",
-                          estimatedCompletionDate: quoteEstimateInput,
-                        },
-                        "Estimasi tanggal penyelesaian telah diperbarui."
-                      )
-                    }
-                    type="button"
+                <div className="mt-4">
+                  <label
+                    className="block text-[0.6875rem] font-semibold uppercase tracking-[0.12em] text-cocoa"
+                    htmlFor="admin-quote-note"
                   >
-                    Simpan Estimasi Saja
-                  </button>
+                    Catatan Penawaran (Opsional)
+                  </label>
+                  <input
+                    className="mt-1 w-full rounded-xl border border-cocoa/20 bg-ivory px-3.5 py-2.5 text-sm text-espresso focus:border-cocoa focus:outline-none"
+                    id="admin-quote-note"
+                    onChange={(event) => setQuoteNoteInput(event.target.value)}
+                    placeholder="Contoh: Termasuk furing & payet bagian kerah"
+                    type="text"
+                    value={quoteNoteInput}
+                  />
+                </div>
+
+                <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
                   <button
                     className={buttonClass("solid")}
                     disabled={
@@ -1679,6 +1937,18 @@ export function AdminOrderManagement({
               </section>
 
               {/* 3. Verifikasi Pembayaran & Aturan Tenggat 24 Jam */}
+              {[
+                "awaiting_dp",
+                "dp_verification",
+                "dp_verified",
+                "in_production",
+                "awaiting_final_payment",
+                "final_payment_verification",
+                "paid",
+                "ready_to_ship",
+                "shipped",
+                "completed",
+              ].includes(selectedOrder.status) ? (
               <section className="space-y-4 rounded-[1.75rem] border border-cocoa/14 bg-cream/40 p-6">
                 <div>
                   <p className="text-[0.625rem] font-semibold uppercase tracking-[0.2em] text-cocoa">
@@ -1766,8 +2036,19 @@ export function AdminOrderManagement({
                   )}
                 </div>
               </section>
+              ) : null}
 
               {/* 4. Kontrol 10 Tahap Produksi & Invoice Pelunasan */}
+              {[
+                "dp_verified",
+                "in_production",
+                "awaiting_final_payment",
+                "final_payment_verification",
+                "paid",
+                "ready_to_ship",
+                "shipped",
+                "completed",
+              ].includes(selectedOrder.status) ? (
               <section className="space-y-4 rounded-[1.75rem] border border-cocoa/14 bg-cream/40 p-6">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
@@ -1970,8 +2251,11 @@ export function AdminOrderManagement({
                   </div>
                 </div>
               </section>
+              ) : null}
 
               {/* 5. Pengiriman / Pengambilan & Penyelesaian */}
+              {canAdvanceToFulfillment(selectedOrder) ||
+              ["paid", "ready_to_ship", "shipped", "completed"].includes(selectedOrder.status) ? (
               <section className="space-y-4 rounded-[1.75rem] border border-cocoa/14 bg-cream/40 p-6">
                 <div className="flex items-center gap-2">
                   <TruckIcon className="h-4 w-4 text-cocoa" />
@@ -2093,6 +2377,7 @@ export function AdminOrderManagement({
                   </button>
                 </div>
               </section>
+              ) : null}
 
               {/* 6. Pembatalan Pesanan Tercatat */}
               {selectedOrder.status !== "selesai" && selectedOrder.status !== "dibatalkan" ? (
@@ -2138,15 +2423,10 @@ export function AdminOrderManagement({
                 </section>
               ) : null}
 
-              {/* 7. Riwayat Transaksi & Perubahan Status */}
-              <OrderHistoryLog
-                history={selectedOrder.history}
-                title="Riwayat Transaksi & Perubahan Status Pesanan"
-              />
-            </>
-          )}
+            </div>
+          </div>
         </div>
-      </div>
+      ) : null}
     </div>
   );
 }
