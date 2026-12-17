@@ -6,7 +6,6 @@ import { ChatComposer } from "@/components/chat/ChatComposer";
 import { ChatContextBanner } from "@/components/chat/ChatContextBanner";
 import { ChatEmptyState } from "@/components/chat/ChatEmptyState";
 import { ChatMessageList } from "@/components/chat/ChatMessageList";
-import { ChatThreadList } from "@/components/chat/ChatThreadList";
 import { ArrowLeft, ArrowUpRight, CloseIcon } from "@/components/ui/icons";
 import { garmentCategories } from "@/lib/booking-options";
 import {
@@ -566,20 +565,6 @@ export function CustomerChatWorkspace() {
 
       {/* Workspace 2 Kolom (Desktop) / Switchable (Mobile) */}
       <div className="grid gap-6">
-        {/* Kolom Kiri: Daftar Percakapan */}
-        <div className={`min-w-0 ${mobileView === "thread" ? "hidden lg:block" : "block"}`}>
-          <ChatThreadList
-            activeThreadId={activeThreadId}
-            onChangeSearch={setSearchQuery}
-            onChangeSourceFilter={setSourceFilter}
-            onOpenNewThreadModal={() => openNewModal("general")}
-            onSelectThread={(id) => void handleSelectThread(id)}
-            searchQuery={searchQuery}
-            sourceFilter={sourceFilter}
-            threads={filteredThreads}
-          />
-        </div>
-
         {/* Kolom Kanan: Ruang Percakapan atau Empty State */}
         <section
           aria-label="Area percakapan pelanggan"
