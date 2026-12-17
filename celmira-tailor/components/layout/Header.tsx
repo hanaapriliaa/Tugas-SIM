@@ -67,7 +67,7 @@ export function Header() {
             </Link>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 lg:hidden">
             <Link
               aria-label="Akun Saya"
               className={`inline-flex items-center justify-center rounded-full text-espresso transition-all duration-200 hover:bg-cream motion-reduce:transition-none ${
