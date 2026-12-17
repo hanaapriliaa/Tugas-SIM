@@ -24,8 +24,7 @@ type FinanceTab =
   | "invoice"
   | "pembayaran"
   | "pemasukan"
-  | "pengeluaran"
-  | "laporan";
+  | "pengeluaran";
 
 type PeriodFilter = "hari_ini" | "minggu_ini" | "bulan_ini" | "tahun_ini" | "custom";
 
@@ -327,7 +326,6 @@ export function AdminFinanceWorkspace() {
     { id: "pembayaran", label: "Pembayaran" },
     { id: "pemasukan", label: "Pemasukan" },
     { id: "pengeluaran", label: "Pengeluaran" },
-    { id: "laporan", label: "Laporan Keuangan" },
   ];
 
   return (
@@ -441,6 +439,58 @@ export function AdminFinanceWorkspace() {
             incomeSources={sankeyIncome}
             totalIncome={totalIncome}
           />
+
+          {/* Laporan Keuangan (dipindahkan ke Overview Keuangan) */}
+          <section
+            aria-labelledby="finance-report-heading"
+            className="flex flex-col gap-4 rounded-2xl border border-cocoa/15 bg-ivory p-5 shadow-2xs sm:p-6"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-cocoa/12 pb-4">
+              <div>
+                <h3
+                  className="font-[family-name:var(--font-display)] text-lg text-espresso"
+                  id="finance-report-heading"
+                >
+                  Laporan Keuangan
+                </h3>
+                <p className="text-xs text-muted">
+                  Ringkasan arus kas dan keuntungan bersih berdasarkan transaksi tercatat.
+                </p>
+              </div>
+              <div className="flex gap-2">
+                <button
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-cocoa/25 px-3.5 py-1.5 text-xs font-medium text-espresso transition-colors hover:bg-cream"
+                  onClick={() => window.print()}
+                  type="button"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Cetak / PDF
+                </button>
+              </div>
+            </div>
+            <dl className="divide-y divide-cocoa/10 text-xs sm:text-sm">
+              <div className="flex justify-between py-2.5">
+                <dt className="text-muted">Total Pemasukan</dt>
+                <dd className="font-semibold text-espresso">{formatRp(totalIncome)}</dd>
+              </div>
+              <div className="flex justify-between py-2.5">
+                <dt className="text-muted">Total Pengeluaran</dt>
+                <dd className="font-semibold text-espresso">{formatRp(totalExpense)}</dd>
+              </div>
+              <div className="flex justify-between py-2.5">
+                <dt className="text-muted">Keuntungan Bersih</dt>
+                <dd className="font-semibold text-espresso">{formatRp(netProfit)}</dd>
+              </div>
+              <div className="flex justify-between py-2.5">
+                <dt className="text-muted">Jumlah Invoice</dt>
+                <dd className="font-medium text-espresso">{invoices.length}</dd>
+              </div>
+              <div className="flex justify-between py-2.5">
+                <dt className="text-muted">Tagihan Belum Lunas</dt>
+                <dd className="font-medium text-espresso">{formatRp(totalUnpaid)}</dd>
+              </div>
+            </dl>
+          </section>
         </div>
       ) : null}
 
@@ -458,21 +508,45 @@ export function AdminFinanceWorkspace() {
                 value={invoiceSearch}
               />
             </div>
-            <div className="flex flex-wrap gap-1.5">
-              {["semua", "belum dibayar", "dp dibayar", "lunas"].map((st) => (
-                <button
-                  className={`cursor-pointer rounded-full border px-3 py-1 text-xs capitalize ${
-                    invoiceFilter === st
-                      ? "border-espresso bg-espresso text-ivory"
-                      : "border-cocoa/20 bg-ivory text-espresso"
-                  }`}
-                  key={st}
-                  onClick={() => setInvoiceFilter(st)}
-                  type="button"
-                >
-                  {st === "semua" ? "Semua Invoice" : st}
-                </button>
-              ))}
+            <div
+              aria-label="Filter status invoice"
+              className="flex flex-wrap items-center gap-6 border-b border-cocoa/15"
+              role="tablist"
+            >
+              {(
+                [
+                  { id: "semua", label: "Semua Invoice" },
+                  { id: "belum dibayar", label: "Belum Dibayar" },
+                  { id: "dp dibayar", label: "DP Dibayar" },
+                  { id: "lunas", label: "Lunas" },
+                ] as const
+              ).map((tab) => {
+                const isActive = invoiceFilter === tab.id;
+                return (
+                  <button
+                    aria-selected={isActive}
+                    className={`group relative -mb-px cursor-pointer pb-2.5 text-xs transition-colors duration-300 ${
+                      isActive
+                        ? "font-semibold text-[#493326]"
+                        : "font-medium text-muted hover:text-espresso"
+                    }`}
+                    key={tab.id}
+                    onClick={() => setInvoiceFilter(tab.id)}
+                    role="tab"
+                    type="button"
+                  >
+                    {tab.label}
+                    <span
+                      aria-hidden="true"
+                      className={`absolute inset-x-0 bottom-0 h-[2px] origin-left bg-[#493326] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                        isActive
+                          ? "scale-x-100 opacity-100"
+                          : "scale-x-0 opacity-0 group-hover:scale-x-100 group-hover:opacity-30"
+                      }`}
+                    />
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -814,54 +888,6 @@ export function AdminFinanceWorkspace() {
               </tbody>
             </table>
           </div>
-        </div>
-      ) : null}
-
-      {/* 6. LAPORAN KEUANGAN */}
-      {activeTab === "laporan" ? (
-        <div className="flex flex-col gap-4 rounded-2xl border border-cocoa/15 bg-ivory p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h3 className="font-[family-name:var(--font-display)] text-lg text-espresso">
-                Laporan Keuangan
-              </h3>
-              <p className="text-xs text-muted">
-                Ringkasan arus kas dan keuntungan bersih berdasarkan transaksi tercatat.
-              </p>
-            </div>
-            <div className="flex gap-2">
-              <button
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-cocoa/25 px-3.5 py-1.5 text-xs font-medium text-espresso hover:bg-cream"
-                onClick={() => window.print()}
-                type="button"
-              >
-                <Download className="h-3.5 w-3.5" />
-                Cetak / PDF
-              </button>
-            </div>
-          </div>
-          <dl className="divide-y divide-cocoa/10 text-xs sm:text-sm">
-            <div className="flex justify-between py-2.5">
-              <dt className="text-muted">Total Pemasukan</dt>
-              <dd className="font-semibold text-espresso">{formatRp(totalIncome)}</dd>
-            </div>
-            <div className="flex justify-between py-2.5">
-              <dt className="text-muted">Total Pengeluaran</dt>
-              <dd className="font-semibold text-espresso">{formatRp(totalExpense)}</dd>
-            </div>
-            <div className="flex justify-between py-2.5">
-              <dt className="text-muted">Keuntungan Bersih</dt>
-              <dd className="font-semibold text-espresso">{formatRp(netProfit)}</dd>
-            </div>
-            <div className="flex justify-between py-2.5">
-              <dt className="text-muted">Jumlah Invoice</dt>
-              <dd className="font-medium text-espresso">{invoices.length}</dd>
-            </div>
-            <div className="flex justify-between py-2.5">
-              <dt className="text-muted">Tagihan Belum Lunas</dt>
-              <dd className="font-medium text-espresso">{formatRp(totalUnpaid)}</dd>
-            </div>
-          </dl>
         </div>
       ) : null}
     </div>
