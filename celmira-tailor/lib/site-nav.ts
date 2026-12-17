@@ -53,7 +53,7 @@ export type SiteNavItem =
     };
 
 export type SiteNavGroup = {
-  id: "menu-utama" | "informasi";
+  id: "akun" | "menu-utama" | "informasi";
   label: string;
   items: readonly SiteNavItem[];
 };
@@ -64,8 +64,8 @@ export type SiteNavGroup = {
  */
 export const SITE_NAV_GROUPS: readonly SiteNavGroup[] = [
   {
-    id: "menu-utama",
-    label: "MENU UTAMA",
+    id: "akun",
+    label: "AKUN",
     items: [
       {
         id: "akun-pelanggan",
@@ -74,6 +74,12 @@ export const SITE_NAV_GROUPS: readonly SiteNavGroup[] = [
         icon: "account",
         href: "/akun",
       },
+    ],
+  },
+  {
+    id: "menu-utama",
+    label: "MENU UTAMA",
+    items: [
       {
         id: "beranda",
         type: "link",
