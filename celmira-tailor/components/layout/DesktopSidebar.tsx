@@ -61,8 +61,8 @@ export function DesktopSidebar() {
     >
       {/* Header Brand & Tombol Toggle Collapse */}
       <div
-        className={`flex items-center border-b border-cocoa/10 py-4 ${
-          isCollapsed ? "flex-col gap-3 px-2" : "justify-between gap-2 px-4"
+        className={`flex items-center border-b border-cocoa/10 ${
+          isCollapsed ? "flex-col gap-3 px-2 py-4" : "h-16 justify-between gap-2 px-4"
         }`}
       >
         <SiteBrandMark collapsed={isCollapsed} />
