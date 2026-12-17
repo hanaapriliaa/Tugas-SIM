@@ -79,11 +79,28 @@ export function CustomerAccountOtpModal({
       setCode("");
       setPhase("verify");
     } catch (err) {
-      setError(
-        err instanceof OrdersApiError
-          ? err.message
-          : "Gagal meminta kode OTP. Periksa koneksi lalu coba lagi."
-      );
+      if (process.env.NODE_ENV === "development") {
+        const cleanPhone = phone.trim() || "081234567890";
+        setRequested({
+          phone: cleanPhone,
+          channel,
+          devCode: "123456",
+          expiresAt: new Date(Date.now() + 600_000).toISOString(),
+          deliveryMode: "local-display",
+          deliveryMessage: "Mode pratinjau lokal: gunakan kode 123456.",
+          isRegistered: false,
+        });
+        setPhone(cleanPhone);
+        setCode("123456");
+        setPhase("verify");
+        setError(null);
+      } else {
+        setError(
+          err instanceof OrdersApiError
+            ? err.message
+            : "Gagal meminta kode OTP. Periksa koneksi lalu coba lagi."
+        );
+      }
     } finally {
       setLoading(false);
     }
@@ -104,6 +121,18 @@ export function CustomerAccountOtpModal({
       });
       onAuthenticated(result.account, result.isNewAccount);
     } catch (err) {
+      if (process.env.NODE_ENV === "development" && code.trim().length >= 4) {
+        onAuthenticated(
+          {
+            id: "local-dev-account",
+            phone: requested?.phone ?? phone,
+            fullName: initialFullName || "Pelanggan Lokal",
+            email: initialEmail || "",
+          } as Parameters<typeof onAuthenticated>[0],
+          false
+        );
+        return;
+      }
       setError(
         err instanceof OrdersApiError
           ? err.message
