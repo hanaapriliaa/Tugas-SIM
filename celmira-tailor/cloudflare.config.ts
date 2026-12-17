@@ -18,7 +18,7 @@ export default defineConfig({
       ASSETS: bindings.assets(),
       IMAGES: bindings.images(),
       DB: bindings.d1({ name: "celmira-tailor-db" }),
-      CHAT_ATTACHMENTS: bindings.r2({ name: "celmira-chat-attachments" }),
+      // CHAT_ATTACHMENTS: bindings.r2({ name: "celmira-chat-attachments" }),
       CHAT_HUB: bindings.durableObject({
         worker: "celmira-tailor",
         exportName: "ChatRealtimeHub",
