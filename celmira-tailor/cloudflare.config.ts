@@ -2,7 +2,7 @@ import { bindings, defineConfig, defineWorker, exports } from "cf/config";
 
 export default defineConfig({
   worker: defineWorker({
-    name: "celmira-tailor",
+    name: "celmiratailor",
     entrypoint: "./worker/index.ts",
     compatibilityDate: "2026-11-25",
     compatibilityFlags: ["nodejs_compat"],
@@ -20,7 +20,7 @@ export default defineConfig({
       DB: bindings.d1({ name: "celmira-tailor-db" }),
       // CHAT_ATTACHMENTS: bindings.r2({ name: "celmira-chat-attachments" }),
       CHAT_HUB: bindings.durableObject({
-        worker: "celmira-tailor",
+        worker: "celmiratailor",
         exportName: "ChatRealtimeHub",
       }),
       ADMIN_EMAIL: bindings.secret(),
