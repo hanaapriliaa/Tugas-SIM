@@ -235,7 +235,12 @@ export function SiteNavMenu({ collapsed = false, onNavigate, idPrefix }: SiteNav
       cachedOrdersAt = Date.now();
       setGuestOrders(data.orders);
     } catch {
-      setOrdersError("Gagal memuat status pesanan.");
+      if (process.env.NODE_ENV === "development") {
+        setGuestOrders([]);
+        setOrdersError(null);
+      } else {
+        setOrdersError("Gagal memuat status pesanan.");
+      }
     } finally {
       setOrdersLoading(false);
     }
