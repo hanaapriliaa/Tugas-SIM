@@ -16,9 +16,6 @@ export function ServiceCategoryCard({ service }: ServiceCategoryCardProps) {
           <h3 className="font-[family-name:var(--font-display)] text-[1.125rem] leading-snug text-espresso">
             {service.name}
           </h3>
-          <p className="text-pretty text-[0.8125rem] leading-[1.55] text-muted">
-            {service.description}
-          </p>
         </div>
       </div>
     </article>
