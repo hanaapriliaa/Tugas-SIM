@@ -1,4 +1,5 @@
 import { ensureChatSchema } from "./chat-schema.ts";
+import { ensureExpenseSchema } from "./expense-schema.ts";
 import { ensureOrderSchema } from "./order-schema.ts";
 import { ensureStudioSchema } from "./studio-schema.ts";
 
@@ -41,6 +42,7 @@ export async function ensureAdminModuleSchema(db: D1Database): Promise<void> {
   await ensureChatSchema(db);
   await ensureOrderSchema(db);
   await ensureStudioSchema(db);
+  await ensureExpenseSchema(db);
   await db.batch(ADMIN_MODULE_SCHEMA_STATEMENTS.map((sql) => db.prepare(sql)));
   initializedAdminDbs.add(db);
 }

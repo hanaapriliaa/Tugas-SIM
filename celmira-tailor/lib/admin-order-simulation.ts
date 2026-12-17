@@ -1,4 +1,5 @@
-import { normalizeSubmittedOrder } from "@/lib/order-tracking";
+import type { ExpenseItem } from "@/lib/finance-summary";
+import { normalizeSubmittedOrder } from "./order-tracking.ts";
 import type { SubmittedOrder } from "@/lib/types/tailor";
 
 const RAW_SIMULATED_ORDERS: unknown[] = [
@@ -194,3 +195,43 @@ const RAW_SIMULATED_ORDERS: unknown[] = [
 export const SIMULATED_ADMIN_ORDERS: SubmittedOrder[] = RAW_SIMULATED_ORDERS.map((item) =>
   normalizeSubmittedOrder(item as SubmittedOrder)
 );
+
+/**
+ * Data dummy pengeluaran khusus mode pratinjau lokal development
+ * ketika sesi admin D1 belum aktif. Tidak pernah dimasukkan ke database aktual.
+ */
+export const SIMULATED_ADMIN_EXPENSES: ExpenseItem[] = [
+  {
+    id: "sim-exp-1",
+    expenseCode: "EXP-202612-001",
+    date: "2026-12-15",
+    description: "Pembelian Kain Brokat & Satin",
+    category: "Bahan Baku",
+    amount: 1450000,
+    method: "Transfer",
+    note: "Stok kain kebaya & gamis bulan Desember",
+    deletedAt: null,
+  },
+  {
+    id: "sim-exp-2",
+    expenseCode: "EXP-202612-002",
+    date: "2026-12-16",
+    description: "Upah Jahit & Payet Tim Produksi",
+    category: "Biaya Produksi",
+    amount: 950000,
+    method: "Transfer",
+    note: "Batch minggu ke-2",
+    deletedAt: null,
+  },
+  {
+    id: "sim-exp-3",
+    expenseCode: "EXP-202612-003",
+    date: "2026-12-17",
+    description: "Listrik & Perlengkapan Kemasan",
+    category: "Operasional",
+    amount: 320000,
+    method: "Tunai",
+    note: "Box & hangtag Celmira",
+    deletedAt: null,
+  },
+];

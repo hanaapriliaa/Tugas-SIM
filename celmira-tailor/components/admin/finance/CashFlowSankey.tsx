@@ -49,7 +49,11 @@ const PALETTE = {
 } as const;
 
 function formatRp(value: number): string {
-  return `Rp ${Math.round(value).toLocaleString("id-ID")}`;
+  const rounded = Math.round(value);
+  if (rounded < 0) {
+    return `-Rp ${Math.abs(rounded).toLocaleString("id-ID")}`;
+  }
+  return `Rp ${rounded.toLocaleString("id-ID")}`;
 }
 
 function isSavingsItem(item: SankeyFlowItem): boolean {
@@ -75,7 +79,20 @@ function resolveVisualStyle(item: SankeyFlowItem, side: "left" | "right", index:
   }
 
   if (isSavingsItem(item)) {
-    // Sisa Kas: Muted Sage (#91A99A) agar langsung kontras secara intuitif
+    // Jika defisit (nilai negatif), tampilkan warna dusty-rose lembut agar defisit terlihat jelas
+    if (item.amount < 0) {
+      return {
+        role: "savings" as const,
+        roleLabel: "Defisit Kas",
+        accent: PALETTE.dustyRose,
+        ribbonStart: PALETTE.deepBrown,
+        ribbonEnd: PALETTE.dustyRose,
+        badgeBg: "#F9ECEA",
+        badgeText: "#8A3B32",
+        surfaceBg: "#FDF8F7",
+      };
+    }
+    // Sisa Kas positif: Muted Sage (#91A99A) agar langsung kontras secara intuitif
     return {
       role: "savings" as const,
       roleLabel: "Saldo Bersih",
@@ -751,7 +768,7 @@ export function CashFlowSankey({
               Pengeluaran {totalIncome > 0 ? ((totalExpenseSum / safeTotal) * 100).toFixed(1) : "0.0"}%
             </text>
             <text
-              fill={PALETTE.mutedSage}
+              fill={totalSavingsSum < 0 ? PALETTE.dustyRose : PALETTE.mutedSage}
               fontFamily="var(--font-sans)"
               fontSize="9.5"
               fontWeight="600"
@@ -759,7 +776,8 @@ export function CashFlowSankey({
               x={centerX + centerW / 2}
               y={centerTopY + 135}
             >
-              Sisa Kas {totalIncome > 0 ? ((totalSavingsSum / safeTotal) * 100).toFixed(1) : "0.0"}%
+              {totalSavingsSum < 0 ? "Defisit" : "Sisa Kas"}{" "}
+              {totalIncome > 0 ? ((totalSavingsSum / safeTotal) * 100).toFixed(1) : "0.0"}%
             </text>
           </g>
 
@@ -772,6 +790,7 @@ export function CashFlowSankey({
               const isFocused = activeId === alloc.id;
               const isDimmed = Boolean(activeId) && activeId !== "__total__" && !isFocused;
               const isSavings = alloc.role === "savings";
+              const isDeficit = isSavings && alloc.amount < 0;
 
               return (
                 <g
@@ -793,12 +812,16 @@ export function CashFlowSankey({
                     rx="12"
                     stroke={
                       isFocused
-                        ? isSavings
-                          ? "#5F7E6B"
-                          : PALETTE.deepBrown
-                        : isSavings
-                          ? "#C7D8CD"
-                          : PALETTE.borderSoft
+                        ? isDeficit
+                          ? "#8A3B32"
+                          : isSavings
+                            ? "#5F7E6B"
+                            : PALETTE.deepBrown
+                        : isDeficit
+                          ? "#DFB5AF"
+                          : isSavings
+                            ? "#C7D8CD"
+                            : PALETTE.borderSoft
                     }
                     strokeWidth={isFocused ? 1.6 : 1}
                     width={rightW}
@@ -830,7 +853,7 @@ export function CashFlowSankey({
 
                   {/* Nominal */}
                   <text
-                    fill={isSavings ? "#455E4F" : PALETTE.textMuted}
+                    fill={isDeficit ? "#8A3B32" : isSavings ? "#455E4F" : PALETTE.textMuted}
                     fontFamily="var(--font-sans)"
                     fontSize="11"
                     fontWeight={isSavings ? "600" : "500"}
@@ -905,7 +928,7 @@ export function CashFlowSankey({
                 <div
                   className="h-full rounded-full transition-all duration-300"
                   style={{
-                    width: `${Math.min(100, Math.max(2, selectedFlow.percent))}%`,
+                    width: `${Math.min(100, Math.max(2, Math.abs(selectedFlow.percent)))}%`,
                     backgroundColor: selectedFlow.accent,
                   }}
                 />
