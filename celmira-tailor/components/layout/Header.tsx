@@ -39,7 +39,7 @@ export function Header() {
       >
         <div
           className={`shell flex items-center justify-between gap-3 transition-all duration-200 motion-reduce:transition-none ${
-            isScrolled ? "h-14" : "h-16"
+            isScrolled ? "h-16" : "h-20"
           }`}
         >
           <div className="flex min-w-0 items-center gap-2.5">
