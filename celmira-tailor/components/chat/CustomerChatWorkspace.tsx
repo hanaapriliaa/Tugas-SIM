@@ -565,7 +565,7 @@ export function CustomerChatWorkspace() {
       ) : null}
 
       {/* Workspace 2 Kolom (Desktop) / Switchable (Mobile) */}
-      <div className="grid gap-6 lg:grid-cols-[20rem_minmax(0,1fr)]">
+      <div className="grid gap-6">
         {/* Kolom Kiri: Daftar Percakapan */}
         <div className={`min-w-0 ${mobileView === "thread" ? "hidden lg:block" : "block"}`}>
           <ChatThreadList
