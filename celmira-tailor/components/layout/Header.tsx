@@ -39,7 +39,7 @@ export function Header() {
       >
         <div
           className={`shell flex items-center justify-between gap-3 transition-all duration-200 motion-reduce:transition-none ${
-            isScrolled ? "h-14" : "h-20"
+            isScrolled ? "h-14" : "h-16"
           }`}
         >
           <div className="flex min-w-0 items-center gap-2.5">
@@ -52,7 +52,7 @@ export function Header() {
               <Image
                 alt="Celmira Boutique"
                 className={`w-auto transition-all duration-200 motion-reduce:transition-none ${
-                  isScrolled ? "h-8 sm:h-9" : "h-11 sm:h-12"
+                  isScrolled ? "h-8" : "h-9"
                 }`}
                 height={533}
                 priority
