@@ -26,8 +26,13 @@ async function parseJson<T>(res: Response): Promise<T> {
   }
   if (!res.ok) {
     const errObj = (data ?? {}) as { error?: string };
+    const isLocalPreviewError =
+      process.env.NODE_ENV === "development" && (res.status === 500 || res.status === 401);
     throw new AdminModuleApiError(
-      errObj.error ?? `Permintaan admin gagal (HTTP ${res.status}).`,
+      errObj.error ??
+        (isLocalPreviewError
+          ? "Mode pratinjau lokal: hubungkan Cloudflare D1 untuk memuat data admin."
+          : `Permintaan admin gagal (HTTP ${res.status}).`),
       res.status
     );
   }

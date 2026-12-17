@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from "react";
+import { SIMULATED_ADMIN_ORDERS } from "@/lib/admin-order-simulation";
 import type { AdminOrderActionBody } from "@/app/api/admin/orders/[orderId]/action/route";
 import { OrderHistoryLog } from "@/components/track/OrderHistoryLog";
 import { StatusBadge } from "@/components/track/StatusBadge";
@@ -168,9 +169,15 @@ export function AdminOrderManagement({
         return data.orders[0]?.id ?? null;
       });
     } catch (err) {
-      setErrorMessage(
-        err instanceof Error ? err.message : "Gagal memuat daftar pesanan dari server."
-      );
+      if (process.env.NODE_ENV === "development") {
+        setOrders((prev) => (prev.length > 0 ? prev : SIMULATED_ADMIN_ORDERS));
+        setSelectedOrderId((prev) => prev ?? SIMULATED_ADMIN_ORDERS[0]?.id ?? null);
+        setErrorMessage(null);
+      } else {
+        setErrorMessage(
+          err instanceof Error ? err.message : "Gagal memuat daftar pesanan dari server."
+        );
+      }
     } finally {
       setHydrated(true);
     }
@@ -1077,7 +1084,10 @@ export function AdminOrderManagement({
                     <dd className="text-muted">{selectedOrder.customer.whatsapp}</dd>
                     {selectedOrder.customer.alternativeContact ? (
                       <dd className="text-muted">
-                        Kontak alt: {selectedOrder.customer.alternativeContact}
+                        {selectedOrder.customer.alternativeContactType
+                          ? `${selectedOrder.customer.alternativeContactType}: `
+                          : "Kontak alt: "}
+                        {selectedOrder.customer.alternativeContact}
                       </dd>
                     ) : null}
                     {selectedOrder.customer.email ? (
@@ -1089,14 +1099,42 @@ export function AdminOrderManagement({
                     <dt className="uppercase tracking-[0.12em] text-muted">Serah Terima</dt>
                     <dd className="mt-1 font-medium text-espresso">
                       {selectedOrder.delivery.method === "shipping"
-                        ? "Kirim via Kurir"
-                        : "Ambil Sendiri di Butik"}
+                        ? "Delivery (Kirim ke Alamat)"
+                        : "Pick Up (Ambil Langsung di Butik)"}
                     </dd>
-                    <dd className="text-muted">
-                      {selectedOrder.delivery.method === "shipping"
-                        ? `${selectedOrder.delivery.addressLine}, ${selectedOrder.delivery.city}`
-                        : "Biaya pengiriman: Rp 0"}
-                    </dd>
+                    {selectedOrder.delivery.method === "shipping" ? (
+                      <>
+                        {selectedOrder.delivery.recipientName || selectedOrder.delivery.recipientPhone ? (
+                          <dd className="text-muted">
+                            Penerima:{" "}
+                            {[
+                              selectedOrder.delivery.recipientName,
+                              selectedOrder.delivery.recipientPhone,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </dd>
+                        ) : null}
+                        <dd className="text-muted">
+                          {selectedOrder.delivery.addressLine ||
+                            `${selectedOrder.delivery.city}${selectedOrder.delivery.postalCode ? ` ${selectedOrder.delivery.postalCode}` : ""}`}
+                        </dd>
+                        {selectedOrder.delivery.mapLat !== undefined &&
+                        selectedOrder.delivery.mapLng !== undefined ? (
+                          <dd className="text-[0.6875rem] text-muted">
+                            Titik Peta: {selectedOrder.delivery.mapLat.toFixed(4)},{" "}
+                            {selectedOrder.delivery.mapLng.toFixed(4)}
+                          </dd>
+                        ) : null}
+                      </>
+                    ) : (
+                      <dd className="text-muted">Biaya pengiriman: Rp 0</dd>
+                    )}
+                    {selectedOrder.delivery.settlementMethod ? (
+                      <dd className="mt-1 font-medium text-espresso">
+                        Pelunasan: {selectedOrder.delivery.settlementMethod}
+                      </dd>
+                    ) : null}
                   </div>
 
                   <div className="rounded-xl border border-cocoa/10 bg-ivory p-3.5">
@@ -1152,12 +1190,31 @@ export function AdminOrderManagement({
                         <dt className="text-[0.625rem] uppercase tracking-[0.12em] text-muted">
                           Warna
                         </dt>
-                        <dd className="flex items-center gap-1.5 font-medium text-espresso">
-                          <span
-                            className="inline-block h-3.5 w-3.5 shrink-0 rounded-full border border-cocoa/25"
-                            style={{ backgroundColor: selectedOrder.specifications.colorHex }}
-                          />
-                          {selectedOrder.specifications.colorName}
+                        <dd className="flex flex-wrap items-center gap-1.5 font-medium text-espresso">
+                          {selectedOrder.specifications.selectedColors &&
+                          selectedOrder.specifications.selectedColors.length > 0 ? (
+                            selectedOrder.specifications.selectedColors.map((col, idx) => (
+                              <span
+                                className="inline-flex items-center gap-1"
+                                key={`${col.hex}-${idx}`}
+                              >
+                                {idx > 0 ? <span className="opacity-70">+</span> : null}
+                                <span
+                                  className="inline-block h-3.5 w-3.5 shrink-0 rounded-full border border-cocoa/25"
+                                  style={{ backgroundColor: col.hex }}
+                                />
+                                <span>{col.name}</span>
+                              </span>
+                            ))
+                          ) : (
+                            <>
+                              <span
+                                className="inline-block h-3.5 w-3.5 shrink-0 rounded-full border border-cocoa/25"
+                                style={{ backgroundColor: selectedOrder.specifications.colorHex }}
+                              />
+                              {selectedOrder.specifications.colorName}
+                            </>
+                          )}
                         </dd>
                       </div>
                       <div>

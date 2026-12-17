@@ -58,7 +58,12 @@ export function BannerManager() {
       setBanners(data.banners ?? []);
       setError(null);
     } catch {
-      setError("Gagal memuat daftar banner.");
+      if (process.env.NODE_ENV === "development") {
+        setBanners([]);
+        setError(null);
+      } else {
+        setError("Gagal memuat daftar banner.");
+      }
     } finally {
       setLoading(false);
     }

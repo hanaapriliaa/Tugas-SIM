@@ -164,6 +164,22 @@ export function AdminAuthGate({ children }: AdminAuthGateProps) {
             >
               {submitting ? "Memverifikasi..." : "Masuk ke Dashboard Admin"}
             </button>
+
+            {process.env.NODE_ENV === "development" ? (
+              <button
+                className={buttonClass("outline", "w-full cursor-pointer")}
+                onClick={() =>
+                  setAdmin({
+                    email: "admin@celmira.local",
+                    name: "Admin (Mode Pratinjau Lokal)",
+                    expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+                  })
+                }
+                type="button"
+              >
+                Masuk Mode Pratinjau Lokal (Tanpa Cloudflare)
+              </button>
+            ) : null}
           </form>
         </div>
       </div>

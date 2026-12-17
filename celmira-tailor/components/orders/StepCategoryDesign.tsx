@@ -190,7 +190,7 @@ export function StepCategoryDesign({
 
         <div
           aria-label="Pilihan kategori"
-          className="mt-5 flex snap-x snap-mandatory gap-3.5 overflow-x-auto pb-3"
+          className="mt-3 flex snap-x snap-mandatory scroll-px-2 gap-3.5 overflow-x-auto px-2 pt-2 pb-3"
           ref={carouselRef}
           role="listbox"
         >
