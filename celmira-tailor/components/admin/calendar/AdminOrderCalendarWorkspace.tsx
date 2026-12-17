@@ -7,7 +7,11 @@ import { SIMULATED_ADMIN_ORDERS } from "@/lib/admin-order-simulation";
 import { getCategoryById } from "@/lib/booking-options";
 import { fetchAdminOrdersApi } from "@/lib/orders-client";
 import { ORDER_STATUS_META, formatDateOnlyId } from "@/lib/order-tracking";
-import type { OrderStatus, SubmittedOrder } from "@/lib/types/tailor";
+import {
+  CUSTOMER_JOURNEY_STAGES,
+  getCustomerJourneyStageDefinition,
+} from "@/lib/order-journey";
+import type { SubmittedOrder } from "@/lib/types/tailor";
 
 const WEEKDAYS = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"] as const;
 
@@ -46,6 +50,18 @@ export function AdminOrderCalendarWorkspace() {
   const [viewYear, setViewYear] = useState(today.getFullYear());
   const [viewMonth, setViewMonth] = useState(today.getMonth()); // 0-indexed
   const [selectedDate, setSelectedDate] = useState<string>(toYmd(today));
+  const [isDateModalOpen, setIsDateModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (!isDateModalOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsDateModalOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isDateModalOpen]);
 
   const [orders, setOrders] = useState<SubmittedOrder[]>([]);
   const [isSimulated, setIsSimulated] = useState(false);
@@ -54,7 +70,6 @@ export function AdminOrderCalendarWorkspace() {
   const [statusFilter, setStatusFilter] = useState<string>("semua");
   const [categoryFilter, setCategoryFilter] = useState<string>("semua");
   const [rangeStart, setRangeStart] = useState("");
-  const [rangeEnd, setRangeEnd] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -102,17 +117,26 @@ export function AdminOrderCalendarWorkspace() {
           !q ||
           item.order.id.toLowerCase().includes(q) ||
           item.order.customer.fullName.toLowerCase().includes(q);
+        const isCancelled =
+          item.order.status === "rejected" || item.order.status === "cancelled";
         const matchesStatus =
-          statusFilter === "semua" || item.order.status === statusFilter;
+          statusFilter === "semua"
+            ? true
+            : statusFilter === "dibatalkan"
+              ? isCancelled
+              : !isCancelled &&
+                getCustomerJourneyStageDefinition(
+                  item.order.status,
+                  item.order.productionStage
+                )?.key === statusFilter;
         const matchesCategory =
           categoryFilter === "semua" || item.order.categoryId === categoryFilter;
         const matchesRange =
-          (!rangeStart || item.endDate >= rangeStart) &&
-          (!rangeEnd || item.startDate <= rangeEnd);
+          !rangeStart || (item.startDate <= rangeStart && item.endDate >= rangeStart);
         return matchesSearch && matchesStatus && matchesCategory && matchesRange;
       })
       .sort((a, b) => a.startDate.localeCompare(b.startDate));
-  }, [orders, searchQuery, statusFilter, categoryFilter, rangeStart, rangeEnd]);
+  }, [orders, searchQuery, statusFilter, categoryFilter, rangeStart]);
 
   // Build Monday-Sunday calendar grid for viewYear / viewMonth
   const calendarDays = useMemo(() => {
@@ -155,16 +179,6 @@ export function AdminOrderCalendarWorkspace() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted">
-          Pantau jadwal dan rentang pengerjaan seluruh pesanan pelanggan secara visual.
-        </p>
-        {isSimulated ? (
-          <span className="rounded-full border border-cocoa/20 bg-ivory px-3 py-1 text-[0.6875rem] font-medium text-cocoa">
-            Mode Pratinjau Lokal (Data Simulasi)
-          </span>
-        ) : null}
-      </div>
 
       {/* Filter & Pencarian */}
       <section className="grid gap-3 rounded-2xl border border-cocoa/15 bg-ivory p-4 sm:grid-cols-2 lg:grid-cols-5">
@@ -186,11 +200,12 @@ export function AdminOrderCalendarWorkspace() {
           value={statusFilter}
         >
           <option value="semua">Semua Status</option>
-          {(Object.keys(ORDER_STATUS_META) as OrderStatus[]).map((st) => (
-            <option key={st} value={st}>
-              {ORDER_STATUS_META[st].label}
+          {CUSTOMER_JOURNEY_STAGES.map((stage) => (
+            <option key={stage.key} value={stage.key}>
+              {stage.label}
             </option>
           ))}
+          <option value="dibatalkan">Dibatalkan</option>
         </select>
         <select
           aria-label="Filter jenis pesanan"
@@ -206,23 +221,16 @@ export function AdminOrderCalendarWorkspace() {
           ))}
         </select>
         <input
-          aria-label="Tanggal mulai filter"
+          aria-label="Filter tanggal"
           className="rounded-xl border border-cocoa/25 bg-cream/30 px-3 py-2 text-xs text-espresso focus:border-espresso focus:outline-none"
           onChange={(e) => setRangeStart(e.target.value)}
           type="date"
           value={rangeStart}
         />
-        <input
-          aria-label="Tanggal selesai filter"
-          className="rounded-xl border border-cocoa/25 bg-cream/30 px-3 py-2 text-xs text-espresso focus:border-espresso focus:outline-none"
-          onChange={(e) => setRangeEnd(e.target.value)}
-          type="date"
-          value={rangeEnd}
-        />
       </section>
 
-      {/* Kalender Bulanan + Panel Detail Tanggal */}
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+      {/* Kalender Bulanan */}
+      <div>
         <section className="rounded-2xl border border-cocoa/15 bg-ivory p-4 shadow-2xs sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-cocoa/12 pb-4">
             <h2 className="font-[family-name:var(--font-display)] text-xl capitalize text-espresso">
@@ -300,7 +308,10 @@ export function AdminOrderCalendarWorkspace() {
                         : "border-transparent bg-cream/25 opacity-50"
                   }`}
                   key={cell.ymd}
-                  onClick={() => setSelectedDate(cell.ymd)}
+                  onClick={() => {
+                    setSelectedDate(cell.ymd);
+                    setIsDateModalOpen(true);
+                  }}
                   type="button"
                 >
                   <div className="flex items-center justify-between">
@@ -362,60 +373,82 @@ export function AdminOrderCalendarWorkspace() {
           </div>
         </section>
 
-        {/* Detail Pesanan pada Tanggal Terpilih */}
-        <section className="rounded-2xl border border-cocoa/15 bg-ivory p-5 shadow-2xs">
-          <div className="flex items-center justify-between gap-2 border-b border-cocoa/12 pb-3">
-            <div>
-              <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-cocoa">
-                Pesanan Tanggal
-              </p>
-              <h3 className="font-[family-name:var(--font-display)] text-lg text-espresso">
-                {formatDateOnlyId(selectedDate)}
-              </h3>
-            </div>
-            <CalendarDays className="h-4 w-4 text-cocoa" />
-          </div>
-
-          {ordersOnSelectedDate.length === 0 ? (
-            <p className="py-8 text-center text-xs text-muted">
-              Tidak ada jadwal pesanan pada tanggal ini.
-            </p>
-          ) : (
-            <ul className="mt-3 divide-y divide-cocoa/10">
-              {ordersOnSelectedDate.map((item) => (
-                <li className="flex flex-col gap-2 py-3.5 text-xs" key={item.order.id}>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-espresso">{item.order.id}</span>
-                    <span
-                      className={`rounded-full border px-2 py-0.5 text-[0.625rem] font-medium ${
-                        TONE_BADGE_CLASS[item.statusMeta.tone] ?? TONE_BADGE_CLASS.neutral
-                      }`}
-                    >
-                      {item.statusMeta.label}
-                    </span>
-                  </div>
-                  <p className="font-medium text-espresso">{item.order.customer.fullName}</p>
-                  <p className="text-muted">
-                    {item.categoryName} · {item.order.specifications.fabric}
-                  </p>
-                  <p className="text-muted">
-                    Jadwal: {formatDateOnlyId(item.startDate)} – {formatDateOnlyId(item.endDate)} (
-                    {item.durationDays} hari)
-                  </p>
-                  <div className="pt-1">
-                    <Link
-                      className="text-xs font-medium text-cocoa underline underline-offset-4 hover:text-espresso"
-                      href="/admin/pesanan"
-                    >
-                      Lihat Detail
-                    </Link>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
       </div>
+
+      {/* Pop-up / Modal Pesanan pada Tanggal Terpilih (ala Google Calendar) */}
+      {isDateModalOpen ? (
+        <div
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4 backdrop-blur-sm"
+          onClick={() => setIsDateModalOpen(false)}
+          role="dialog"
+        >
+          <div
+            className="flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-cocoa/15 bg-ivory shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-cocoa/12 px-5 py-4">
+              <div>
+                <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-cocoa">
+                  Pesanan Tanggal
+                </p>
+                <h3 className="font-[family-name:var(--font-display)] text-lg text-espresso">
+                  {formatDateOnlyId(selectedDate)}
+                </h3>
+              </div>
+              <button
+                aria-label="Tutup"
+                className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-full text-lg text-muted transition-colors hover:bg-cream hover:text-espresso"
+                onClick={() => setIsDateModalOpen(false)}
+                type="button"
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="overflow-y-auto px-5 py-4">
+              {ordersOnSelectedDate.length === 0 ? (
+                <p className="py-8 text-center text-xs text-muted">
+                  Tidak ada pesanan pada tanggal ini.
+                </p>
+              ) : (
+                <ul className="divide-y divide-cocoa/10">
+                  {ordersOnSelectedDate.map((item) => (
+                    <li className="flex flex-col gap-2 py-3.5 text-xs first:pt-0 last:pb-0" key={item.order.id}>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-espresso">{item.order.id}</span>
+                        <span
+                          className={`rounded-full border px-2 py-0.5 text-[0.625rem] font-medium ${
+                            TONE_BADGE_CLASS[item.statusMeta.tone] ?? TONE_BADGE_CLASS.neutral
+                          }`}
+                        >
+                          {item.statusMeta.label}
+                        </span>
+                      </div>
+                      <p className="font-medium text-espresso">{item.order.customer.fullName}</p>
+                      <p className="text-muted">
+                        {item.categoryName} · {item.order.specifications.fabric}
+                      </p>
+                      <p className="text-muted">
+                        Jadwal: {formatDateOnlyId(item.startDate)} – {formatDateOnlyId(item.endDate)} (
+                        {item.durationDays} hari)
+                      </p>
+                      <div className="pt-1">
+                        <Link
+                          className="text-xs font-medium text-cocoa underline underline-offset-4 hover:text-espresso"
+                          href="/admin/pesanan"
+                        >
+                          Lihat Detail
+                        </Link>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {/* Daftar Jadwal Pesanan di Bawah Kalender */}
       <section className="overflow-hidden rounded-2xl border border-cocoa/15 bg-ivory shadow-2xs">

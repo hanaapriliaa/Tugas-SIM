@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   CalendarDays,
   ChevronDown,
+  Layers,
   LayoutDashboard,
   LogOut,
   MessageCircle,
@@ -23,6 +24,7 @@ export const ADMIN_NAV_ITEMS = [
   { href: "/admin/pesanan", label: "Pesanan", icon: ShoppingBag },
   { href: "/admin/keuangan", label: "Invoice & Keuangan", icon: Receipt },
   { href: "/admin/kalender", label: "Kalender Pesanan", icon: CalendarDays },
+  { href: "/admin/bahan", label: "Bahan", icon: Layers },
   { href: "/admin/chat", label: "Chat", icon: MessageCircle },
   { href: "/admin/konten-website", label: "Konten Website", icon: PanelsTopLeft },
 ] as const;

@@ -283,10 +283,6 @@ export function OrderTrackingWorkspace() {
         <h1 className="mt-4 text-balance text-[2.2rem] leading-[1.1] text-espresso sm:text-[3rem]">
           Pantau pesanan dan tagihan Anda.
         </h1>
-        <p className="mt-4 text-pretty text-[0.9875rem] leading-[1.85] text-muted">
-          Masukkan nomor pesanan dan verifikasi identitas untuk melihat invoice serta progres
-          jahitan Anda.
-        </p>
       </div>
 
       {accountPhone ? (
@@ -301,85 +297,9 @@ export function OrderTrackingWorkspace() {
         </div>
       ) : null}
 
-      {/* Form verifikasi akses tracking yang aman */}
+      {/* Daftar pesanan tersimpan pada perangkat ini */}
       <div className="mt-10 grid gap-6 lg:grid-cols-12">
-        <section className="rounded-[1.75rem] border border-cocoa/15 bg-cream/55 p-6 sm:p-7 lg:col-span-7">
-          <div className="flex items-center gap-2.5 text-espresso">
-            <ShieldIcon className="h-5 w-5 text-cocoa" />
-            <h2 className="font-[family-name:var(--font-display)] text-xl">
-              Verifikasi Identitas Pesanan
-            </h2>
-          </div>
-          <p className="mt-1.5 text-xs leading-relaxed text-muted">
-            Masukkan nomor pesanan dan nomor WhatsApp atau Kode Akses Tracking untuk melanjutkan.
-          </p>
-
-          <form className="mt-5 space-y-4" onSubmit={handleVerifyLookup}>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label
-                  className="block text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-cocoa"
-                  htmlFor="track-order-code"
-                >
-                  Nomor Pesanan
-                </label>
-                <input
-                  autoComplete="off"
-                  className="mt-1.5 w-full rounded-2xl border border-cocoa/20 bg-ivory px-4 py-3 text-sm font-medium uppercase tracking-[0.06em] text-espresso placeholder:normal-case placeholder:tracking-normal placeholder:text-muted/65 focus:border-cocoa focus:outline-none"
-                  id="track-order-code"
-                  onChange={(event) => setOrderCodeInput(event.target.value)}
-                  placeholder="Contoh: CT-20261125-AB12"
-                  required
-                  type="text"
-                  value={orderCodeInput}
-                />
-              </div>
-
-              <div>
-                <label
-                  className="block text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-cocoa"
-                  htmlFor="track-verifier"
-                >
-                  Nomor WhatsApp / Kode Akses Tracking
-                </label>
-                <input
-                  autoComplete="off"
-                  className="mt-1.5 w-full rounded-2xl border border-cocoa/20 bg-ivory px-4 py-3 text-sm text-espresso placeholder:text-muted/65 focus:border-cocoa focus:outline-none"
-                  id="track-verifier"
-                  onChange={(event) => setVerifierInput(event.target.value)}
-                  placeholder="0812xxxx atau kode 6 karakter"
-                  required
-                  type="text"
-                  value={verifierInput}
-                />
-              </div>
-            </div>
-
-            {lookupError ? (
-              <StatusMessage id="track-lookup-error" variant="error">
-                {lookupError}
-              </StatusMessage>
-            ) : null}
-
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <p className="flex items-center gap-1.5 text-[0.6875rem] text-muted">
-                <LockIcon className="h-3.5 w-3.5 text-cocoa" />
-                Dilindungi verifikasi dua faktor (kode pesanan + identitas terdaftar)
-              </p>
-              <button
-                className={buttonClass("solid")}
-                disabled={isLookingUp}
-                type="submit"
-              >
-                <SearchIcon className="h-4 w-4" />
-                {isLookingUp ? "Memverifikasi..." : "Buka Tracking Pesanan"}
-              </button>
-            </div>
-          </form>
-        </section>
-
-        {/* Daftar pesanan tersimpan pada perangkat ini (tetap ter-masking & wajib verifikasi) */}
-        <aside className="rounded-[1.75rem] border border-cocoa/14 bg-ivory p-6 sm:p-7 lg:col-span-5">
+        <aside className="rounded-[1.75rem] border border-cocoa/14 bg-ivory p-6 sm:p-7 lg:col-span-12">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-[family-name:var(--font-display)] text-lg text-espresso">
               Pesanan di Perangkat Ini
