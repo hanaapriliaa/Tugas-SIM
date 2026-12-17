@@ -259,6 +259,40 @@
   }
 }
 
+/* Mode 3-panel terkunci khusus desktop (>= lg) pada Mulai Pesanan – Detail Desain:
+   Hanya panel tengah (.site-main-column) yang boleh di-scroll;
+   sidebar kiri dan panel visualisasi kanan tetap diam tanpa scrollbar internal. */
+@media (min-width: 1024px) {
+  html[data-orders-detail-lock="true"],
+  html[data-orders-detail-lock="true"] body {
+    height: 100%;
+    overflow: hidden;
+  }
+
+  html[data-orders-detail-lock="true"] .site-shell {
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+  }
+
+  html[data-orders-detail-lock="true"] .site-main-column {
+    height: 100dvh;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+  }
+
+  html[data-orders-detail-lock="true"] .site-main-column .shell {
+    padding-inline: 2rem;
+  }
+
+  html[data-orders-detail-lock="true"] .site-right-slot {
+    height: 100dvh;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+}
+
 /* Gaya cetak bersih untuk Invoice & Nota Pesanan (Save as PDF) */
 @media print {
   header,

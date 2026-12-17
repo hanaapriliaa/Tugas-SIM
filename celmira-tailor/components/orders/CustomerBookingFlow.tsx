@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { BookingStepper } from "@/components/orders/BookingStepper";
 import { CustomerAccountOtpModal } from "@/components/orders/CustomerAccountOtpModal";
 import { OrderConfirmationView } from "@/components/orders/OrderConfirmationView";
@@ -107,10 +108,38 @@ export function CustomerBookingFlow() {
   const [authNotice, setAuthNotice] = useState<{ isNewAccount: boolean } | null>(null);
   const [redirectCountdown, setRedirectCountdown] = useState<number | null>(null);
   const [redirectCancelled, setRedirectCancelled] = useState(false);
+  const [isDesktopLg, setIsDesktopLg] = useState(false);
+  const [rightSlotEl, setRightSlotEl] = useState<HTMLElement | null>(null);
   // Satu kunci idempotensi per pengajuan; dipakai ulang saat OTP diulang agar
   // server tidak pernah membuat pesanan ganda.
   const submissionKeyRef = useRef<string | null>(null);
   const submitInFlightRef = useRef(false);
+
+  const isDetailScrollLocked = currentStep === 2 && isDesktopLg && Boolean(rightSlotEl);
+
+  useEffect(() => {
+    const mql = window.matchMedia("(min-width: 1024px)");
+    const updateMatch = () => setIsDesktopLg(mql.matches);
+    updateMatch();
+    setRightSlotEl(document.getElementById("site-right-panel-slot"));
+    mql.addEventListener("change", updateMatch);
+    return () => mql.removeEventListener("change", updateMatch);
+  }, []);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (isDetailScrollLocked) {
+      root.dataset.ordersDetailLock = "true";
+      window.scrollTo(0, 0);
+      const mainCol = document.getElementById("site-main-column");
+      if (mainCol) mainCol.scrollTop = 0;
+    } else {
+      delete root.dataset.ordersDetailLock;
+    }
+    return () => {
+      delete root.dataset.ordersDetailLock;
+    };
+  }, [isDetailScrollLocked]);
 
   useEffect(() => {
     let active = true;
@@ -922,11 +951,16 @@ export function CustomerBookingFlow() {
     });
   }
 
-  const renderMannequin = (isStep1 = false) => (
+  const renderMannequin = (
+    isStep1 = false,
+    options?: { className?: string; floatQuickChipUp?: boolean }
+  ) => (
     <OrderMannequinPreview
       activeMeasurementKey={activeMeasurementKey}
       categoryId={draft.categoryId}
+      className={options?.className}
       designSource={draft.designSource}
+      floatQuickChipUp={options?.floatQuickChipUp}
       hideDetailSummary={isStep1}
       measurementFieldsOverride={
         currentStep === 3 ? activeCategoryConfig.measurementFields : undefined
@@ -1238,7 +1272,13 @@ export function CustomerBookingFlow() {
                 </section>
               );
             })() : null}
-          <div className="grid gap-7 sm:gap-8 lg:grid-cols-[minmax(0,1fr)_22.5rem] lg:gap-10">
+          <div
+            className={
+              isDetailScrollLocked
+                ? "grid gap-7 sm:gap-8"
+                : "grid gap-7 sm:gap-8 lg:grid-cols-[minmax(0,1fr)_22.5rem] lg:gap-10"
+            }
+          >
             {/* Kolom Formulir: Di bawah manekin pada mobile/tablet, di sebelah kiri pada desktop */}
             <div className={`${currentStep === 4 || currentStep === 5 ? "order-1" : "order-2"} min-w-0 lg:order-1`}>
               {currentStep === 2 ? (
@@ -1475,12 +1515,24 @@ export function CustomerBookingFlow() {
             </div>
 
             {/* Kolom Kanan: Visualisasi Manekin Terintegrasi */}
-            {currentStep === 5 ? (
+            {isDetailScrollLocked ? null : currentStep === 5 ? (
               <div className="order-2 hidden lg:block">{renderMannequin(false)}</div>
             ) : (
               renderMannequin(false)
             )}
           </div>
+
+          {isDetailScrollLocked && rightSlotEl
+            ? createPortal(
+                <div className="flex h-full w-[25rem] items-start justify-center border-l border-cocoa/12 bg-ivory px-5 py-6">
+                  {renderMannequin(false, {
+                    className: "w-full",
+                    floatQuickChipUp: true,
+                  })}
+                </div>,
+                rightSlotEl
+              )
+            : null}
 
           {/* Navigasi Bawah (Mobile/Tablet: di bawah visualisasi manekin) */}
           <div className="mt-8 flex flex-col-reverse gap-3 border-t border-cocoa/12 pt-6 sm:flex-row sm:items-center sm:justify-between lg:hidden">

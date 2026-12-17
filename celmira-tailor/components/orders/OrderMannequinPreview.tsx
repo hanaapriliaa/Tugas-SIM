@@ -1759,6 +1759,7 @@ type OrderMannequinPreviewProps = {
   lockedSpecKeys?: Array<"fabric" | "color" | "motif" | "sleeve" | "collar" | "length">;
   measurementFieldsOverride?: MeasurementTemplateField[];
   className?: string;
+  floatQuickChipUp?: boolean;
 };
 
 export function OrderMannequinPreview({
@@ -1782,7 +1783,8 @@ export function OrderMannequinPreview({
   onChipFeatureFocus,
   lockedSpecKeys = [],
   measurementFieldsOverride,
-  className = "order-1 lg:order-2 lg:sticky lg:top-24 lg:self-start",
+  className = "order-1 lg:order-2 lg:sticky lg:top-6 lg:self-start",
+  floatQuickChipUp = false,
 }: OrderMannequinPreviewProps) {
   const [activeQuickChip, setActiveQuickChip] = useState<QuickChipId | null>(null);
   const [isQuickScaleOpen, setIsQuickScaleOpen] = useState(false);
@@ -1992,7 +1994,7 @@ export function OrderMannequinPreview({
 
   return (
     <aside className={className}>
-      <div className="rounded-[1.75rem] border border-cocoa/15 bg-cream/70 p-4 sm:p-6 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto">
+      <div className="rounded-[1.75rem] border border-cocoa/15 bg-cream/70 p-4 sm:p-6">
         <div className="flex items-start justify-between gap-3 border-b border-cocoa/12 pb-3.5">
           <div className="min-w-0">
             <p className="text-[0.625rem] font-semibold uppercase tracking-[0.2em] text-cocoa">
@@ -2165,7 +2167,7 @@ export function OrderMannequinPreview({
 
         {/* Deretan Chip Spesifikasi */}
         {!hideDetailSummary ? (
-          <div className="mt-4" ref={chipsWrapperRef}>
+          <div className="relative mt-4" ref={chipsWrapperRef}>
             <div className="flex flex-wrap gap-1.5">
               {detailChips.map((chip) => {
                 if (chip.id === "category" || !chip.enabled) {
@@ -2234,7 +2236,13 @@ export function OrderMannequinPreview({
             </div>
 
             {effectiveQuickChip ? (
-              <div className="mt-3 rounded-2xl border border-espresso/20 bg-ivory p-3.5 shadow-xs">
+              <div
+                className={
+                  floatQuickChipUp
+                    ? "absolute bottom-full left-0 right-0 z-30 mb-2 rounded-2xl border border-espresso/20 bg-ivory p-3.5 shadow-lg"
+                    : "mt-3 rounded-2xl border border-espresso/20 bg-ivory p-3.5 shadow-xs"
+                }
+              >
                 <div className="mb-2.5 border-b border-cocoa/10 pb-2">
                   <p className="text-[0.625rem] font-semibold uppercase tracking-[0.16em] text-cocoa">
                     {effectiveQuickChip === "color" ? (
