@@ -390,7 +390,6 @@ export function AdminFinanceWorkspace() {
                   { id: "minggu_ini", label: "Minggu ini" },
                   { id: "bulan_ini", label: "Bulan ini" },
                   { id: "tahun_ini", label: "Tahun ini" },
-                  { id: "custom", label: "Custom" },
                 ] as const
               ).map((p) => (
                 <button
