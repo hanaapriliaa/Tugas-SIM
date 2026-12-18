@@ -60,12 +60,14 @@ export type FinancePaymentRecord = {
 
 export type FinanceInvoiceRecord = {
   invoiceNo: string;
+  dpInvoiceNo?: string;
+  settlementInvoiceNo?: string;
   order: SubmittedOrder;
   date: string;
   total: number;
   paid: number;
   remaining: number;
-  statusLabel: "Lunas" | "DP Dibayar" | "Belum Dibayar";
+  statusLabel: "Lunas" | "DP Dibayar" | "Belum Dibayar" | "Dibatalkan";
 };
 
 export type FinanceSankeyItem = {
@@ -102,6 +104,7 @@ export type ComputeAdminFinanceParams = {
 export type AdminFinanceSummary = {
   periodBounds: PeriodDateBounds;
   invoices: FinanceInvoiceRecord[];
+  cancelledInvoices: FinanceInvoiceRecord[];
   payments: FinancePaymentRecord[];
   verifiedPayments: FinancePaymentRecord[];
   filteredExpenses: ExpenseItem[];
@@ -327,6 +330,8 @@ export function computeAdminFinanceSummary({
 
       allInvoices.push({
         invoiceNo: invNo,
+        dpInvoiceNo: order.invoice.dpInvoiceNumber || undefined,
+        settlementInvoiceNo: order.invoice.settlementInvoiceNumber || undefined,
         order,
         date: (order.invoice.dpIssuedAt || order.createdAt).slice(0, 10),
         total,
@@ -335,6 +340,28 @@ export function computeAdminFinanceSummary({
         statusLabel,
       });
     }
+  }
+
+  // 2b. Arsip invoice pesanan yang dibatalkan (terpisah dari invoices aktif & tidak masuk perhitungan kas/piutang)
+  const cancelledInvoices: FinanceInvoiceRecord[] = [];
+  for (const order of orders) {
+    if (order.status !== "dibatalkan") continue;
+    const tailoringFee = order.invoice.tailoringFee ?? 0;
+    const shippingFee = order.invoice.shippingFee ?? 0;
+    if (tailoringFee <= 0 && !order.invoice.dpInvoiceNumber) continue;
+
+    const invNo = order.invoice.dpInvoiceNumber || `INV-${order.orderCode || order.id}`;
+    cancelledInvoices.push({
+      invoiceNo: invNo,
+      dpInvoiceNo: order.invoice.dpInvoiceNumber || undefined,
+      settlementInvoiceNo: order.invoice.settlementInvoiceNumber || undefined,
+      order,
+      date: (order.invoice.dpIssuedAt || order.createdAt).slice(0, 10),
+      total: tailoringFee + shippingFee,
+      paid: 0,
+      remaining: 0,
+      statusLabel: "Dibatalkan",
+    });
   }
 
   // 3. Filter pengeluaran aktif (kecualikan yang sudah soft delete)
@@ -424,6 +451,7 @@ export function computeAdminFinanceSummary({
   return {
     periodBounds,
     invoices: periodInvoices,
+    cancelledInvoices,
     payments: allPayments,
     verifiedPayments: periodVerifiedPayments,
     filteredExpenses: periodExpenses,

@@ -16,6 +16,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { CashFlowSankey } from "@/components/admin/finance/CashFlowSankey";
+import { StatusMessage } from "@/components/ui/StatusMessage";
 import {
   SIMULATED_ADMIN_EXPENSES,
   SIMULATED_ADMIN_ORDERS,
@@ -34,11 +35,11 @@ import {
   type ExpenseCategory,
   type ExpenseItem,
   type ExpensePaymentMethod,
-  type FinancePaymentOverrideMap,
+  type FinancePaymentRecord,
   type FinancePeriodFilter,
 } from "@/lib/finance-summary";
-import { fetchAdminOrdersApi } from "@/lib/orders-client";
-import type { SubmittedOrder } from "@/lib/types/tailor";
+import { fetchAdminOrdersApi, runAdminOrderActionApi } from "@/lib/orders-client";
+import type { PaymentStage, SubmittedOrder } from "@/lib/types/tailor";
 
 type FinanceTab =
   | "overview"
@@ -92,7 +93,11 @@ export function AdminFinanceWorkspace() {
   const [invoiceFilter, setInvoiceFilter] = useState<string>("semua");
   const [selectedInvoiceOrder, setSelectedInvoiceOrder] = useState<SubmittedOrder | null>(null);
 
-  const [paymentOverrides, setPaymentOverrides] = useState<FinancePaymentOverrideMap>({});
+  const [verifyingPaymentId, setVerifyingPaymentId] = useState<string | null>(null);
+  const [paymentFeedback, setPaymentFeedback] = useState<{
+    tone: "success" | "error";
+    message: string;
+  } | null>(null);
 
   // Form Pengeluaran (Tambah / Edit)
   const [editingExpenseId, setEditingExpenseId] = useState<string | null>(null);
@@ -146,19 +151,69 @@ export function AdminFinanceWorkspace() {
       computeAdminFinanceSummary({
         orders,
         expenses,
-        paymentOverrides,
         period,
         customStart,
         customEnd,
         openingBalance: 0,
         isSimulated,
       }),
-    [orders, expenses, paymentOverrides, period, customStart, customEnd, isSimulated]
+    [orders, expenses, period, customStart, customEnd, isSimulated]
   );
+
+  async function handleVerifyPayment(pay: FinancePaymentRecord, decision: "approve" | "reject") {
+    setPaymentFeedback(null);
+    if (isSimulated) {
+      setPaymentFeedback({
+        tone: "error",
+        message:
+          "Mode pratinjau lokal tidak terhubung ke database. Masuk sebagai admin untuk memverifikasi pembayaran secara permanen.",
+      });
+      return;
+    }
+
+    const targetOrder = orders.find((o) => o.orderCode === pay.orderNumber);
+    if (!targetOrder) {
+      setPaymentFeedback({
+        tone: "error",
+        message: `Pesanan ${pay.orderNumber} tidak ditemukan.`,
+      });
+      return;
+    }
+
+    const stage: PaymentStage = pay.type === "DP" ? "dp" : "pelunasan";
+    setVerifyingPaymentId(pay.id);
+    try {
+      const result = await runAdminOrderActionApi(targetOrder.id, {
+        action: "verify_payment",
+        stage,
+        decision,
+        adminNote: decision === "reject" ? "Bukti pembayaran belum sesuai" : undefined,
+      });
+      setOrders((prev) => prev.map((o) => (o.id === result.order.id ? result.order : o)));
+      setPaymentFeedback({
+        tone: "success",
+        message:
+          decision === "approve"
+            ? `Pembayaran ${pay.type} untuk ${pay.orderNumber} berhasil diverifikasi dan tersimpan ke database.`
+            : `Pembayaran ${pay.type} untuk ${pay.orderNumber} ditolak dan status tersimpan ke database.`,
+      });
+    } catch (error) {
+      setPaymentFeedback({
+        tone: "error",
+        message:
+          error instanceof Error
+            ? error.message
+            : "Gagal memperbarui status verifikasi pembayaran.",
+      });
+    } finally {
+      setVerifyingPaymentId(null);
+    }
+  }
 
   const {
     periodBounds,
     invoices,
+    cancelledInvoices,
     payments,
     verifiedPayments,
     filteredExpenses,
@@ -174,7 +229,7 @@ export function AdminFinanceWorkspace() {
 
   const filteredInvoices = useMemo(
     () =>
-      invoices.filter((inv) => {
+      [...invoices, ...cancelledInvoices].filter((inv) => {
         const matchesSearch =
           !invoiceSearch.trim() ||
           inv.invoiceNo.toLowerCase().includes(invoiceSearch.toLowerCase()) ||
@@ -185,7 +240,7 @@ export function AdminFinanceWorkspace() {
           invoiceFilter === "semua" || inv.statusLabel.toLowerCase() === invoiceFilter;
         return matchesSearch && matchesStatus;
       }),
-    [invoices, invoiceSearch, invoiceFilter]
+    [invoices, cancelledInvoices, invoiceSearch, invoiceFilter]
   );
 
   function resetExpenseForm() {
@@ -347,14 +402,16 @@ export function AdminFinanceWorkspace() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-col gap-3">
         <p className="text-sm text-muted">
           Kelola invoice, pembayaran, pemasukan, pengeluaran, dan laporan keuangan Celmira.
         </p>
         {isSimulated ? (
-          <span className="rounded-full border border-cocoa/20 bg-ivory px-3 py-1 text-[0.6875rem] font-medium text-cocoa">
-            Mode Pratinjau Lokal (Data Simulasi)
-          </span>
+          <StatusMessage title="Menampilkan data simulasi (pratinjau lokal)" variant="warning">
+            Sesi admin belum terhubung ke database sehingga angka keuangan yang tampil bukan data
+            transaksi aktual dan perubahan sementara tidak tersimpan permanen. Masuk dengan akun
+            admin untuk memuat dan mengelola data keuangan asli.
+          </StatusMessage>
         ) : null}
       </div>
 
@@ -599,6 +656,7 @@ export function AdminFinanceWorkspace() {
                   { id: "belum dibayar", label: "Belum Dibayar" },
                   { id: "dp dibayar", label: "DP Dibayar" },
                   { id: "lunas", label: "Lunas" },
+                  { id: "dibatalkan", label: "Dibatalkan" },
                 ] as const
               ).map((tab) => {
                 const isActive = invoiceFilter === tab.id;
@@ -681,101 +739,151 @@ export function AdminFinanceWorkspace() {
             </table>
           </div>
 
-          {selectedInvoiceOrder && (selectedInvoiceOrder.invoice.tailoringFee ?? 0) > 0 ? (
-            <div className="rounded-2xl border border-cocoa/25 bg-[#fffdf9] p-6 shadow-sm">
-              <div className="flex flex-wrap items-start justify-between gap-4 border-b border-cocoa/15 pb-4">
-                <div>
-                  <p className="font-[family-name:var(--font-display)] text-xl tracking-[0.12em] text-espresso">
-                    CELMIRA
-                  </p>
-                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-cocoa">
-                    INVOICE
-                  </p>
-                  <p className="mt-1 text-xs text-muted">
-                    Nomor Invoice:{" "}
-                    {selectedInvoiceOrder.invoice.dpInvoiceNumber ||
-                      `INV-${selectedInvoiceOrder.orderCode || selectedInvoiceOrder.id}`}
-                  </p>
+          {selectedInvoiceOrder &&
+          ((selectedInvoiceOrder.invoice.tailoringFee ?? 0) > 0 ||
+            Boolean(selectedInvoiceOrder.invoice.dpInvoiceNumber)) ? (() => {
+            const fee = selectedInvoiceOrder.invoice.tailoringFee ?? 0;
+            const ship = selectedInvoiceOrder.invoice.shippingFee ?? 0;
+            const dpAmt = selectedInvoiceOrder.invoice.dpAmount ?? 0;
+            const settlementAmt =
+              selectedInvoiceOrder.invoice.settlementTotalAmount ??
+              (fee > 0 ? Math.max(0, fee - dpAmt) + ship : 0);
+            const dpPay = payments.find(
+              (p) =>
+                p.orderNumber === (selectedInvoiceOrder.orderCode || selectedInvoiceOrder.id) &&
+                p.type === "DP"
+            );
+            const finPay = payments.find(
+              (p) =>
+                p.orderNumber === (selectedInvoiceOrder.orderCode || selectedInvoiceOrder.id) &&
+                p.type === "Pelunasan"
+            );
+            return (
+              <div className="rounded-2xl border border-cocoa/25 bg-[#fffdf9] p-6 shadow-sm">
+                <div className="flex flex-wrap items-start justify-between gap-4 border-b border-cocoa/15 pb-4">
+                  <div>
+                    <p className="font-[family-name:var(--font-display)] text-xl tracking-[0.12em] text-espresso">
+                      CELMIRA
+                    </p>
+                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-cocoa">
+                      INVOICE PESANAN · {selectedInvoiceOrder.orderCode || selectedInvoiceOrder.id}
+                    </p>
+                    <p className="mt-1 text-xs text-muted">
+                      Invoice DP:{" "}
+                      {selectedInvoiceOrder.invoice.dpInvoiceNumber ||
+                        `INV-${selectedInvoiceOrder.orderCode || selectedInvoiceOrder.id}`}
+                    </p>
+                    {selectedInvoiceOrder.invoice.settlementInvoiceNumber ? (
+                      <p className="text-xs text-muted">
+                        Invoice Pelunasan: {selectedInvoiceOrder.invoice.settlementInvoiceNumber}
+                      </p>
+                    ) : null}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-cocoa/25 px-3.5 py-1.5 text-xs font-medium text-espresso hover:bg-cream"
+                      onClick={() => window.print()}
+                      type="button"
+                    >
+                      <Printer className="h-3.5 w-3.5" />
+                      Cetak / PDF
+                    </button>
+                    <button
+                      className="cursor-pointer rounded-full border border-cocoa/25 px-3.5 py-1.5 text-xs text-muted hover:text-espresso"
+                      onClick={() => setSelectedInvoiceOrder(null)}
+                      type="button"
+                    >
+                      Tutup
+                    </button>
+                  </div>
                 </div>
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-cocoa/25 px-3.5 py-1.5 text-xs font-medium text-espresso hover:bg-cream"
-                    onClick={() => window.print()}
-                    type="button"
-                  >
-                    <Printer className="h-3.5 w-3.5" />
-                    Cetak / PDF
-                  </button>
-                  <button
-                    className="cursor-pointer rounded-full border border-cocoa/25 px-3.5 py-1.5 text-xs text-muted hover:text-espresso"
-                    onClick={() => setSelectedInvoiceOrder(null)}
-                    type="button"
-                  >
-                    Tutup
-                  </button>
+                <div className="mt-4 grid gap-4 text-xs sm:grid-cols-2">
+                  <div>
+                    <p className="font-semibold uppercase tracking-[0.12em] text-cocoa">
+                      Informasi Pelanggan
+                    </p>
+                    <p className="mt-1 font-medium text-espresso">
+                      {selectedInvoiceOrder.customer.fullName}
+                    </p>
+                    <p className="text-muted">{selectedInvoiceOrder.customer.whatsapp}</p>
+                    {selectedInvoiceOrder.customer.email ? (
+                      <p className="text-muted">{selectedInvoiceOrder.customer.email}</p>
+                    ) : null}
+                  </div>
+                  <div>
+                    <p className="font-semibold uppercase tracking-[0.12em] text-cocoa">
+                      Detail Pesanan
+                    </p>
+                    <p className="mt-1 font-medium text-espresso">
+                      {selectedInvoiceOrder.categoryId.toUpperCase()} ·{" "}
+                      {selectedInvoiceOrder.specifications.fabric}
+                    </p>
+                    <p className="text-muted">Harga Busana: {formatRpSigned(fee)}</p>
+                    <p className="text-muted">Ongkos Kirim: {formatRpSigned(ship)}</p>
+                  </div>
                 </div>
-              </div>
-              <div className="mt-4 grid gap-4 text-xs sm:grid-cols-2">
-                <div>
+                <div className="mt-4 border-t border-cocoa/15 pt-4 text-xs">
                   <p className="font-semibold uppercase tracking-[0.12em] text-cocoa">
-                    Informasi Pelanggan
+                    Ringkasan &amp; Riwayat Pembayaran
                   </p>
-                  <p className="mt-1 font-medium text-espresso">
-                    {selectedInvoiceOrder.customer.fullName}
-                  </p>
-                  <p className="text-muted">{selectedInvoiceOrder.customer.whatsapp}</p>
-                  {selectedInvoiceOrder.customer.email ? (
-                    <p className="text-muted">{selectedInvoiceOrder.customer.email}</p>
-                  ) : null}
-                </div>
-                <div>
-                  <p className="font-semibold uppercase tracking-[0.12em] text-cocoa">
-                    Detail Pesanan
-                  </p>
-                  <p className="mt-1 font-medium text-espresso">
-                    {selectedInvoiceOrder.categoryId.toUpperCase()} ·{" "}
-                    {selectedInvoiceOrder.specifications.fabric}
-                  </p>
-                  <p className="text-muted">
-                    Harga Busana: {formatRpSigned(selectedInvoiceOrder.invoice.tailoringFee ?? 0)}
-                  </p>
-                  <p className="text-muted">
-                    Ongkos Kirim: {formatRpSigned(selectedInvoiceOrder.invoice.shippingFee ?? 0)}
-                  </p>
-                </div>
-              </div>
-              <div className="mt-4 border-t border-cocoa/15 pt-4 text-xs">
-                <p className="font-semibold uppercase tracking-[0.12em] text-cocoa">
-                  Ringkasan Pembayaran
-                </p>
-                <div className="mt-2 flex justify-between">
-                  <span>Total Tagihan</span>
-                  <strong>
-                    {formatRpSigned(
-                      (selectedInvoiceOrder.invoice.tailoringFee ?? 0) +
-                        (selectedInvoiceOrder.invoice.shippingFee ?? 0)
-                    )}
-                  </strong>
-                </div>
-                <div className="mt-1 flex justify-between text-muted">
-                  <span>DP (50%)</span>
-                  <span>{formatRpSigned(selectedInvoiceOrder.invoice.dpAmount ?? 0)}</span>
-                </div>
-                <div className="mt-1 flex justify-between text-muted">
-                  <span>Sisa Pelunasan</span>
-                  <span>
-                    {formatRpSigned(selectedInvoiceOrder.invoice.settlementTotalAmount ?? 0)}
-                  </span>
+                  <div className="mt-2 flex justify-between">
+                    <span>Total Tagihan</span>
+                    <strong>{formatRpSigned(fee + ship)}</strong>
+                  </div>
+                  <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                    <div className="rounded-xl border border-cocoa/12 bg-cream/35 p-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-medium text-espresso">DP (50%)</span>
+                        <span className="rounded-full border border-cocoa/20 bg-ivory px-2 py-0.5 text-[0.65rem]">
+                          {selectedInvoiceOrder.status === "dibatalkan"
+                            ? "Dibatalkan"
+                            : dpPay?.status ?? "Belum Dibayar"}
+                        </span>
+                      </div>
+                      <p className="mt-1 font-semibold text-espresso">{formatRpSigned(dpAmt)}</p>
+                      {dpPay ? (
+                        <p className="mt-0.5 text-[0.6875rem] text-muted">
+                          {dpPay.method} · {dpPay.date}
+                        </p>
+                      ) : null}
+                    </div>
+                    <div className="rounded-xl border border-cocoa/12 bg-cream/35 p-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-medium text-espresso">Pelunasan</span>
+                        <span className="rounded-full border border-cocoa/20 bg-ivory px-2 py-0.5 text-[0.65rem]">
+                          {selectedInvoiceOrder.status === "dibatalkan"
+                            ? "Dibatalkan"
+                            : finPay?.status ?? "Belum Dibayar"}
+                        </span>
+                      </div>
+                      <p className="mt-1 font-semibold text-espresso">
+                        {formatRpSigned(settlementAmt)}
+                      </p>
+                      {finPay ? (
+                        <p className="mt-0.5 text-[0.6875rem] text-muted">
+                          {finPay.method} · {finPay.date}
+                        </p>
+                      ) : null}
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div>
-          ) : null}
+            );
+          })() : null}
         </div>
       ) : null}
 
       {/* 3. PEMBAYARAN */}
       {activeTab === "pembayaran" ? (
-        <div className="overflow-x-auto rounded-2xl border border-cocoa/15 bg-ivory">
+        <div className="flex flex-col gap-4">
+          {paymentFeedback ? (
+            <StatusMessage
+              variant={paymentFeedback.tone === "success" ? "success" : "error"}
+            >
+              {paymentFeedback.message}
+            </StatusMessage>
+          ) : null}
+          <div className="overflow-x-auto rounded-2xl border border-cocoa/15 bg-ivory">
           <table className="w-full min-w-[46rem] text-left text-xs">
             <thead className="border-b border-cocoa/12 bg-cream/45 text-[0.6875rem] uppercase tracking-[0.12em] text-cocoa">
               <tr>
@@ -813,25 +921,19 @@ export function AdminFinanceWorkspace() {
                     <td className="px-4 py-3 text-right">
                       <div className="flex justify-end gap-1.5">
                         <button
-                          className="cursor-pointer rounded-full bg-espresso px-2.5 py-1 text-[0.6875rem] text-ivory hover:bg-cocoa"
-                          onClick={() =>
-                            setPaymentOverrides((prev) => ({
-                              ...prev,
-                              [pay.id]: { status: "Terverifikasi" },
-                            }))
+                          className="cursor-pointer rounded-full bg-espresso px-2.5 py-1 text-[0.6875rem] text-ivory hover:bg-cocoa disabled:cursor-not-allowed disabled:opacity-50"
+                          disabled={
+                            verifyingPaymentId === pay.id || pay.status === "Terverifikasi"
                           }
+                          onClick={() => void handleVerifyPayment(pay, "approve")}
                           type="button"
                         >
-                          Setujui
+                          {verifyingPaymentId === pay.id ? "Menyimpan..." : "Setujui"}
                         </button>
                         <button
-                          className="cursor-pointer rounded-full border border-red-300 px-2.5 py-1 text-[0.6875rem] text-red-700 hover:bg-red-50"
-                          onClick={() =>
-                            setPaymentOverrides((prev) => ({
-                              ...prev,
-                              [pay.id]: { status: "Ditolak", note: "Bukti belum sesuai" },
-                            }))
-                          }
+                          className="cursor-pointer rounded-full border border-red-300 px-2.5 py-1 text-[0.6875rem] text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                          disabled={verifyingPaymentId === pay.id || pay.status === "Ditolak"}
+                          onClick={() => void handleVerifyPayment(pay, "reject")}
                           type="button"
                         >
                           Tolak
@@ -843,6 +945,7 @@ export function AdminFinanceWorkspace() {
               )}
             </tbody>
           </table>
+          </div>
         </div>
       ) : null}
 

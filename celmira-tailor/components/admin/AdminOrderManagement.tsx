@@ -702,120 +702,107 @@ export function AdminOrderManagement({
         </section>
       ) : null}
 
-      {/* Ringkasan Diagram Pie Chart Interaktif (Full Pie dengan Label Luar) */}
+      {/* Tahap 2 — Ringkasan Pesanan & Keuangan (Terpisah Jelas & Type-Safe) */}
       {(() => {
         const rev = computeAdminRevenueSummary(orders);
-        const items = [
-          { key: "pending", label: "Menunggu Verifikasi", value: kpis.awaitingVerify, display: String(kpis.awaitingVerify), color: "#d97706" },
-          { key: "production", label: "Sedang Diproduksi", value: kpis.inProduction, display: String(kpis.inProduction), color: "#5c3a2e" },
-          { key: "attention", label: "Tinjauan Tenggat", value: kpis.needsAttention, display: String(kpis.needsAttention), color: "#be123c" },
-          { key: "all", label: "Pesanan Baru", value: Math.max(0, kpis.total - kpis.awaitingVerify - kpis.inProduction - kpis.needsAttention), display: String(Math.max(0, kpis.total - kpis.awaitingVerify - kpis.inProduction - kpis.needsAttention)), color: "#8b5d51" },
-        ].filter((i) => i.value > 0);
-        const total = items.reduce((s, i) => s + i.value, 0);
-        let angleAcc = -90;
-        const cx = 170;
-        const cy = 115;
-        const r = 72;
-        const rLabel = 94;
-        const rad = (deg: number) => (deg * Math.PI) / 180;
-
-        const slices = items.map((item) => {
-          const pct = total > 0 ? item.value / total : 0;
-          const angle = pct * 360;
-          const start = angleAcc;
-          const end = angleAcc + angle;
-          const mid = start + angle / 2;
-          angleAcc = end;
-
-          const x1 = cx + r * Math.cos(rad(start));
-          const y1 = cy + r * Math.sin(rad(start));
-          const x2 = cx + r * Math.cos(rad(end));
-          const y2 = cy + r * Math.sin(rad(end));
-          const lx = cx + rLabel * Math.cos(rad(mid));
-          const ly = cy + rLabel * Math.sin(rad(mid));
-          const textAnchor = Math.cos(rad(mid)) > 0.15 ? "start" : Math.cos(rad(mid)) < -0.15 ? "end" : "middle";
-          const largeArc = angle > 180 ? 1 : 0;
-          const d =
-            items.length === 1
-              ? `M ${cx} ${cy - r} A ${r} ${r} 0 1 1 ${cx - 0.01} ${cy - r} Z`
-              : `M ${cx} ${cy} L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z`;
-          return { ...item, pct: Math.round(pct * 100), d, lx, ly, textAnchor };
-        });
+        const completedCount = orders.filter((o) => o.status === "selesai").length;
+        const cancelledCount = orders.filter((o) => o.status === "dibatalkan").length;
+        const activeCount = Math.max(0, orders.length - completedCount - cancelledCount);
 
         return (
-          <section className="mt-2 rounded-2xl border border-cocoa/14 bg-ivory p-5 shadow-2xs">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-cocoa/10 pb-3">
-              <h2 className="font-[family-name:var(--font-display)] text-lg text-espresso">
-                Ringkasan Pesanan &amp; Keuangan
-              </h2>
-              <span className="text-xs font-semibold text-cocoa">
-                {hydrated ? `${kpis.total} Pesanan` : "—"} · {rev.fullyPaidCount} Lunas · {rev.paidDpOnlyCount} DP 50%
-              </span>
+          <section className="mt-2 grid gap-4 lg:grid-cols-2">
+            {/* Kelompok 1: Ringkasan Pesanan */}
+            <div className="flex flex-col justify-between rounded-2xl border border-cocoa/14 bg-ivory p-5 shadow-2xs">
+              <div>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-cocoa/10 pb-3">
+                  <div>
+                    <h2 className="font-[family-name:var(--font-display)] text-lg text-espresso">
+                      Ringkasan Pesanan
+                    </h2>
+                    <p className="text-[0.7rem] text-muted">
+                      Status siklus seluruh pesanan dari masuk hingga selesai atau dibatalkan.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-4 grid grid-cols-2 gap-3">
+                  <div className="rounded-xl border border-cocoa/12 bg-cream/40 p-3.5">
+                    <p className="text-[0.65rem] font-medium uppercase tracking-wider text-muted">Total</p>
+                    <p className="mt-1 text-xl font-semibold text-espresso">{hydrated ? orders.length : "—"}</p>
+                    <p className="mt-0.5 text-[0.65rem] text-muted">Semua pesanan</p>
+                  </div>
+                  <div className="rounded-xl border border-cocoa/12 bg-cream/40 p-3.5">
+                    <p className="text-[0.65rem] font-medium uppercase tracking-wider text-muted">Aktif</p>
+                    <p className="mt-1 text-xl font-semibold text-cocoa">{hydrated ? activeCount : "—"}</p>
+                    <p className="mt-0.5 text-[0.65rem] text-muted">Sedang berjalan</p>
+                  </div>
+                  <div className="rounded-xl border border-emerald-800/15 bg-emerald-50/50 p-3.5">
+                    <p className="text-[0.65rem] font-medium uppercase tracking-wider text-emerald-900/70">Selesai</p>
+                    <p className="mt-1 text-xl font-semibold text-emerald-900">{hydrated ? completedCount : "—"}</p>
+                    <p className="mt-0.5 text-[0.65rem] text-emerald-900/70">Masuk riwayat</p>
+                  </div>
+                  <div className="rounded-xl border border-rose-800/15 bg-rose-50/50 p-3.5">
+                    <p className="text-[0.65rem] font-medium uppercase tracking-wider text-rose-900/70">Dibatalkan</p>
+                    <p className="mt-1 text-xl font-semibold text-rose-900">{hydrated ? cancelledCount : "—"}</p>
+                    <p className="mt-0.5 text-[0.65rem] text-rose-900/70">Tetap tersimpan</p>
+                  </div>
+                </div>
+              </div>
             </div>
 
-            <div className="mt-4 grid items-center gap-6 lg:grid-cols-[minmax(0,1fr)_17rem]">
-              <div className="flex justify-center">
-                <svg className="h-56 w-full max-w-[24rem] overflow-visible" viewBox="0 0 340 230">
-                  {slices.length === 0 ? (
-                    <circle cx={cx} cy={cy} fill="#e7ddd6" r={r} />
-                  ) : (
-                    slices.map((s) => {
-                      const active = filter === s.key;
-                      return (
-                        <g
-                          className="cursor-pointer"
-                          key={s.label}
-                          onClick={() => setFilter((prev) => (prev === s.key ? "all" : (s.key as typeof filter)))}
-                        >
-                          <path
-                            className={`stroke-ivory stroke-[2] transition-all duration-200 hover:opacity-90 ${active ? "scale-[1.04]" : ""}`}
-                            d={s.d}
-                            fill={s.color}
-                            style={{ transformOrigin: `${cx}px ${cy}px` }}
-                          >
-                            <title>{`${s.label}: ${s.display} (${s.pct}%)`}</title>
-                          </path>
-                          <text
-                            className="fill-espresso text-[10px] font-medium"
-                            textAnchor={s.textAnchor}
-                            x={s.lx}
-                            y={s.ly - 2}
-                          >
-                            {s.label}
-                          </text>
-                          <text
-                            className="fill-cocoa text-[10px] font-semibold"
-                            textAnchor={s.textAnchor}
-                            x={s.lx}
-                            y={s.ly + 10}
-                          >
-                            {s.pct}% ({s.display})
-                          </text>
-                        </g>
-                      );
-                    })
-                  )}
-                </svg>
-              </div>
+            {/* Kelompok 2: Ringkasan Keuangan */}
+            <div className="flex flex-col justify-between rounded-2xl border border-cocoa/14 bg-ivory p-5 shadow-2xs">
+              <div>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-cocoa/10 pb-3">
+                  <div>
+                    <h2 className="font-[family-name:var(--font-display)] text-lg text-espresso">
+                      Ringkasan Keuangan
+                    </h2>
+                    <p className="text-[0.7rem] text-muted">
+                      Dihitung dari pembayaran terverifikasi tanpa penghitungan ganda DP &amp; pelunasan.
+                    </p>
+                  </div>
+                  <span className="text-xs font-semibold text-cocoa">
+                    {rev.paidFullCount} Lunas · {rev.paidDpOnlyCount} DP 50%
+                  </span>
+                </div>
 
-              <div className="space-y-2.5 border-t border-cocoa/10 pt-3 text-xs lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-muted">Kas Masuk</span>
-                  <span className="font-semibold text-emerald-800">
-                    {formatRupiah(rev.totalVerifiedReceived)}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-muted">Sisa Tagihan</span>
-                  <span className="font-semibold text-espresso">
-                    {formatRupiah(rev.totalOutstanding)}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-muted">Nilai Penawaran</span>
-                  <span className="font-semibold text-cocoa">
-                    {formatRupiah(rev.totalQuotedValue)}
-                  </span>
+                <div className="mt-4 space-y-3">
+                  <div className="rounded-xl border border-emerald-800/15 bg-emerald-50/45 p-3.5">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span className="text-xs font-medium text-emerald-950">Kas Masuk</span>
+                      <span className="text-lg font-semibold text-emerald-900">
+                        {hydrated ? formatRupiah(rev.totalCashReceived) : "—"}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[0.6875rem] text-emerald-900/75">
+                      Total pembayaran terverifikasi (DP {formatRupiah(rev.verifiedDpTotal)} + Pelunasan {formatRupiah(rev.verifiedSettlementTotal)}).
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-cocoa/12 bg-cream/40 p-3.5">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span className="text-xs font-medium text-espresso">Sisa Tagihan</span>
+                      <span className="text-lg font-semibold text-espresso">
+                        {hydrated ? formatRupiah(rev.outstandingReceivable) : "—"}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[0.6875rem] text-muted">
+                      Total kewajiban pembayaran pelanggan yang belum dilunasi (di luar pesanan dibatalkan).
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-cocoa/12 bg-cream/40 p-3.5">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span className="text-xs font-medium text-espresso">Total Nilai Pesanan</span>
+                      <span className="text-lg font-semibold text-cocoa">
+                        {hydrated ? formatRupiah(rev.totalActiveQuotedValue) : "—"}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[0.6875rem] text-muted">
+                      Akumulasi biaya jahit seluruh pesanan aktif &amp; selesai yang telah diberi penawaran.
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>
@@ -859,22 +846,26 @@ export function AdminOrderManagement({
                   { id: "needs_verify", label: "Verifikasi" },
                   { id: "production", label: "Produksi" },
                   { id: "attention", label: "Tinjauan" },
-                  { id: "closed", label: "Selesai/Batal" },
+                  { id: "closed", label: "Riwayat" },
                 ] as const
-              ).map((tab) => (
-                <button
-                  className={`rounded-full px-3 py-1 text-[0.6875rem] font-medium transition-colors ${
-                    filter === tab.id
-                      ? "bg-espresso text-ivory"
-                      : "border border-cocoa/15 bg-ivory text-muted hover:text-espresso"
-                  }`}
-                  key={tab.id}
-                  onClick={() => setFilter(tab.id)}
-                  type="button"
-                >
-                  {tab.label}
-                </button>
-              ))}
+              ).map((tab) => {
+                const count = orders.filter((o) => matchesFilter(o, tab.id)).length;
+                return (
+                  <button
+                    className={`rounded-full px-3 py-1 text-[0.6875rem] font-medium transition-colors ${
+                      filter === tab.id
+                        ? "bg-espresso text-ivory"
+                        : "border border-cocoa/15 bg-ivory text-muted hover:text-espresso"
+                    }`}
+                    key={tab.id}
+                    onClick={() => setFilter(tab.id)}
+                    type="button"
+                  >
+                    {tab.label}
+                    {hydrated ? ` (${count})` : ""}
+                  </button>
+                );
+              })}
             </div>
 
             {!hydrated ? (
