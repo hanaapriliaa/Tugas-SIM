@@ -16,6 +16,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { CashFlowSankey } from "@/components/admin/finance/CashFlowSankey";
+import { FinancialPieChart } from "@/components/admin/finance/FinancialPieChart";
 import { StatusMessage } from "@/components/ui/StatusMessage";
 import {
   SIMULATED_ADMIN_EXPENSES,
@@ -485,66 +486,15 @@ export function AdminFinanceWorkspace() {
             </span>
           </div>
 
-          <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {[
-              {
-                label: "Total Pemasukan",
-                val: formatRpSigned(totalIncome),
-                icon: TrendingUp,
-                negative: false,
-              },
-              {
-                label: "Total Pengeluaran",
-                val: formatRpSigned(totalExpense),
-                icon: TrendingDown,
-                negative: false,
-              },
-              {
-                label: "Saldo Kas",
-                val: formatRpSigned(cashBalance),
-                icon: Wallet,
-                negative: cashBalance < 0,
-              },
-              {
-                label: "Tagihan Belum Dibayar",
-                val: formatRpSigned(totalUnpaid),
-                icon: Receipt,
-                negative: false,
-              },
-              {
-                label: "Total Invoice",
-                val: String(invoices.length),
-                icon: FileText,
-                negative: false,
-              },
-              {
-                label: "Keuntungan Bersih",
-                val: formatRpSigned(netProfit),
-                icon: CheckCircle2,
-                negative: netProfit < 0,
-              },
-            ].map((c) => {
-              const Icon = c.icon;
-              return (
-                <article
-                  className="rounded-2xl border border-cocoa/15 bg-ivory p-4 shadow-2xs"
-                  key={c.label}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium text-muted">{c.label}</span>
-                    <Icon className="h-4 w-4 text-cocoa" />
-                  </div>
-                  <p
-                    className={`mt-2 font-[family-name:var(--font-display)] text-2xl ${
-                      c.negative ? "text-[#8A3B32]" : "text-espresso"
-                    }`}
-                  >
-                    {c.val}
-                  </p>
-                </article>
-              );
-            })}
-          </section>
+          <FinancialPieChart
+            cashBalance={cashBalance}
+            netProfit={netProfit}
+            periodBounds={periodBounds}
+            totalExpense={totalExpense}
+            totalIncome={totalIncome}
+            totalInvoices={invoices.length}
+            totalUnpaid={totalUnpaid}
+          />
 
           <CashFlowSankey
             allocations={sankeyAllocations}
