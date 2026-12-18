@@ -502,82 +502,114 @@ export function AdminFinanceWorkspace() {
             totalIncome={totalIncome}
           />
 
-          {/* Laporan Keuangan (menyatu di Overview Keuangan) */}
-          <section
-            aria-labelledby="finance-report-heading"
-            className="flex flex-col gap-4 rounded-2xl border border-cocoa/15 bg-ivory p-5 shadow-2xs sm:p-6"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-cocoa/12 pb-4">
-              <div>
-                <h3
-                  className="font-[family-name:var(--font-display)] text-lg text-espresso"
-                  id="finance-report-heading"
-                >
-                  Laporan Keuangan
-                </h3>
-                <p className="text-xs text-muted">
-                  Ringkasan arus kas dan keuntungan bersih berdasarkan transaksi tercatat (
-                  {periodBounds.from} s.d. {periodBounds.to}).
-                </p>
-              </div>
-              <div className="flex gap-2">
-                <button
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-cocoa/25 px-3.5 py-1.5 text-xs font-medium text-espresso transition-colors hover:bg-cream"
-                  onClick={() => window.print()}
-                  type="button"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  Cetak / PDF
-                </button>
-              </div>
-            </div>
-            <dl className="divide-y divide-cocoa/10 text-xs sm:text-sm">
-              {openingBalance !== 0 ? (
-                <div className="flex justify-between py-2.5">
-                  <dt className="text-muted">Saldo Awal Periode</dt>
-                  <dd
-                    className={`font-medium ${
-                      openingBalance < 0 ? "text-[#8A3B32]" : "text-espresso"
-                    }`}
-                  >
-                    {formatRpSigned(openingBalance)}
-                  </dd>
+          {/* Laporan Keuangan (menyatu di Overview Keuangan — hanya data aktual D1, tanpa data simulasi) */}
+          {(() => {
+            const reportOpening = isSimulated ? 0 : openingBalance;
+            const reportIncome = isSimulated ? 0 : totalIncome;
+            const reportExpense = isSimulated ? 0 : totalExpense;
+            const reportProfit = isSimulated ? 0 : netProfit;
+            const reportCash = isSimulated ? 0 : cashBalance;
+            const reportInvoiceCount = isSimulated ? 0 : invoices.length;
+            const reportUnpaid = isSimulated ? 0 : totalUnpaid;
+            const hasActualData =
+              !isSimulated &&
+              (reportOpening !== 0 ||
+                reportIncome !== 0 ||
+                reportExpense !== 0 ||
+                reportInvoiceCount > 0 ||
+                reportUnpaid !== 0);
+
+            return (
+              <section
+                aria-labelledby="finance-report-heading"
+                className="flex flex-col gap-4 rounded-2xl border border-cocoa/15 bg-ivory p-5 shadow-2xs sm:p-6"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-cocoa/12 pb-4">
+                  <div>
+                    <h3
+                      className="font-[family-name:var(--font-display)] text-lg text-espresso"
+                      id="finance-report-heading"
+                    >
+                      Laporan Keuangan
+                    </h3>
+                    <p className="text-xs text-muted">
+                      Ringkasan arus kas dan keuntungan bersih berdasarkan transaksi aktual tercatat
+                      ({periodBounds.from} s.d. {periodBounds.to}).
+                    </p>
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-cocoa/25 px-3.5 py-1.5 text-xs font-medium text-espresso transition-colors hover:bg-cream"
+                      onClick={() => window.print()}
+                      type="button"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      Cetak / PDF
+                    </button>
+                  </div>
                 </div>
-              ) : null}
-              <div className="flex justify-between py-2.5">
-                <dt className="text-muted">Total Pemasukan</dt>
-                <dd className="font-semibold text-espresso">{formatRpSigned(totalIncome)}</dd>
-              </div>
-              <div className="flex justify-between py-2.5">
-                <dt className="text-muted">Total Pengeluaran</dt>
-                <dd className="font-semibold text-espresso">{formatRpSigned(totalExpense)}</dd>
-              </div>
-              <div className="flex justify-between py-2.5">
-                <dt className="text-muted">Keuntungan Bersih</dt>
-                <dd
-                  className={`font-semibold ${netProfit < 0 ? "text-[#8A3B32]" : "text-espresso"}`}
-                >
-                  {formatRpSigned(netProfit)}
-                </dd>
-              </div>
-              <div className="flex justify-between py-2.5">
-                <dt className="text-muted">Saldo Kas</dt>
-                <dd
-                  className={`font-semibold ${cashBalance < 0 ? "text-[#8A3B32]" : "text-espresso"}`}
-                >
-                  {formatRpSigned(cashBalance)}
-                </dd>
-              </div>
-              <div className="flex justify-between py-2.5">
-                <dt className="text-muted">Jumlah Invoice</dt>
-                <dd className="font-medium text-espresso">{invoices.length}</dd>
-              </div>
-              <div className="flex justify-between py-2.5">
-                <dt className="text-muted">Tagihan Belum Lunas</dt>
-                <dd className="font-medium text-espresso">{formatRpSigned(totalUnpaid)}</dd>
-              </div>
-            </dl>
-          </section>
+
+                {!hasActualData ? (
+                  <p className="rounded-xl border border-cocoa/12 bg-cream/40 px-4 py-3 text-xs text-muted">
+                    {isSimulated
+                      ? "Laporan Keuangan hanya menampilkan data aktual dari database D1 (data simulasi tidak ditampilkan). Masuk dengan akun admin untuk memuat transaksi aktual."
+                      : "Belum ada transaksi aktual yang tercatat pada periode ini."}
+                  </p>
+                ) : null}
+
+                <dl className="divide-y divide-cocoa/10 text-xs sm:text-sm">
+                  {reportOpening !== 0 ? (
+                    <div className="flex justify-between py-2.5">
+                      <dt className="text-muted">Saldo Awal Periode</dt>
+                      <dd
+                        className={`font-medium ${
+                          reportOpening < 0 ? "text-[#8A3B32]" : "text-espresso"
+                        }`}
+                      >
+                        {formatRpSigned(reportOpening)}
+                      </dd>
+                    </div>
+                  ) : null}
+                  <div className="flex justify-between py-2.5">
+                    <dt className="text-muted">Total Pemasukan</dt>
+                    <dd className="font-semibold text-espresso">{formatRpSigned(reportIncome)}</dd>
+                  </div>
+                  <div className="flex justify-between py-2.5">
+                    <dt className="text-muted">Total Pengeluaran</dt>
+                    <dd className="font-semibold text-espresso">{formatRpSigned(reportExpense)}</dd>
+                  </div>
+                  <div className="flex justify-between py-2.5">
+                    <dt className="text-muted">Keuntungan Bersih</dt>
+                    <dd
+                      className={`font-semibold ${
+                        reportProfit < 0 ? "text-[#8A3B32]" : "text-espresso"
+                      }`}
+                    >
+                      {formatRpSigned(reportProfit)}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between py-2.5">
+                    <dt className="text-muted">Saldo Kas</dt>
+                    <dd
+                      className={`font-semibold ${
+                        reportCash < 0 ? "text-[#8A3B32]" : "text-espresso"
+                      }`}
+                    >
+                      {formatRpSigned(reportCash)}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between py-2.5">
+                    <dt className="text-muted">Jumlah Invoice</dt>
+                    <dd className="font-medium text-espresso">{reportInvoiceCount}</dd>
+                  </div>
+                  <div className="flex justify-between py-2.5">
+                    <dt className="text-muted">Tagihan Belum Lunas</dt>
+                    <dd className="font-medium text-espresso">{formatRpSigned(reportUnpaid)}</dd>
+                  </div>
+                </dl>
+              </section>
+            );
+          })()}
         </div>
       ) : null}
 

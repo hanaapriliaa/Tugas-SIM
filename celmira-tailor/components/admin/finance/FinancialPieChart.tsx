@@ -180,7 +180,7 @@ export function FinancialPieChart({
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-cocoa/10 pb-3.5">
           <div>
             <h2 className="font-[family-name:var(--font-display)] text-lg text-espresso">
-              Ringkasan Keuangan Interaktif
+              Gambaran Keuangan Celmira
             </h2>
             <p className="text-xs text-muted">
               Klik salah satu segmen diagram untuk melihat detail indikator keuangan periode aktif.
