@@ -243,15 +243,16 @@ export function AdminDashboardOverview() {
         }
       }
     } else {
-      // Last 6 months of current year
+      // Last 6 months (use local year-month to avoid UTC shift in UTC+7)
       for (let i = 5; i >= 0; i--) {
         const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-        const key = d.toISOString().slice(0, 7);
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
         const label = d.toLocaleDateString("id-ID", { month: "short" });
         buckets.push({ key, label, incoming: 0, approved: 0, inProgress: 0, completed: 0 });
       }
       for (const order of orders) {
-        const key = new Date(order.createdAt).toISOString().slice(0, 7);
+        const orderDate = new Date(order.createdAt);
+        const key = `${orderDate.getFullYear()}-${String(orderDate.getMonth() + 1).padStart(2, "0")}`;
         const target = buckets.find((b) => b.key === key);
         if (target) {
           target.incoming += 1;
@@ -388,26 +389,26 @@ export function AdminDashboardOverview() {
                 </div>
               </div>
 
-              <div className="w-full space-y-1.5">
+              <div className="w-full min-w-0 flex-1 space-y-1.5">
                 {donutSegments.map((seg) => {
                   const active = selectedStatusFilter === seg.status;
                   return (
                     <button
-                      className={`flex w-full items-center justify-between rounded-lg px-2 py-1 text-left text-xs transition-colors ${
+                      className={`flex w-full min-w-0 items-center justify-between gap-2 rounded-lg px-2 py-1 text-left text-xs transition-colors ${
                         active ? "bg-cocoa/12 font-semibold text-espresso" : "hover:bg-cream/60"
                       }`}
                       key={seg.status}
                       onClick={() => setSelectedStatusFilter(active ? "all" : seg.status)}
                       type="button"
                     >
-                      <span className="flex items-center gap-2 truncate">
+                      <span className="flex min-w-0 items-center gap-2">
                         <span
                           className="h-2.5 w-2.5 shrink-0 rounded-full"
                           style={{ backgroundColor: seg.color }}
                         />
                         <span className="truncate">{seg.label}</span>
                       </span>
-                      <span className="ml-2 shrink-0 font-medium text-espresso">
+                      <span className="shrink-0 whitespace-nowrap font-medium text-espresso">
                         {seg.count} ({seg.percentage}%)
                       </span>
                     </button>
