@@ -64,6 +64,7 @@ export function normalizePhoneNumber(raw: string): string | null {
 }
 
 export function formatPhoneForDisplay(phoneNorm: string): string {
+  if (phoneNorm.startsWith("google:")) return "";
   const digits = (phoneNorm ?? "").replace(/\D/g, "");
   if (digits.startsWith("62") && digits.length > 4) {
     const local = `0${digits.slice(2)}`;
@@ -698,4 +699,71 @@ export async function deliverCustomerOtpCode(
       message: "Gagal menghubungi penyedia OTP. Silakan coba lagi.",
     };
   }
+}
+
+
+export async function upsertCustomerAccountByGoogle(
+  db: D1Database,
+  params: {
+    googleSub: string;
+    email: string;
+    fullName?: string | null;
+  }
+): Promise<CustomerAccountRecord> {
+  await ensureCustomerAccountSchema(db);
+  const now = new Date().toISOString();
+  const googlePhoneKey = `google:${params.googleSub}`;
+  const cleanEmail = params.email.trim().toLowerCase();
+  const cleanName = params.fullName?.trim() || null;
+
+  const existing = await db
+    .prepare(
+      `SELECT id, phone_norm, full_name, whatsapp, email, delivery_json, created_at, updated_at, last_login_at
+       FROM customer_accounts
+       WHERE LOWER(email) = ? OR phone_norm = ?
+       LIMIT 1`
+    )
+    .bind(cleanEmail, googlePhoneKey)
+    .first<{
+      id: string;
+      phone_norm: string;
+      full_name: string | null;
+      whatsapp: string | null;
+      email: string | null;
+      delivery_json: string | null;
+      created_at: string;
+      updated_at: string;
+      last_login_at: string | null;
+    }>();
+
+  if (existing) {
+    const nextName = existing.full_name || cleanName;
+    const nextEmail = existing.email || cleanEmail;
+    await db
+      .prepare(
+        `UPDATE customer_accounts
+         SET full_name = ?, email = ?, updated_at = ?, last_login_at = ?
+         WHERE id = ?`
+      )
+      .bind(nextName, nextEmail, now, now, existing.id)
+      .run();
+
+    const updated = await getCustomerAccountById(db, existing.id);
+    if (!updated) throw new Error("Gagal memuat akun pelanggan setelah update Google.");
+    return { ...updated, isNewAccount: false };
+  }
+
+  const id = crypto.randomUUID();
+  await db
+    .prepare(
+      `INSERT INTO customer_accounts
+        (id, phone_norm, full_name, whatsapp, email, created_at, updated_at, last_login_at)
+       VALUES (?, ?, ?, NULL, ?, ?, ?, ?)`
+    )
+    .bind(id, googlePhoneKey, cleanName, cleanEmail, now, now, now)
+    .run();
+
+  const created = await getCustomerAccountById(db, id);
+  if (!created) throw new Error("Gagal membuat akun pelanggan Google.");
+  return { ...created, isNewAccount: true };
 }
