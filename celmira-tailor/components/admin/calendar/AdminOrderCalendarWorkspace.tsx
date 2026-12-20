@@ -6,10 +6,7 @@ import { CalendarDays, ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { getCategoryById } from "@/lib/booking-options";
 import { fetchAdminOrdersApi } from "@/lib/orders-client";
 import { ORDER_STATUS_META, formatDateOnlyId } from "@/lib/order-tracking";
-import {
-  CUSTOMER_JOURNEY_STAGES,
-  getCustomerJourneyStageDefinition,
-} from "@/lib/order-journey";
+import { CUSTOMER_JOURNEY_STAGES, getOrderJourney } from "@/lib/order-journey";
 import type { SubmittedOrder } from "@/lib/types/tailor";
 
 const WEEKDAYS = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"] as const;
@@ -113,18 +110,13 @@ export function AdminOrderCalendarWorkspace() {
           !q ||
           item.order.id.toLowerCase().includes(q) ||
           item.order.customer.fullName.toLowerCase().includes(q);
-        const isCancelled =
-          item.order.status === "rejected" || item.order.status === "cancelled";
+        const isCancelled = item.order.status === "dibatalkan";
         const matchesStatus =
           statusFilter === "semua"
             ? true
             : statusFilter === "dibatalkan"
               ? isCancelled
-              : !isCancelled &&
-                getCustomerJourneyStageDefinition(
-                  item.order.status,
-                  item.order.productionStage
-                )?.key === statusFilter;
+              : !isCancelled && getOrderJourney(item.order).key === statusFilter;
         const matchesCategory =
           categoryFilter === "semua" || item.order.categoryId === categoryFilter;
         const matchesRange =

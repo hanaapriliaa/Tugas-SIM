@@ -9,7 +9,7 @@ export type ChatWorkerEnv = {
   AUTH_SIGNING_SECRET?: string;
   OTP_DELIVERY_WEBHOOK_URL?: string;
   OTP_DELIVERY_WEBHOOK_TOKEN?: string;
-  FONNTE_TOKEN?: string;
+  FONNTE_API_TOKEN?: string;
   TWILIO_ACCOUNT_SID?: string;
   TWILIO_AUTH_TOKEN?: string;
   TWILIO_FROM_NUMBER?: string;

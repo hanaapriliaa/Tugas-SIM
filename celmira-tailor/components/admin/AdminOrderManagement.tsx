@@ -1851,15 +1851,6 @@ export function AdminOrderManagement({
                 {/* Bill / Rincian Tagihan */}
                 <div className="mt-4 rounded-2xl border border-cocoa/15 bg-ivory p-4 sm:p-5">
                   <div className="space-y-3 text-sm">
-                    {selectedOrder.preliminaryEstimate?.totalEstimate ? (
-                      <div className="flex items-center justify-between gap-3 text-xs text-muted">
-                        <span>Harga Awal / Estimasi</span>
-                        <span className="font-medium text-espresso">
-                          {formatRupiah(selectedOrder.preliminaryEstimate.totalEstimate)}
-                        </span>
-                      </div>
-                    ) : null}
-
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <label
                         className="text-xs font-semibold uppercase tracking-[0.1em] text-cocoa"

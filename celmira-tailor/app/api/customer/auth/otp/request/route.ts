@@ -95,6 +95,7 @@ export async function POST(request: Request) {
   const phoneDisplay = formatPhoneForDisplay(phoneNorm);
   const delivery = await deliverCustomerOtpCode(env, {
     phoneNorm,
+    phoneDisplay,
     code: requested.code,
     channel,
   });

@@ -493,7 +493,7 @@ type OtpDeliveryEnv = Pick<
   ChatWorkerEnv,
   | "OTP_DELIVERY_WEBHOOK_URL"
   | "OTP_DELIVERY_WEBHOOK_TOKEN"
-  | "FONNTE_TOKEN"
+  | "FONNTE_API_TOKEN"
   | "TWILIO_ACCOUNT_SID"
   | "TWILIO_AUTH_TOKEN"
   | "TWILIO_FROM_NUMBER"
@@ -501,7 +501,7 @@ type OtpDeliveryEnv = Pick<
 >;
 
 function buildOtpMessage(code: string): string {
-  return `Kode OTP Celmira Tailor Anda adalah ${code}. Berlaku selama 10 menit. Jangan bagikan kode ini kepada siapa pun.`;
+  return `Kode OTP Celmira Tailor Anda adalah ${code}. Berlaku selama 5 menit. Jangan bagikan kode ini kepada siapa pun.`;
 }
 
 async function sendViaFonnte(
@@ -531,11 +531,13 @@ async function sendViaFonnte(
       };
     }
     const data = (await res.json().catch(() => null)) as { status?: boolean; reason?: string } | null;
-    if (data && data.status === false) {
+    if (!data || data.status !== true) {
       return {
         delivered: false,
         mode: "provider",
-        message: data.reason || "Gagal mengirim OTP melalui WhatsApp (Fonnte).",
+        message:
+          data?.reason ||
+          "Penyedia WhatsApp (Fonnte) menolak permintaan pengiriman OTP. Silakan coba lagi.",
       };
     }
     return {
@@ -547,7 +549,7 @@ async function sendViaFonnte(
     return {
       delivered: false,
       mode: "provider",
-      message: "Gagal menghubungi penyedia WhatsApp (Fonnte). Silakan coba lagi.",
+      message: "Gagal menghubungi penyedia OTP. Silakan coba lagi.",
     };
   }
 }
@@ -626,18 +628,23 @@ export async function deliverCustomerOtpCode(
     allowLocalDisplay?: boolean;
   }
 ): Promise<OtpDeliveryResult> {
-  const fonnteToken = env.FONNTE_TOKEN?.trim();
-  if (params.channel === "whatsapp" && fonnteToken) {
+  if (params.channel === "sms") {
+    return {
+      delivered: false,
+      mode: "provider",
+      message: "Pengiriman OTP melalui SMS belum tersedia. Pilih WhatsApp.",
+    };
+  }
+
+  const fonnteToken = env.FONNTE_API_TOKEN?.trim();
+  if (fonnteToken) {
     return sendViaFonnte(fonnteToken, params.phoneNorm, params.code);
   }
 
   const twilioSid = env.TWILIO_ACCOUNT_SID?.trim();
   const twilioAuth = env.TWILIO_AUTH_TOKEN?.trim();
   if (twilioSid && twilioAuth) {
-    if (params.channel === "sms" && env.TWILIO_FROM_NUMBER?.trim()) {
-      return sendViaTwilio(env, params.phoneNorm, params.code, "sms");
-    }
-    if (params.channel === "whatsapp" && env.TWILIO_WHATSAPP_FROM?.trim()) {
+    if (env.TWILIO_WHATSAPP_FROM?.trim()) {
       return sendViaTwilio(env, params.phoneNorm, params.code, "whatsapp");
     }
   }
