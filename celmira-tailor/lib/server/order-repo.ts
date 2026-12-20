@@ -164,34 +164,63 @@ export async function syncOrderJourneyTables(
   order: SubmittedOrder
 ): Promise<void> {
   const sections = order.quoteSections ?? [];
+  const statements: D1PreparedStatement[] = [];
+
   for (const section of sections) {
-    await db
-      .prepare(
-        `INSERT INTO order_quote_sections
-         (id, order_id, section, version, status, content_json, customer_note,
-          responded_at, created_by, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT(id) DO UPDATE SET
-           status = excluded.status,
-           content_json = excluded.content_json,
-           customer_note = excluded.customer_note,
-           responded_at = excluded.responded_at,
-           updated_at = excluded.updated_at`
-      )
-      .bind(
-        section.id,
-        order.id,
-        section.section,
-        section.version,
-        section.status,
-        JSON.stringify(section.content ?? {}),
-        section.customerNote ?? null,
-        section.respondedAt ?? null,
-        section.createdBy,
-        section.createdAt,
-        section.updatedAt
-      )
-      .run();
+    // Backfill runtime atau permintaan lain bisa saja sudah membuat baris
+    // "legacy" yang aktif untuk bagian ini sebelum penulisan ini selesai.
+    // Baris dengan (order_id, section, version) sama tetapi id berbeda juga
+    // harus dipindahkan versinya karena indeks unik versi tidak parsial.
+    statements.push(
+      db
+        .prepare(
+          `UPDATE order_quote_sections
+           SET status = 'digantikan',
+               version = CASE WHEN version > 0 THEN -version ELSE version END,
+               updated_at = ?
+           WHERE order_id = ? AND section = ? AND version = ? AND id <> ?`
+        )
+        .bind(section.updatedAt, order.id, section.section, section.version, section.id)
+    );
+    // Nonaktifkan dulu baris aktif lain agar indeks unik parsial
+    // (order_id, section) WHERE status <> 'digantikan' tidak gagal.
+    statements.push(
+      db
+        .prepare(
+          `UPDATE order_quote_sections
+           SET status = 'digantikan', updated_at = ?
+           WHERE order_id = ? AND section = ? AND id <> ? AND status <> 'digantikan'`
+        )
+        .bind(section.updatedAt, order.id, section.section, section.id)
+    );
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO order_quote_sections
+           (id, order_id, section, version, status, content_json, customer_note,
+            responded_at, created_by, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(id) DO UPDATE SET
+             status = excluded.status,
+             content_json = excluded.content_json,
+             customer_note = excluded.customer_note,
+             responded_at = excluded.responded_at,
+             updated_at = excluded.updated_at`
+        )
+        .bind(
+          section.id,
+          order.id,
+          section.section,
+          section.version,
+          section.status,
+          JSON.stringify(section.content ?? {}),
+          section.customerNote ?? null,
+          section.respondedAt ?? null,
+          section.createdBy,
+          section.createdAt,
+          section.updatedAt
+        )
+    );
   }
 
   const journey = getOrderJourney(order);
@@ -220,25 +249,30 @@ export async function syncOrderJourneyTables(
   const events = Array.from(eventsById.values());
 
   for (const event of events) {
-    await db
-      .prepare(
-        `INSERT INTO order_events
-         (id, order_id, type, stage, actor, note, metadata_json, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT(id) DO NOTHING`
-      )
-      .bind(
-        event.id,
-        order.id,
-        event.type,
-        event.stage,
-        event.actor,
-        event.note,
-        event.metadata ? JSON.stringify(event.metadata) : null,
-        event.createdAt
-      )
-      .run();
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO order_events
+           (id, order_id, type, stage, actor, note, metadata_json, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(id) DO NOTHING`
+        )
+        .bind(
+          event.id,
+          order.id,
+          event.type,
+          event.stage,
+          event.actor,
+          event.note,
+          event.metadata ? JSON.stringify(event.metadata) : null,
+          event.createdAt
+        )
+    );
   }
+
+  // Satu batch transaksional agar pembaca tidak pernah melihat keadaan
+  // setengah tersinkron dan kegagalan tidak meninggalkan data parsial.
+  await db.batch(statements);
 }
 
 function generateServerOrderCode(now: Date = new Date()): string {

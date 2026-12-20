@@ -546,3 +546,78 @@ describe("Integrasi End-to-End Pembayaran DP Pelanggan ↔ Admin (D1 + Storage)"
     assert.equal(afterDelete, null);
   });
 });
+
+describe("Sinkronisasi penawaran tahan balapan backfill legacy", () => {
+  it("menonaktifkan baris legacy aktif lalu menyimpan bagian baru dan menerbitkan invoice DP tanpa gagal", async () => {
+    const { db, raw } = createSqliteD1();
+    const t0 = new Date("2026-12-20T11:00:00.000Z");
+    const t1 = new Date("2026-12-20T11:05:00.000Z");
+
+    const created = await createOrderInDb(db, {
+      draft: makeOrderDraft("Rani Uji Balapan", "081298765432"),
+      customerSessionId: null,
+      customerAccountId: null,
+      now: t0,
+    });
+
+    const quoteRes = adminSendQuote(
+      created,
+      { tailoringFee: 550000, shippingFee: 0, estimatedCompletionDate: "2026-12-30" },
+      t1
+    );
+    assert.equal(quoteRes.ok, true);
+    if (!quoteRes.ok) return;
+    const quoted = quoteRes.order;
+
+    // Simulasikan backfill runtime yang berjalan setelah UPDATE payload pesanan
+    // tetapi sebelum sinkronisasi tabel bagian penawaran selesai.
+    raw
+      .prepare(
+        `UPDATE orders SET status = ?, production_stage = ?, payload_json = ?, updated_at = ? WHERE id = ?`
+      )
+      .run(
+        quoted.status,
+        quoted.productionStage,
+        JSON.stringify(quoted),
+        quoted.updatedAt,
+        created.id
+      );
+    for (const section of ["design", "schedule", "price"] as const) {
+      raw
+        .prepare(
+          `INSERT INTO order_quote_sections
+             (id, order_id, section, version, status, content_json, created_by, created_at, updated_at)
+           VALUES (?, ?, ?, 1, 'menunggu_persetujuan', '{}', 'system', ?, ?)`
+        )
+        .run(`legacy-${section}-${created.id}`, created.id, section, t1.toISOString(), t1.toISOString());
+    }
+
+    // Tidak boleh melempar UNIQUE constraint dari indeks bagian aktif.
+    await saveOrderInDb(db, quoted);
+
+    const reloaded = await getOrderByCode(db, created.orderCode);
+    assert.ok(reloaded);
+    const sections = reloaded.order.quoteSections ?? [];
+    const active = sections.filter((item) => item.status !== "digantikan");
+    assert.equal(active.length, 3);
+    assert.ok(active.every((item) => !item.id.startsWith("legacy-")));
+    const legacyRows = sections.filter((item) => item.id.startsWith("legacy-"));
+    assert.equal(legacyRows.length, 3);
+    assert.ok(legacyRows.every((item) => item.status === "digantikan"));
+
+    const approvedRes = customerRespondToQuote(
+      reloaded.order,
+      { decision: "approve" },
+      new Date("2026-12-20T11:15:00.000Z")
+    );
+    assert.equal(approvedRes.ok, true);
+    if (!approvedRes.ok) return;
+    await saveOrderInDb(db, approvedRes.order);
+
+    const afterApprove = await getOrderByCode(db, created.orderCode);
+    assert.ok(afterApprove);
+    assert.equal(afterApprove.order.status, "menunggu_dp");
+    assert.equal(afterApprove.order.invoice.quoteStatus, "disetujui");
+    assert.match(afterApprove.order.invoice.dpInvoiceNumber ?? "", /^INV-DP-/);
+  });
+});
