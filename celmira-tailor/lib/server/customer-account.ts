@@ -489,91 +489,209 @@ export function isLocalOtpDisplayAllowed(): boolean {
   }
 }
 
+type OtpDeliveryEnv = Pick<
+  ChatWorkerEnv,
+  | "OTP_DELIVERY_WEBHOOK_URL"
+  | "OTP_DELIVERY_WEBHOOK_TOKEN"
+  | "FONNTE_TOKEN"
+  | "TWILIO_ACCOUNT_SID"
+  | "TWILIO_AUTH_TOKEN"
+  | "TWILIO_FROM_NUMBER"
+  | "TWILIO_WHATSAPP_FROM"
+>;
+
+function buildOtpMessage(code: string): string {
+  return `Kode OTP Celmira Tailor Anda adalah ${code}. Berlaku selama 10 menit. Jangan bagikan kode ini kepada siapa pun.`;
+}
+
+async function sendViaFonnte(
+  token: string,
+  phoneNorm: string,
+  code: string
+): Promise<OtpDeliveryResult> {
+  try {
+    const form = new URLSearchParams();
+    form.set("target", phoneNorm);
+    form.set("message", buildOtpMessage(code));
+    form.set("countryCode", "62");
+
+    const res = await fetch("https://api.fonnte.com/send", {
+      method: "POST",
+      headers: {
+        authorization: token,
+        "content-type": "application/x-www-form-urlencoded",
+      },
+      body: form.toString(),
+    });
+    if (!res.ok) {
+      return {
+        delivered: false,
+        mode: "provider",
+        message: `Penyedia WhatsApp (Fonnte) menolak permintaan (status ${res.status}).`,
+      };
+    }
+    const data = (await res.json().catch(() => null)) as { status?: boolean; reason?: string } | null;
+    if (data && data.status === false) {
+      return {
+        delivered: false,
+        mode: "provider",
+        message: data.reason || "Gagal mengirim OTP melalui WhatsApp (Fonnte).",
+      };
+    }
+    return {
+      delivered: true,
+      mode: "provider",
+      message: "Kode OTP dikirim melalui WhatsApp.",
+    };
+  } catch {
+    return {
+      delivered: false,
+      mode: "provider",
+      message: "Gagal menghubungi penyedia WhatsApp (Fonnte). Silakan coba lagi.",
+    };
+  }
+}
+
+async function sendViaTwilio(
+  env: OtpDeliveryEnv,
+  phoneNorm: string,
+  code: string,
+  channel: OtpChannel
+): Promise<OtpDeliveryResult> {
+  const sid = env.TWILIO_ACCOUNT_SID?.trim();
+  const authToken = env.TWILIO_AUTH_TOKEN?.trim();
+  const toE164 = phoneNorm.startsWith("+") ? phoneNorm : `+${phoneNorm}`;
+  const from =
+    channel === "whatsapp"
+      ? env.TWILIO_WHATSAPP_FROM?.trim() || "whatsapp:+14155238886"
+      : env.TWILIO_FROM_NUMBER?.trim();
+
+  if (!sid || !authToken || !from) {
+    return {
+      delivered: false,
+      mode: "provider",
+      message: `Konfigurasi Twilio untuk ${channel === "whatsapp" ? "WhatsApp" : "SMS"} belum lengkap.`,
+    };
+  }
+
+  try {
+    const form = new URLSearchParams();
+    form.set("To", channel === "whatsapp" ? `whatsapp:${toE164}` : toE164);
+    form.set("From", channel === "whatsapp" && !from.startsWith("whatsapp:") ? `whatsapp:${from}` : from);
+    form.set("Body", buildOtpMessage(code));
+
+    const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
+      method: "POST",
+      headers: {
+        authorization: `Basic ${btoa(`${sid}:${authToken}`)}`,
+        "content-type": "application/x-www-form-urlencoded",
+      },
+      body: form.toString(),
+    });
+    if (!res.ok) {
+      return {
+        delivered: false,
+        mode: "provider",
+        message: `Penyedia ${channel === "whatsapp" ? "WhatsApp" : "SMS"} (Twilio) menolak permintaan (status ${res.status}).`,
+      };
+    }
+    return {
+      delivered: true,
+      mode: "provider",
+      message: `Kode OTP dikirim melalui ${channel === "whatsapp" ? "WhatsApp" : "SMS"}.`,
+    };
+  } catch {
+    return {
+      delivered: false,
+      mode: "provider",
+      message: "Gagal menghubungi penyedia OTP (Twilio). Silakan coba lagi.",
+    };
+  }
+}
+
 /**
- * Kirim kode OTP melalui Fonnte.
- * Bila token belum diatur DAN build masih pengembangan, kode dikembalikan
- * sebagai mode lokal (ditampilkan di UI). Di produksi kode tidak pernah
- * dikembalikan, meskipun token provider lupa dikonfigurasi.
+ * Kirim kode OTP melalui penyedia WhatsApp/SMS yang dikonfigurasi admin
+ * (Fonnte untuk WhatsApp, Twilio untuk SMS/WhatsApp, atau webhook kustom).
+ * Bila belum ada penyedia yang dikonfigurasi DAN build masih pengembangan,
+ * kode dikembalikan sebagai mode lokal (ditampilkan di UI).
  */
 export async function deliverCustomerOtpCode(
-  env: Pick<ChatWorkerEnv, "FONNTE_API_TOKEN">,
+  env: OtpDeliveryEnv,
   params: {
     phoneNorm: string;
+    phoneDisplay: string;
     code: string;
     channel: OtpChannel;
     /** Hanya untuk pengujian; default mengikuti status build. */
     allowLocalDisplay?: boolean;
   }
 ): Promise<OtpDeliveryResult> {
-  const apiToken = env.FONNTE_API_TOKEN?.trim();
-  if (!apiToken) {
+  const fonnteToken = env.FONNTE_TOKEN?.trim();
+  if (params.channel === "whatsapp" && fonnteToken) {
+    return sendViaFonnte(fonnteToken, params.phoneNorm, params.code);
+  }
+
+  const twilioSid = env.TWILIO_ACCOUNT_SID?.trim();
+  const twilioAuth = env.TWILIO_AUTH_TOKEN?.trim();
+  if (twilioSid && twilioAuth) {
+    if (params.channel === "sms" && env.TWILIO_FROM_NUMBER?.trim()) {
+      return sendViaTwilio(env, params.phoneNorm, params.code, "sms");
+    }
+    if (params.channel === "whatsapp" && env.TWILIO_WHATSAPP_FROM?.trim()) {
+      return sendViaTwilio(env, params.phoneNorm, params.code, "whatsapp");
+    }
+  }
+
+  const webhookUrl = env.OTP_DELIVERY_WEBHOOK_URL?.trim();
+  if (!webhookUrl) {
     const allowLocalDisplay = params.allowLocalDisplay ?? isLocalOtpDisplayAllowed();
     if (!allowLocalDisplay) {
       return {
         delivered: false,
         mode: "provider",
         message:
-          "Pengiriman OTP belum dikonfigurasi. Admin perlu mengatur secret FONNTE_API_TOKEN di Cloudflare.",
+          "Pengiriman OTP belum dikonfigurasi pada server produksi. Hubungi admin Celmira.",
       };
     }
     return {
       delivered: false,
       mode: "local-display",
       message:
-        "Pengiriman WhatsApp belum dikonfigurasi (FONNTE_API_TOKEN). Mode pengembangan lokal: kode ditampilkan di layar.",
+        "Pengiriman WhatsApp/SMS belum dikonfigurasi (OTP_DELIVERY_WEBHOOK_URL). Mode pengembangan lokal: kode ditampilkan di layar.",
       devCode: params.code,
     };
   }
 
-  if (params.channel !== "whatsapp") {
-    return {
-      delivered: false,
-      mode: "provider",
-      message: "Pengiriman OTP melalui SMS belum tersedia. Pilih WhatsApp.",
-    };
-  }
-
   try {
-    const message = `Kode verifikasi Celmira Anda: ${params.code}. Kode berlaku 5 menit. Jangan bagikan kode ini kepada siapa pun.`;
-    const res = await fetch("https://api.fonnte.com/send", {
+    const res = await fetch(webhookUrl, {
       method: "POST",
-      headers: { authorization: apiToken },
-      body: new URLSearchParams({
-        target: params.phoneNorm,
-        message,
-        countryCode: "62",
+      headers: {
+        "content-type": "application/json",
+        ...(env.OTP_DELIVERY_WEBHOOK_TOKEN?.trim()
+          ? { authorization: `Bearer ${env.OTP_DELIVERY_WEBHOOK_TOKEN.trim()}` }
+          : {}),
+      },
+      body: JSON.stringify({
+        phone: params.phoneNorm,
+        phoneDisplay: params.phoneDisplay,
+        channel: params.channel,
+        code: params.code,
+        purpose: "celmira-customer-login",
       }),
-      signal: AbortSignal.timeout(10_000),
     });
-
-    let response: { status?: unknown } | null = null;
-    try {
-      response = (await res.json()) as { status?: unknown };
-    } catch {
-      response = null;
-    }
-
-    if (!res.ok || response?.status !== true) {
-      console.error("Fonnte OTP request was rejected", {
-        httpStatus: res.status,
-        providerAccepted: response?.status === true,
-      });
+    if (!res.ok) {
       return {
         delivered: false,
         mode: "provider",
-        message: "Penyedia OTP menolak permintaan. Periksa token dan perangkat WhatsApp Fonnte.",
+        message: `Penyedia OTP menolak permintaan (status ${res.status}). Silakan coba lagi.`,
       };
     }
-
     return {
       delivered: true,
       mode: "provider",
-      message: "Kode OTP dikirim melalui WhatsApp.",
+      message: `Kode OTP dikirim melalui ${params.channel === "whatsapp" ? "WhatsApp" : "SMS"}.`,
     };
-  } catch (error) {
-    console.error("Fonnte OTP request failed", {
-      error: error instanceof Error ? error.message : "Unknown fetch error",
-    });
+  } catch {
     return {
       delivered: false,
       mode: "provider",
