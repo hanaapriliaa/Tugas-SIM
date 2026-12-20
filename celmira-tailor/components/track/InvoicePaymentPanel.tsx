@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ChangeEvent } from "react";
+import { useEffect, useState, type ChangeEvent } from "react";
 import { StatusBadge } from "@/components/track/StatusBadge";
 import { buttonClass } from "@/components/ui/ButtonLink";
 import { FieldErrorMessage, StatusMessage } from "@/components/ui/StatusMessage";
@@ -15,6 +15,12 @@ import {
 } from "@/components/ui/icons";
 import { createImageThumbnail, formatFileSize } from "@/lib/attachments";
 import { validateAttachmentFile } from "@/lib/booking-validation";
+import {
+  getInvoicePaymentView,
+  getVerificationStatusBadge,
+  type InvoicePaymentView,
+  type InvoiceVerificationBadge,
+} from "@/lib/invoice-payment-view";
 import {
   formatDateOnlyId,
   formatDateTimeId,
@@ -105,21 +111,6 @@ async function prepareProofImageFile(file: File): Promise<File> {
   });
 }
 
-function verificationStatusBadge(record?: PaymentRecord): {
-  label: string;
-  tone: "neutral" | "info" | "warning" | "success" | "danger";
-} {
-  if (!record || record.verificationStatus === "belum_unggah") {
-    return { label: "Belum Unggah Bukti", tone: "warning" };
-  }
-  if (record.verificationStatus === "menunggu_verifikasi_admin") {
-    return { label: "Menunggu Verifikasi Admin", tone: "info" };
-  }
-  if (record.verificationStatus === "terverifikasi") {
-    return { label: "Terverifikasi Admin", tone: "success" };
-  }
-  return { label: "Bukti Ditolak — Perlu Unggah Ulang", tone: "danger" };
-}
 
 type PaymentProofUploaderProps = {
   stage: PaymentStage;
@@ -227,7 +218,7 @@ function PaymentProofUploader({ stage, disabled, onUpload }: PaymentProofUploade
           <div className="overflow-hidden rounded-xl border border-cocoa/15 bg-cream/30 p-2">
             <img
               alt={`Pratinjau ${selectedFile.name}`}
-              className="mx-auto max-h-44 rounded-lg object-contain"
+              className="mx-auto max-h-[120px] w-auto max-w-[120px] rounded-lg object-contain"
               src={selectedFile.previewDataUrl}
             />
           </div>
@@ -321,45 +312,53 @@ function OfficialQrisBox({ config }: { config: AdminPaymentConfig }) {
 
 function UploadedProofSummary({ record }: { record: PaymentRecord }) {
   if (!record.proofFileName) return null;
+  const isPdf =
+    record.proofMimeType === "application/pdf" || /\.pdf$/i.test(record.proofFileName);
 
   return (
     <div className="mt-4 rounded-2xl border border-cocoa/14 bg-ivory p-4 text-xs">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 font-medium text-espresso">
-          <FileTextIcon className="h-4 w-4 text-cocoa" />
-          <span>{record.proofFileName}</span>
-          {record.proofSize ? (
-            <span className="text-muted">({formatFileSize(record.proofSize)})</span>
-          ) : null}
-        </div>
-        {record.proofUploadedAt ? (
-          <span className="text-muted">Diunggah: {formatDateTimeId(record.proofUploadedAt)}</span>
-        ) : null}
-      </div>
-
-      {record.proofPreviewDataUrl ? (
-        record.proofMimeType === "application/pdf" ? (
-          <div className="mt-3">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+        <div className="min-w-0 flex-1 basis-48">
+          {record.proofPreviewDataUrl && isPdf ? (
             <a
-              className="inline-flex items-center gap-1.5 rounded-full border border-cocoa/25 bg-cream/60 px-3.5 py-1.5 font-medium text-espresso transition-colors hover:border-espresso"
+              className="inline-flex max-w-full items-center gap-2 font-medium text-espresso transition-colors hover:text-cocoa hover:underline"
               href={record.proofPreviewDataUrl}
               rel="noreferrer"
               target="_blank"
             >
-              <FileTextIcon className="h-3.5 w-3.5 text-cocoa" />
-              Buka Dokumen PDF Bukti Bayar
+              <FileTextIcon className="h-4 w-4 shrink-0 text-cocoa" />
+              <span className="break-all">{record.proofFileName}</span>
             </a>
+          ) : (
+            <p className="flex min-w-0 items-center gap-2 font-medium text-espresso">
+              <FileTextIcon className="h-4 w-4 shrink-0 text-cocoa" />
+              <span className="break-all">{record.proofFileName}</span>
+            </p>
+          )}
+          <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-muted">
+            {record.proofSize ? <span>{formatFileSize(record.proofSize)}</span> : null}
+            {record.proofUploadedAt ? (
+              <span>Diunggah: {formatDateTimeId(record.proofUploadedAt)}</span>
+            ) : null}
           </div>
-        ) : (
-          <div className="mt-3 overflow-hidden rounded-xl border border-cocoa/12 bg-cream/30 p-2">
+        </div>
+
+        {record.proofPreviewDataUrl && !isPdf ? (
+          <a
+            aria-label={`Buka bukti pembayaran ${record.proofFileName}`}
+            className="block shrink-0 overflow-hidden rounded-xl border border-cocoa/15 bg-cream/30 p-1.5 transition-colors hover:border-cocoa/45"
+            href={record.proofPreviewDataUrl}
+            rel="noreferrer"
+            target="_blank"
+          >
             <img
               alt={`Bukti pembayaran ${record.proofFileName}`}
-              className="mx-auto max-h-48 rounded-lg object-contain"
+              className="h-auto max-h-[120px] w-auto max-w-[120px] rounded-lg object-contain"
               src={record.proofPreviewDataUrl}
             />
-          </div>
-        )
-      ) : null}
+          </a>
+        ) : null}
+      </div>
 
       {record.customerNote ? (
         <p className="mt-2.5 text-muted">
@@ -383,6 +382,141 @@ function UploadedProofSummary({ record }: { record: PaymentRecord }) {
           ulang bukti pembayaran yang benar.
         </p>
       ) : null}
+    </div>
+  );
+}
+
+function badgeClassForTone(tone: InvoiceVerificationBadge["tone"]): string {
+  if (tone === "success") {
+    return "border-status-success-border bg-status-success-bg text-status-success-text";
+  }
+  if (tone === "info") {
+    return "border-status-info-border bg-status-info-bg text-status-info-text";
+  }
+  if (tone === "danger") {
+    return "border-red-800/25 bg-red-50 text-red-900";
+  }
+  return "border-status-warning-border bg-status-warning-bg text-status-warning-text";
+}
+
+function PaymentSummarySection({
+  order,
+  view,
+}: {
+  order: SubmittedOrder;
+  view: InvoicePaymentView;
+}) {
+  const { summary } = view;
+  const latestDp = getLatestPaymentByStage(order, "dp");
+  const latestSettlement = getLatestPaymentByStage(order, "pelunasan");
+
+  const dpBadge: InvoiceVerificationBadge = summary.dpVerified
+    ? { label: "DP Dibayar", tone: "success" }
+    : latestDp?.verificationStatus === "menunggu_verifikasi_admin"
+      ? { label: "Verifikasi", tone: "info" }
+      : latestDp?.verificationStatus === "ditolak"
+        ? { label: "Ditolak", tone: "danger" }
+        : { label: "Belum Bayar", tone: "warning" };
+
+  const settlementBadge: InvoiceVerificationBadge = summary.settlementVerified
+    ? { label: "Lunas", tone: "success" }
+    : latestSettlement?.verificationStatus === "menunggu_verifikasi_admin"
+      ? { label: "Verifikasi", tone: "info" }
+      : latestSettlement?.verificationStatus === "ditolak"
+        ? { label: "Ditolak", tone: "danger" }
+        : { label: "Belum Bayar", tone: "warning" };
+
+  const shippingBadge: InvoiceVerificationBadge =
+    order.delivery.method === "pickup" || summary.settlementVerified
+      ? { label: "Lunas", tone: "success" }
+      : { label: "Belum Bayar", tone: "warning" };
+
+  const breakdown = [
+    { label: "DP 50%", value: formatRupiah(summary.dpAmount), badge: dpBadge },
+    {
+      label: "Pelunasan",
+      value: formatRupiah(summary.settlementAmount),
+      badge: settlementBadge,
+    },
+    {
+      label: "Ongkir",
+      value:
+        order.delivery.method === "pickup"
+          ? "Rp 0"
+          : order.invoice.shippingFee !== null
+            ? formatRupiah(summary.shippingFee)
+            : "Menunggu",
+      badge: shippingBadge,
+    },
+  ];
+
+  return (
+    <div className="rounded-2xl border border-cocoa/14 bg-cream/45 p-4 sm:p-5">
+      <dl className="grid grid-cols-1 gap-2.5 min-[420px]:grid-cols-3">
+        <div className="rounded-xl border border-cocoa/12 bg-ivory px-3.5 py-3">
+          <dt className="text-[0.6875rem] font-medium uppercase tracking-[0.1em] text-muted">
+            Total Biaya
+          </dt>
+          <dd className="mt-1 font-[family-name:var(--font-display)] text-lg text-espresso">
+            {formatRupiah(summary.totalAmount)}
+          </dd>
+        </div>
+        <div className="rounded-xl border border-status-success-border/70 bg-status-success-bg/60 px-3.5 py-3">
+          <dt className="text-[0.6875rem] font-medium uppercase tracking-[0.1em] text-status-success-text/80">
+            Sudah Dibayar
+          </dt>
+          <dd className="mt-1 font-[family-name:var(--font-display)] text-lg text-status-success-text">
+            {formatRupiah(summary.paidAmount)}
+          </dd>
+        </div>
+        <div className="rounded-xl border border-status-warning-border/80 bg-status-warning-bg/60 px-3.5 py-3">
+          <dt className="text-[0.6875rem] font-medium uppercase tracking-[0.1em] text-status-warning-text/80">
+            Sisa Tagihan
+          </dt>
+          <dd className="mt-1 font-[family-name:var(--font-display)] text-lg text-status-warning-text">
+            {formatRupiah(summary.remainingAmount)}
+          </dd>
+        </div>
+      </dl>
+
+      <div className="mt-4">
+        <div className="flex items-center justify-between gap-3 text-[0.6875rem] font-medium text-muted">
+          <span>Progres pembayaran</span>
+          <span>{summary.progressPercent}%</span>
+        </div>
+        <div
+          aria-label="Progres pembayaran"
+          aria-valuemax={100}
+          aria-valuemin={0}
+          aria-valuenow={summary.progressPercent}
+          className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-cocoa/12"
+          role="progressbar"
+        >
+          <div
+            className="h-full rounded-full bg-status-success-text transition-[width] duration-500"
+            style={{ width: `${summary.progressPercent}%` }}
+          />
+        </div>
+      </div>
+
+      <dl className="mt-4 grid grid-cols-1 gap-2 border-t border-cocoa/10 pt-3 min-[380px]:grid-cols-3">
+        {breakdown.map((item) => (
+          <div
+            className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-xl border border-cocoa/10 bg-ivory/70 px-3 py-2"
+            key={item.label}
+          >
+            <dt className="text-[0.6875rem] text-muted">{item.label}</dt>
+            <dd className="flex flex-wrap items-center gap-1.5">
+              <span className="text-xs font-semibold text-espresso">{item.value}</span>
+              <span
+                className={`rounded-full border px-1.5 py-0.5 text-[0.625rem] font-semibold ${badgeClassForTone(item.badge.tone)}`}
+              >
+                {item.badge.label}
+              </span>
+            </dd>
+          </div>
+        ))}
+      </dl>
     </div>
   );
 }
@@ -418,6 +552,133 @@ export function InvoicePaymentPanel({
     !settlementVerified &&
     latestSettlement?.verificationStatus !== "menunggu_verifikasi_admin";
 
+  const invoiceView = getInvoicePaymentView(order);
+  const historyKey = invoiceView.historyInvoices.map((item) => item.stage).join("|");
+  const [openHistory, setOpenHistory] = useState<Record<PaymentStage, boolean>>({
+    dp: false,
+    pelunasan: false,
+  });
+
+  useEffect(() => {
+    const handleBeforePrint = () => {
+      setOpenHistory({ dp: true, pelunasan: true });
+    };
+    window.addEventListener("beforeprint", handleBeforePrint);
+    return () => window.removeEventListener("beforeprint", handleBeforePrint);
+  }, [historyKey]);
+
+  const toggleHistoryItem = (stage: PaymentStage) => {
+    setOpenHistory((prev) => ({ ...prev, [stage]: !prev[stage] }));
+  };
+
+  const dpInvoiceDetails = (
+    <>
+      <div className="mt-4 space-y-2 rounded-2xl border border-cocoa/12 bg-ivory p-4 text-sm">
+        <div className="flex items-center justify-between gap-4 text-muted">
+          <span>Total Biaya Jahit Disetujui</span>
+          <span>{formatRupiah(order.invoice.tailoringFee)}</span>
+        </div>
+        <div className="flex items-center justify-between gap-4 border-t border-cocoa/10 pt-2.5 font-semibold text-espresso">
+          <span>Tagihan DP (50% Biaya Jahit)</span>
+          <span className="font-[family-name:var(--font-display)] text-lg">
+            {formatRupiah(order.invoice.dpAmount)}
+          </span>
+        </div>
+        <p className="text-[0.6875rem] text-muted">
+          Biaya pengiriman tidak ditagihkan pada tahap DP. Sisa 50% biaya jahit dan ongkos
+          kirim (jika dikirim) ditagihkan pada Invoice Pelunasan.
+        </p>
+      </div>
+
+      <div
+        className={`mt-4 flex items-start gap-3 rounded-2xl border p-4 text-xs leading-relaxed ${
+          dpDeadline.protectedByProofUpload
+            ? "border-emerald-800/20 bg-emerald-50/75 text-emerald-900"
+            : dpDeadline.requiresAdminReview
+              ? "border-red-800/20 bg-red-50/75 text-red-900"
+              : "border-cocoa/15 bg-ivory text-muted"
+        }`}
+      >
+        {dpDeadline.protectedByProofUpload ? (
+          <ShieldIcon className="mt-0.5 h-4 w-4 shrink-0" />
+        ) : (
+          <ClockIcon className="mt-0.5 h-4 w-4 shrink-0" />
+        )}
+        <div>
+          <p className="font-semibold">
+            {dpDeadline.protectedByProofUpload
+              ? "Terlindungi dari pembatalan otomatis"
+              : dpDeadline.requiresAdminReview
+                ? "Batas pembayaran DP 24 jam telah terlewati"
+                : "Segera selesaikan pembayaran DP (batas 24 jam)"}
+          </p>
+          <p className="mt-0.5">{dpDeadline.summary}</p>
+        </div>
+      </div>
+
+      {!dpVerified && !isCancelled ? (
+        <div className="mt-4">
+          <OfficialQrisBox config={paymentConfig} />
+        </div>
+      ) : null}
+
+      {latestDp ? <UploadedProofSummary record={latestDp} /> : null}
+
+      {canUploadDp ? (
+        <PaymentProofUploader
+          disabled={isCancelled || isBusy}
+          onUpload={onUploadProof}
+          stage="dp"
+        />
+      ) : null}
+    </>
+  );
+
+  const settlementInvoiceDetails = (
+    <>
+      <div className="mt-4 space-y-2 rounded-2xl border border-cocoa/12 bg-ivory p-4 text-sm">
+        <div className="flex items-center justify-between gap-4 text-muted">
+          <span>Sisa Biaya Jahit (50%)</span>
+          <span>{formatRupiah(order.invoice.settlementTailoringAmount)}</span>
+        </div>
+        <div className="flex items-center justify-between gap-4 text-muted">
+          <span>
+            {order.delivery.method === "shipping"
+              ? "Biaya Pengiriman (Terpisah)"
+              : "Biaya Pengiriman (Ambil Sendiri di Butik)"}
+          </span>
+          <span>
+            {order.delivery.method === "shipping"
+              ? formatRupiah(order.invoice.shippingFee)
+              : "Rp 0 (Gratis)"}
+          </span>
+        </div>
+        <div className="flex items-center justify-between gap-4 border-t border-cocoa/10 pt-2.5 font-semibold text-espresso">
+          <span>Total Tagihan Pelunasan</span>
+          <span className="font-[family-name:var(--font-display)] text-lg">
+            {formatRupiah(order.invoice.settlementTotalAmount)}
+          </span>
+        </div>
+      </div>
+
+      {!settlementVerified && !isCancelled ? (
+        <div className="mt-4">
+          <OfficialQrisBox config={paymentConfig} />
+        </div>
+      ) : null}
+
+      {latestSettlement ? <UploadedProofSummary record={latestSettlement} /> : null}
+
+      {canUploadSettlement ? (
+        <PaymentProofUploader
+          disabled={isCancelled || isBusy}
+          onUpload={onUploadProof}
+          stage="pelunasan"
+        />
+      ) : null}
+    </>
+  );
+
   return (
     <section
       className="scroll-mt-24 space-y-5 rounded-[1.75rem] border border-cocoa/14 bg-ivory p-6 focus:outline-none sm:p-7"
@@ -447,109 +708,7 @@ export function InvoicePaymentPanel({
       </ul>
 
       {order.invoice.tailoringFee !== null ? (
-        <dl className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-          {(() => {
-            const dpPaid = dpVerified;
-            const settlementPaid = settlementVerified;
-            const shippingFee = order.delivery.method === "pickup" ? 0 : (order.invoice.shippingFee ?? 0);
-            const totalAmount =
-              order.invoice.tailoringFee +
-              (order.delivery.method === "pickup" ? 0 : (order.invoice.shippingFee ?? 0));
-
-            const badgeClassFor = (
-              tone: "success" | "info" | "danger" | "warning"
-            ): string => {
-              if (tone === "success") {
-                return "border-status-success-border bg-status-success-bg text-status-success-text";
-              }
-              if (tone === "info") {
-                return "border-status-info-border bg-status-info-bg text-status-info-text";
-              }
-              if (tone === "danger") {
-                return "border-red-800/25 bg-red-50 text-red-900";
-              }
-              return "border-status-warning-border bg-status-warning-bg text-status-warning-text";
-            };
-
-            const dpBadge = dpPaid
-              ? { text: "DP Dibayar", tone: "success" as const }
-              : latestDp?.verificationStatus === "menunggu_verifikasi_admin"
-                ? { text: "Verifikasi", tone: "info" as const }
-                : latestDp?.verificationStatus === "ditolak"
-                  ? { text: "Ditolak", tone: "danger" as const }
-                  : { text: "Belum Bayar", tone: "warning" as const };
-
-            const settlementBadge = settlementPaid
-              ? { text: "Lunas", tone: "success" as const }
-              : latestSettlement?.verificationStatus === "menunggu_verifikasi_admin"
-                ? { text: "Verifikasi", tone: "info" as const }
-                : latestSettlement?.verificationStatus === "ditolak"
-                  ? { text: "Ditolak", tone: "danger" as const }
-                  : { text: "Belum Bayar", tone: "warning" as const };
-
-            const shippingBadge =
-              order.delivery.method === "pickup" || settlementPaid
-                ? { text: "Lunas", tone: "success" as const }
-                : { text: "Belum Bayar", tone: "warning" as const };
-
-            const totalBadge =
-              dpPaid && settlementPaid
-                ? { text: "Lunas", tone: "success" as const }
-                : dpPaid
-                  ? { text: "DP Dibayar", tone: "info" as const }
-                  : latestDp?.verificationStatus === "menunggu_verifikasi_admin"
-                    ? { text: "Verifikasi", tone: "info" as const }
-                    : { text: "Belum Bayar", tone: "warning" as const };
-
-            const items = [
-              {
-                label: "DP 50%",
-                value: formatRupiah(order.invoice.dpAmount ?? Math.ceil(order.invoice.tailoringFee / 2)),
-                badge: dpBadge,
-              },
-              {
-                label: "Pelunasan",
-                value: formatRupiah(
-                  order.invoice.settlementTailoringAmount ??
-                    order.invoice.tailoringFee - (order.invoice.dpAmount ?? Math.ceil(order.invoice.tailoringFee / 2))
-                ),
-                badge: settlementBadge,
-              },
-              {
-                label: "Ongkir",
-                value:
-                  order.delivery.method === "pickup"
-                    ? "Rp 0"
-                    : order.invoice.shippingFee !== null
-                      ? formatRupiah(shippingFee)
-                      : "Menunggu",
-                badge: shippingBadge,
-              },
-              {
-                label: "Total",
-                value: formatRupiah(totalAmount),
-                badge: totalBadge,
-              },
-            ];
-
-            return items.map((item) => (
-              <div
-                className="rounded-2xl border border-cocoa/12 bg-cream/45 px-3 py-2.5"
-                key={item.label}
-              >
-                <div className="flex items-center justify-between gap-1.5">
-                  <dt className="text-[0.6875rem] text-muted">{item.label}</dt>
-                  <span
-                    className={`rounded-full border px-1.5 py-0.5 text-[0.625rem] font-semibold ${badgeClassFor(item.badge.tone)}`}
-                  >
-                    {item.badge.text}
-                  </span>
-                </div>
-                <dd className="mt-1 text-sm font-semibold text-espresso">{item.value}</dd>
-              </div>
-            ));
-          })()}
-        </dl>
+        <PaymentSummarySection order={order} view={invoiceView} />
       ) : null}
 
       {feedbackMessage ? (
@@ -708,175 +867,127 @@ export function InvoicePaymentPanel({
         </div>
       ) : null}
 
-      {/* TAHAP 1: INVOICE DP (50% BIAYA JAHIT) */}
-      {order.invoice.quoteStatus === "disetujui" && order.invoice.dpAmount !== null ? (
+      {/* Invoice aktif paling atas dan terbuka otomatis */}
+      {invoiceView.activeInvoice ? (
         <article className="rounded-2xl border border-cocoa/18 bg-cream/45 p-5 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3 border-b border-cocoa/12 pb-4">
-            <div>
+            <div className="min-w-0">
               <p className="text-[0.625rem] font-semibold uppercase tracking-[0.2em] text-cocoa">
-                Tahap 1 · Invoice Uang Muka (DP 50%)
+                {invoiceView.activeInvoice.stage === "dp"
+                  ? "Tahap 1 - Invoice Uang Muka (DP 50%)"
+                  : "Tahap 2 - Invoice Pelunasan"}
               </p>
-              <h4 className="mt-1 font-[family-name:var(--font-display)] text-lg text-espresso">
-                {order.invoice.dpInvoiceNumber || `INV-DP-${order.orderCode}`}
-              </h4>
-              <p className="mt-0.5 text-[0.6875rem] text-muted">
-                Diterbitkan: {formatDateTimeId(order.invoice.dpIssuedAt)}
-              </p>
-            </div>
-            <StatusBadge
-              label={verificationStatusBadge(latestDp).label}
-              tone={verificationStatusBadge(latestDp).tone}
-            />
-          </div>
-
-          {/* Rincian nominal DP */}
-          <div className="mt-4 space-y-2 rounded-2xl border border-cocoa/12 bg-ivory p-4 text-sm">
-            <div className="flex items-center justify-between gap-4 text-muted">
-              <span>Total Biaya Jahit Disetujui</span>
-              <span>{formatRupiah(order.invoice.tailoringFee)}</span>
-            </div>
-            <div className="flex items-center justify-between gap-4 border-t border-cocoa/10 pt-2.5 font-semibold text-espresso">
-              <span>Tagihan DP (50% Biaya Jahit)</span>
-              <span className="font-[family-name:var(--font-display)] text-lg">
-                {formatRupiah(order.invoice.dpAmount)}
-              </span>
-            </div>
-            <p className="text-[0.6875rem] text-muted">
-              Biaya pengiriman tidak ditagihkan pada tahap DP. Sisa 50% biaya jahit dan ongkos
-              kirim (jika dikirim) ditagihkan pada Invoice Pelunasan.
-            </p>
-          </div>
-
-          {/* Status batas waktu 24 jam */}
-          <div
-            className={`mt-4 flex items-start gap-3 rounded-2xl border p-4 text-xs leading-relaxed ${
-              dpDeadline.protectedByProofUpload
-                ? "border-emerald-800/20 bg-emerald-50/75 text-emerald-900"
-                : dpDeadline.requiresAdminReview
-                  ? "border-red-800/20 bg-red-50/75 text-red-900"
-                  : "border-cocoa/15 bg-ivory text-muted"
-            }`}
-          >
-            {dpDeadline.protectedByProofUpload ? (
-              <ShieldIcon className="mt-0.5 h-4 w-4 shrink-0" />
-            ) : (
-              <ClockIcon className="mt-0.5 h-4 w-4 shrink-0" />
-            )}
-            <div>
-              <p className="font-semibold">
-                {dpDeadline.protectedByProofUpload
-                  ? "Terlindungi dari pembatalan otomatis"
-                  : dpDeadline.requiresAdminReview
-                    ? "Batas pembayaran DP 24 jam telah terlewati"
-                    : "Segera selesaikan pembayaran DP (batas 24 jam)"}
-              </p>
-              <p className="mt-0.5">{dpDeadline.summary}</p>
-            </div>
-          </div>
-
-          {!dpVerified && !isCancelled ? (
-            <div className="mt-4">
-              <OfficialQrisBox config={paymentConfig} />
-            </div>
-          ) : null}
-
-          {latestDp ? <UploadedProofSummary record={latestDp} /> : null}
-
-          {canUploadDp ? (
-            <PaymentProofUploader
-              disabled={isCancelled || isBusy}
-              onUpload={onUploadProof}
-              stage="dp"
-            />
-          ) : null}
-        </article>
-      ) : null}
-
-      {/* TAHAP 2: INVOICE PELUNASAN */}
-      {order.invoice.quoteStatus === "disetujui" ? (
-        <article className="rounded-2xl border border-cocoa/18 bg-cream/45 p-5 sm:p-6">
-          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-cocoa/12 pb-4">
-            <div>
-              <p className="text-[0.625rem] font-semibold uppercase tracking-[0.2em] text-cocoa">
-                Tahap 2 · Invoice Pelunasan
-              </p>
-              <h4 className="mt-1 font-[family-name:var(--font-display)] text-lg text-espresso">
-                {order.invoice.settlementInvoiceNumber || "Belum Diterbitkan"}
-              </h4>
-              {order.invoice.settlementIssuedAt ? (
+              <h3 className="mt-1 break-all font-[family-name:var(--font-display)] text-lg text-espresso">
+                {invoiceView.activeInvoice.invoiceNumber}
+              </h3>
+              {invoiceView.activeInvoice.issuedAt ? (
                 <p className="mt-0.5 text-[0.6875rem] text-muted">
-                  Diterbitkan: {formatDateTimeId(order.invoice.settlementIssuedAt)}
+                  Diterbitkan: {formatDateTimeId(invoiceView.activeInvoice.issuedAt)}
                 </p>
               ) : null}
             </div>
             <StatusBadge
-              label={
-                order.invoice.settlementInvoiceNumber
-                  ? verificationStatusBadge(latestSettlement).label
-                  : "Menunggu Jahitan Selesai"
-              }
-              tone={
-                order.invoice.settlementInvoiceNumber
-                  ? verificationStatusBadge(latestSettlement).tone
-                  : "neutral"
-              }
+              label={invoiceView.activeInvoice.status.label}
+              tone={invoiceView.activeInvoice.status.tone}
             />
           </div>
-
-          {!order.invoice.settlementInvoiceNumber ? (
-            <p className="mt-4 text-xs leading-relaxed text-muted">
-              Invoice pelunasan (sisa 50% biaya jahit
-              {order.delivery.method === "shipping"
-                ? " + biaya pengiriman terpisah berdasarkan tarif kurir resmi"
-                : ", tanpa biaya pengiriman karena ambil sendiri di butik"}
-              ) akan diterbitkan oleh admin setelah busana selesai dikerjakan dan lulus quality
-              control.
-            </p>
-          ) : (
-            <>
-              <div className="mt-4 space-y-2 rounded-2xl border border-cocoa/12 bg-ivory p-4 text-sm">
-                <div className="flex items-center justify-between gap-4 text-muted">
-                  <span>Sisa Biaya Jahit (50%)</span>
-                  <span>{formatRupiah(order.invoice.settlementTailoringAmount)}</span>
-                </div>
-                <div className="flex items-center justify-between gap-4 text-muted">
-                  <span>
-                    {order.delivery.method === "shipping"
-                      ? "Biaya Pengiriman (Terpisah)"
-                      : "Biaya Pengiriman (Ambil Sendiri di Butik)"}
-                  </span>
-                  <span>
-                    {order.delivery.method === "shipping"
-                      ? formatRupiah(order.invoice.shippingFee)
-                      : "Rp 0 (Gratis)"}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-4 border-t border-cocoa/10 pt-2.5 font-semibold text-espresso">
-                  <span>Total Tagihan Pelunasan</span>
-                  <span className="font-[family-name:var(--font-display)] text-lg">
-                    {formatRupiah(order.invoice.settlementTotalAmount)}
-                  </span>
-                </div>
-              </div>
-
-              {!settlementVerified && !isCancelled ? (
-                <div className="mt-4">
-                  <OfficialQrisBox config={paymentConfig} />
-                </div>
-              ) : null}
-
-              {latestSettlement ? <UploadedProofSummary record={latestSettlement} /> : null}
-
-              {canUploadSettlement ? (
-                <PaymentProofUploader
-                  disabled={isCancelled || isBusy}
-                  onUpload={onUploadProof}
-                  stage="pelunasan"
-                />
-              ) : null}
-            </>
-          )}
+          {invoiceView.activeInvoice.stage === "dp"
+            ? dpInvoiceDetails
+            : settlementInvoiceDetails}
         </article>
+      ) : invoiceView.historyInvoices.length > 0 &&
+        !invoiceView.pendingSettlement ? (
+        <p className="rounded-2xl border border-status-success-border/70 bg-status-success-bg/60 px-4 py-3 text-sm font-medium text-status-success-text">
+          Semua invoice telah selesai dan terverifikasi.
+        </p>
+      ) : null}
+
+      {invoiceView.pendingSettlement ? (
+        <div className="rounded-2xl border border-dashed border-cocoa/25 bg-cream/40 p-4 sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <h3 className="font-[family-name:var(--font-display)] text-base text-espresso">
+              Invoice Pelunasan Belum Diterbitkan
+            </h3>
+            <StatusBadge label="Menunggu Jahitan Selesai" tone="neutral" />
+          </div>
+          <p className="mt-2 text-xs leading-relaxed text-muted">
+            Invoice pelunasan (sisa 50% biaya jahit
+            {order.delivery.method === "shipping"
+              ? " + biaya pengiriman terpisah berdasarkan tarif kurir resmi"
+              : ", tanpa biaya pengiriman karena ambil sendiri di butik"}
+            ) akan diterbitkan setelah jahitan selesai dan busana lulus quality control.
+          </p>
+        </div>
+      ) : null}
+
+      {invoiceView.historyInvoices.length > 0 ? (
+        <div className="rounded-2xl border border-cocoa/14 bg-cream/35">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-cocoa/10 px-4 py-3">
+            <h3 className="font-[family-name:var(--font-display)] text-base text-espresso">
+              Riwayat Pembayaran
+            </h3>
+            <span className="text-[0.6875rem] text-muted">
+              {invoiceView.historyInvoices.length} invoice selesai
+            </span>
+          </div>
+          <ul className="divide-y divide-cocoa/10">
+            {invoiceView.historyInvoices.map((item) => {
+              const isOpen = openHistory[item.stage];
+              const detailsId = `invoice-history-${item.stage}`;
+              return (
+                <li key={item.stage}>
+                  <button
+                    aria-controls={detailsId}
+                    aria-expanded={isOpen}
+                    className="flex min-h-[48px] w-full flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-4 py-3 text-left transition-colors hover:bg-cream/65 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-espresso"
+                    onClick={() => toggleHistoryItem(item.stage)}
+                    type="button"
+                  >
+                    <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="text-xs font-semibold text-espresso">
+                        {item.shortLabel}
+                      </span>
+                      <span className="break-all text-xs text-muted">
+                        {item.invoiceNumber}
+                      </span>
+                    </span>
+                    <span className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-semibold text-espresso">
+                        {formatRupiah(item.amount)}
+                      </span>
+                      <StatusBadge label={item.status.label} tone={item.status.tone} />
+                      <svg
+                        aria-hidden="true"
+                        className={`h-4 w-4 shrink-0 text-cocoa transition-transform ${isOpen ? "rotate-180" : ""}`}
+                        fill="none"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          d="M6 9l6 6 6-6"
+                          stroke="currentColor"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth="2"
+                        />
+                      </svg>
+                    </span>
+                  </button>
+                  <div
+                    className={`${isOpen ? "block" : "hidden"} invoice-history-details border-t border-cocoa/10 px-4 pb-4 sm:px-5`}
+                    id={detailsId}
+                  >
+                    {item.issuedAt ? (
+                      <p className="pt-3 text-[0.6875rem] text-muted">
+                        Diterbitkan: {formatDateTimeId(item.issuedAt)}
+                      </p>
+                    ) : null}
+                    {item.stage === "dp" ? dpInvoiceDetails : settlementInvoiceDetails}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       ) : null}
     </section>
   );

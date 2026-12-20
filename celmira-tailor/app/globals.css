@@ -284,6 +284,16 @@
     break-inside: avoid;
     box-shadow: none !important;
   }
+
+  /* Invoice aktif dan seluruh riwayat harus tercetak lengkap. */
+  #invoice-panel,
+  #invoice-panel article {
+    break-inside: auto;
+  }
+
+  #invoice-panel .invoice-history-details {
+    display: block !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
