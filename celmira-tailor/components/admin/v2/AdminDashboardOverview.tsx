@@ -3,9 +3,11 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import {
+  AlertTriangle,
   ArrowRight,
   CheckCircle2,
   Clock,
+  Lightbulb,
   Scissors,
   ShoppingBag,
 } from "lucide-react";
@@ -273,6 +275,94 @@ export function AdminDashboardOverview() {
     () => Math.max(1, ...activityBuckets.map((b) => b.incoming)),
     [activityBuckets],
   );
+
+  const recommendations = useMemo(() => {
+    const items: Array<{
+      id: string;
+      priority: "tinggi" | "sedang" | "rendah";
+      title: string;
+      reason: string;
+      actionLabel: string;
+      href: string;
+    }> = [];
+
+    const waitingQuote = orders.filter((o) => o.status === "menunggu_penawaran");
+    if (waitingQuote.length > 0) {
+      items.push({
+        id: "waiting-quote",
+        priority: "tinggi",
+        title: `Buat penawaran untuk ${waitingQuote.length} pesanan baru`,
+        reason: "Pesanan baru belum diproses ke tahap penawaran sehingga berisiko menunggu terlalu lama.",
+        actionLabel: "Buka Pesanan",
+        href: "/admin/pesanan",
+      });
+    }
+
+    const waitingDpVerify = orders.filter((o) => o.status === "menunggu_verifikasi_dp");
+    if (waitingDpVerify.length > 0) {
+      items.push({
+        id: "verify-dp",
+        priority: "tinggi",
+        title: `Verifikasi ${waitingDpVerify.length} bukti pembayaran DP`,
+        reason: "Segera verifikasi bukti DP agar pesanan dapat masuk antrean produksi tepat waktu.",
+        actionLabel: "Cek Verifikasi",
+        href: "/admin/pesanan",
+      });
+    }
+
+    const waitingSettlement = orders.filter(
+      (o) =>
+        o.status === "selesai_jahit_menunggu_pelunasan" ||
+        o.status === "menunggu_verifikasi_pelunasan",
+    );
+    if (waitingSettlement.length > 0) {
+      items.push({
+        id: "settlement",
+        priority: "sedang",
+        title: `Tindak lanjuti ${waitingSettlement.length} pesanan menunggu pelunasan`,
+        reason: "Produksi sudah selesai; verifikasi pelunasan atau ingatkan pelanggan agar dapat dikirim.",
+        actionLabel: "Lihat Tinjauan",
+        href: "/admin/pesanan",
+      });
+    }
+
+    const rejectedQuote = orders.filter((o) => o.status === "penawaran_ditolak");
+    if (rejectedQuote.length > 0) {
+      items.push({
+        id: "rejected-quote",
+        priority: "sedang",
+        title: `Revisi ${rejectedQuote.length} penawaran yang ditolak`,
+        reason: "Tinjau catatan pelanggan dan sesuaikan harga atau jadwal agar pesanan dapat dilanjutkan.",
+        actionLabel: "Tinjau Penawaran",
+        href: "/admin/pesanan",
+      });
+    }
+
+    const inProd = orders.filter((o) => o.status === "dalam_produksi");
+    if (inProd.length >= 5) {
+      items.push({
+        id: "prod-load",
+        priority: "sedang",
+        title: `Beban produksi tinggi (${inProd.length} pesanan aktif)`,
+        reason: "Pertimbangkan memantau jadwal dan kapasitas penjahit agar target selesai tetap terjaga.",
+        actionLabel: "Buka Kalender",
+        href: "/admin/kalender",
+      });
+    }
+
+    if (items.length === 0 && orders.length > 0) {
+      items.push({
+        id: "all-clear",
+        priority: "rendah",
+        title: "Seluruh antrean operasional terkendali",
+        reason: "Tidak ada pesanan baru, verifikasi DP, maupun pelunasan yang tertunda saat ini.",
+        actionLabel: "Lihat Semua Pesanan",
+        href: "/admin/pesanan",
+      });
+    }
+
+    return items;
+  }, [orders]);
 
   const previewOrders = useMemo(() => {
     return orders
@@ -607,6 +697,81 @@ export function AdminDashboardOverview() {
             </tbody>
           </table>
         </div>
+      </section>
+
+      {/* Rekomendasi Keputusan Otomatis (berbasis data pesanan aktual) */}
+      <section className="rounded-[1.5rem] border border-cocoa/14 bg-ivory p-5 sm:p-6">
+        <div className="flex flex-col gap-2 border-b border-cocoa/10 pb-3.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-cream text-cocoa">
+              <Lightbulb className="h-4 w-4" />
+            </span>
+            <div>
+              <h3 className="font-[family-name:var(--font-display)] text-lg text-espresso">
+                Rekomendasi Keputusan Otomatis
+              </h3>
+              <p className="text-xs text-muted">
+                Saran prioritas tindakan berbasis data pesanan terkini; keputusan akhir tetap di tangan admin.
+              </p>
+            </div>
+          </div>
+          <span className="w-fit rounded-full border border-cocoa/20 bg-cream/60 px-3 py-1 text-[0.6875rem] font-medium text-cocoa">
+            {recommendations.length} saran aktif
+          </span>
+        </div>
+
+        {recommendations.length === 0 ? (
+          <p className="mt-4 text-xs text-muted">
+            Belum ada saran karena data pesanan masih kosong.
+          </p>
+        ) : (
+          <ul className="mt-4 grid gap-3 md:grid-cols-2">
+            {recommendations.map((rec) => {
+              const badgeCls =
+                rec.priority === "tinggi"
+                  ? "border-red-800/20 bg-red-50 text-red-900"
+                  : rec.priority === "sedang"
+                    ? "border-amber-800/20 bg-amber-50 text-amber-900"
+                    : "border-emerald-800/20 bg-emerald-50 text-emerald-900";
+              const badgeLabel =
+                rec.priority === "tinggi"
+                  ? "Prioritas Tinggi"
+                  : rec.priority === "sedang"
+                    ? "Prioritas Sedang"
+                    : "Terkendali";
+              return (
+                <li
+                  className="flex flex-col justify-between gap-3 rounded-2xl border border-cocoa/12 bg-cream/35 p-4"
+                  key={rec.id}
+                >
+                  <div>
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[0.625rem] font-semibold uppercase tracking-wide ${badgeCls}`}
+                    >
+                      {rec.priority === "tinggi" ? (
+                        <AlertTriangle className="h-3 w-3" />
+                      ) : null}
+                      {badgeLabel}
+                    </span>
+                    <p className="mt-2 text-sm font-semibold text-espresso">
+                      {rec.title}
+                    </p>
+                    <p className="mt-1 text-xs leading-relaxed text-muted">
+                      {rec.reason}
+                    </p>
+                  </div>
+                  <Link
+                    className="inline-flex w-fit items-center gap-1 text-xs font-medium text-cocoa transition-colors hover:text-espresso"
+                    href={rec.href}
+                  >
+                    {rec.actionLabel}
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </section>
     </div>
   );
