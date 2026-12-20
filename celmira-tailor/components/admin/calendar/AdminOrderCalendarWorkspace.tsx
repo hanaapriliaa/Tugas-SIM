@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, Search } from "lucide-react";
-import { SIMULATED_ADMIN_ORDERS } from "@/lib/admin-order-simulation";
 import { getCategoryById } from "@/lib/booking-options";
 import { fetchAdminOrdersApi } from "@/lib/orders-client";
 import { ORDER_STATUS_META, formatDateOnlyId } from "@/lib/order-tracking";
@@ -64,7 +63,6 @@ export function AdminOrderCalendarWorkspace() {
   }, [isDateModalOpen]);
 
   const [orders, setOrders] = useState<SubmittedOrder[]>([]);
-  const [isSimulated, setIsSimulated] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("semua");
@@ -78,12 +76,10 @@ export function AdminOrderCalendarWorkspace() {
         const data = await fetchAdminOrdersApi();
         if (active) {
           setOrders(data.orders);
-          setIsSimulated(false);
         }
       } catch {
-        if (active && process.env.NODE_ENV === "development") {
-          setOrders(SIMULATED_ADMIN_ORDERS);
-          setIsSimulated(true);
+        if (active) {
+          setOrders([]);
         }
       }
     })();

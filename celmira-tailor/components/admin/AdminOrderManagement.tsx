@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from "react";
-import { SIMULATED_ADMIN_ORDERS } from "@/lib/admin-order-simulation";
 import type { AdminOrderActionBody } from "@/app/api/admin/orders/[orderId]/action/route";
 import { StatusBadge } from "@/components/track/StatusBadge";
 import { buttonClass } from "@/components/ui/ButtonLink";
@@ -187,15 +186,11 @@ export function AdminOrderManagement({
         return data.orders[0]?.id ?? null;
       });
     } catch (err) {
-      if (process.env.NODE_ENV === "development") {
-        setOrders((prev) => (prev.length > 0 ? prev : SIMULATED_ADMIN_ORDERS));
-        setSelectedOrderId((prev) => prev ?? SIMULATED_ADMIN_ORDERS[0]?.id ?? null);
-        setErrorMessage(null);
-      } else {
-        setErrorMessage(
-          err instanceof Error ? err.message : "Gagal memuat daftar pesanan dari server."
-        );
-      }
+      setOrders([]);
+      setSelectedOrderId(null);
+      setErrorMessage(
+        err instanceof Error ? err.message : "Gagal memuat daftar pesanan dari server."
+      );
     } finally {
       setHydrated(true);
     }

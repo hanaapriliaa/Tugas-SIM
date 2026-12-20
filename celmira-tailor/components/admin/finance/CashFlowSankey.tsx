@@ -335,6 +335,13 @@ export function CashFlowSankey({
     [enrichedAllocations]
   );
 
+  const hasCashFlowData =
+    totalIncome !== 0 ||
+    totalExpenseSum !== 0 ||
+    totalSavingsSum !== 0 ||
+    enrichedIncomes.some((item) => item.amount !== 0) ||
+    enrichedAllocations.some((item) => item.amount !== 0);
+
   function toggleSelect(id: string) {
     setSelectedId((prev) => (prev === id ? null : id));
   }
@@ -344,6 +351,33 @@ export function CashFlowSankey({
       event.preventDefault();
       toggleSelect(id);
     }
+  }
+
+  if (!hasCashFlowData) {
+    return (
+      <section
+        aria-label="Diagram Sankey Arus Kas Celmira"
+        className="rounded-[1.5rem] border border-[#E6DDD3] bg-[#FAF8F5] p-5 shadow-[0_14px_38px_-30px_rgba(73,51,38,0.45)] sm:p-6"
+      >
+        <div className="border-b border-[#E6DDD3] pb-4">
+          <p className="text-[0.625rem] font-semibold uppercase tracking-[0.22em] text-[#736156]">
+            Visualisasi Arus Kas
+          </p>
+          <h3 className="mt-0.5 font-[family-name:var(--font-display)] text-xl text-[#493326]">
+            Aliran Pemasukan &amp; Pengeluaran
+          </h3>
+        </div>
+        <div className="mt-5 flex min-h-[12rem] flex-col items-center justify-center rounded-2xl border border-dashed border-[#D9CCC0] bg-white/60 px-6 py-10 text-center">
+          <p className="text-sm font-medium text-[#493326]">
+            Belum ada transaksi arus kas pada periode ini.
+          </p>
+          <p className="mt-1 max-w-md text-xs leading-relaxed text-[#736156]">
+            Diagram arus kas akan tampil otomatis setelah terdapat pembayaran terverifikasi atau
+            catatan pengeluaran aktual pada database.
+          </p>
+        </div>
+      </section>
+    );
   }
 
   return (

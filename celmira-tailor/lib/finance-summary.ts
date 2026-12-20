@@ -389,18 +389,14 @@ export function computeAdminFinanceSummary({
     .reduce((sum, e) => sum + e.amount, 0);
   const effectiveOpeningBalance = openingBalance + priorIncome - priorExpense;
 
-  // 6. Hitung pemasukan periode (fallback simulasi HANYA saat isSimulated && belum ada pembayaran terverifikasi)
-  const rawDpIncome = periodVerifiedPayments
+  // 6. Hitung pemasukan periode murni dari pembayaran terverifikasi (tanpa angka simulasi)
+  const dpIncome = periodVerifiedPayments
     .filter((p) => p.type === "DP")
     .reduce((sum, p) => sum + p.amount, 0);
-  const rawSettlementIncome = periodVerifiedPayments
+  const settlementIncome = periodVerifiedPayments
     .filter((p) => p.type === "Pelunasan")
     .reduce((sum, p) => sum + p.amount, 0);
-
-  const useSimulatedIncomeFallback = isSimulated && allVerifiedPayments.length === 0;
-  const dpIncome = useSimulatedIncomeFallback ? 4_250_000 : rawDpIncome;
-  const settlementIncome = useSimulatedIncomeFallback ? 3_850_000 : rawSettlementIncome;
-  const otherIncome = useSimulatedIncomeFallback ? 650_000 : 0;
+  const otherIncome = 0;
 
   const totalIncome = dpIncome + settlementIncome + otherIncome;
 

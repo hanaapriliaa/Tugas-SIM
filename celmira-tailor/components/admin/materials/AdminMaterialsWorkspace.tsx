@@ -8,13 +8,12 @@ import {
   type AdditionalMaterialKey,
   type MaterialPeriodFilter,
 } from "@/lib/admin-materials-analytics";
-import { SIMULATED_ADMIN_ORDERS } from "@/lib/admin-order-simulation";
 import { colorPaletteOptions, fabricOptions } from "@/lib/booking-options";
 import { fetchAdminOrdersApi } from "@/lib/orders-client";
 import type { SubmittedOrder } from "@/lib/types/tailor";
 
 export function AdminMaterialsWorkspace() {
-  const [orders, setOrders] = useState<SubmittedOrder[]>(SIMULATED_ADMIN_ORDERS);
+  const [orders, setOrders] = useState<SubmittedOrder[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [period, setPeriod] = useState<MaterialPeriodFilter>("bulanan");
   const [selectedFabric, setSelectedFabric] = useState<string>("semua");
@@ -27,12 +26,11 @@ export function AdminMaterialsWorkspace() {
     fetchAdminOrdersApi()
       .then((res) => {
         if (!active) return;
-        if (res.orders && res.orders.length > 0) {
-          setOrders(res.orders);
-        }
+        setOrders(res.orders ?? []);
       })
       .catch(() => {
-        // Fallback ke data simulasi lokal bila belum login admin
+        if (!active) return;
+        setOrders([]);
       })
       .finally(() => {
         if (active) setIsLoading(false);

@@ -19,10 +19,6 @@ import { CashFlowSankey } from "@/components/admin/finance/CashFlowSankey";
 import { FinancialPieChart } from "@/components/admin/finance/FinancialPieChart";
 import { StatusMessage } from "@/components/ui/StatusMessage";
 import {
-  SIMULATED_ADMIN_EXPENSES,
-  SIMULATED_ADMIN_ORDERS,
-} from "@/lib/admin-order-simulation";
-import {
   createAdminExpenseApi,
   deleteAdminExpenseApi,
   fetchAdminExpensesApi,
@@ -81,7 +77,7 @@ export function AdminFinanceWorkspace() {
 
   const [orders, setOrders] = useState<SubmittedOrder[]>([]);
   const [expenses, setExpenses] = useState<ExpenseItem[]>([]);
-  const [isSimulated, setIsSimulated] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [expenseFeedback, setExpenseFeedback] = useState<{
     tone: "success" | "error";
@@ -124,19 +120,15 @@ export function AdminFinanceWorkspace() {
       const expensesOk = expensesResult.status === "fulfilled";
 
       if (ordersOk || expensesOk) {
-        // Mode aktual: gunakan data database D1 saja, JANGAN mencampurkan data dummy
         setOrders(ordersOk ? ordersResult.value.orders : []);
         setExpenses(expensesOk ? expensesResult.value.expenses : []);
-        setIsSimulated(false);
-      } else if (process.env.NODE_ENV === "development") {
-        // Mode pratinjau lokal development ketika sesi admin belum login
-        setOrders(SIMULATED_ADMIN_ORDERS);
-        setExpenses(SIMULATED_ADMIN_EXPENSES);
-        setIsSimulated(true);
+        setLoadError(null);
       } else {
         setOrders([]);
         setExpenses([]);
-        setIsSimulated(false);
+        setLoadError(
+          "Belum terhubung ke sesi admin database. Masuk dengan akun admin untuk memuat data keuangan aktual."
+        );
       }
 
       setLoading(false);
@@ -156,22 +148,12 @@ export function AdminFinanceWorkspace() {
         customStart,
         customEnd,
         openingBalance: 0,
-        isSimulated,
       }),
-    [orders, expenses, period, customStart, customEnd, isSimulated]
+    [orders, expenses, period, customStart, customEnd]
   );
 
   async function handleVerifyPayment(pay: FinancePaymentRecord, decision: "approve" | "reject") {
     setPaymentFeedback(null);
-    if (isSimulated) {
-      setPaymentFeedback({
-        tone: "error",
-        message:
-          "Mode pratinjau lokal tidak terhubung ke database. Masuk sebagai admin untuk memverifikasi pembayaran secara permanen.",
-      });
-      return;
-    }
-
     const targetOrder = orders.find((o) => o.orderCode === pay.orderNumber);
     if (!targetOrder) {
       setPaymentFeedback({
@@ -294,43 +276,6 @@ export function AdminFinanceWorkspace() {
       note: expNote.trim(),
     };
 
-    if (isSimulated) {
-      if (editingExpenseId) {
-        setExpenses((prev) =>
-          prev.map((item) =>
-            item.id === editingExpenseId
-              ? { ...item, ...payload, updatedAt: new Date().toISOString() }
-              : item
-          )
-        );
-        setExpenseFeedback({
-          tone: "success",
-          message: "Catatan pengeluaran diperbarui pada mode pratinjau lokal.",
-        });
-      } else {
-        const simId =
-          typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-            ? crypto.randomUUID()
-            : `sim-exp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-        const codeSuffix = Math.random().toString(36).slice(2, 6).toUpperCase();
-        setExpenses((prev) => [
-          {
-            id: simId,
-            expenseCode: `EXP-${payload.date.replace(/-/g, "").slice(0, 6)}-${codeSuffix}`,
-            ...payload,
-            deletedAt: null,
-          },
-          ...prev,
-        ]);
-        setExpenseFeedback({
-          tone: "success",
-          message: "Pengeluaran ditambahkan pada mode pratinjau lokal.",
-        });
-      }
-      resetExpenseForm();
-      return;
-    }
-
     setSavingExpense(true);
     try {
       if (editingExpenseId) {
@@ -363,17 +308,6 @@ export function AdminFinanceWorkspace() {
 
   async function handleDeleteExpense(item: ExpenseItem) {
     setExpenseFeedback(null);
-
-    if (isSimulated) {
-      setExpenses((prev) => prev.filter((row) => row.id !== item.id));
-      if (editingExpenseId === item.id) resetExpenseForm();
-      setExpenseFeedback({
-        tone: "success",
-        message: `Pengeluaran "${item.description}" dihapus dari pratinjau lokal.`,
-      });
-      return;
-    }
-
     setDeletingExpenseId(item.id);
     try {
       await deleteAdminExpenseApi(item.id);
@@ -407,11 +341,9 @@ export function AdminFinanceWorkspace() {
         <p className="text-sm text-muted">
           Kelola invoice, pembayaran, pemasukan, pengeluaran, dan laporan keuangan Celmira.
         </p>
-        {isSimulated ? (
-          <StatusMessage title="Menampilkan data simulasi (pratinjau lokal)" variant="warning">
-            Sesi admin belum terhubung ke database sehingga angka keuangan yang tampil bukan data
-            transaksi aktual dan perubahan sementara tidak tersimpan permanen. Masuk dengan akun
-            admin untuk memuat dan mengelola data keuangan asli.
+        {loadError ? (
+          <StatusMessage title="Data keuangan aktual belum dimuat" variant="warning">
+            {loadError}
           </StatusMessage>
         ) : null}
       </div>
@@ -502,22 +434,14 @@ export function AdminFinanceWorkspace() {
             totalIncome={totalIncome}
           />
 
-          {/* Laporan Keuangan (menyatu di Overview Keuangan — hanya data aktual D1, tanpa data simulasi) */}
+          {/* Laporan Keuangan (menyatu di Overview Keuangan — murni data aktual D1) */}
           {(() => {
-            const reportOpening = isSimulated ? 0 : openingBalance;
-            const reportIncome = isSimulated ? 0 : totalIncome;
-            const reportExpense = isSimulated ? 0 : totalExpense;
-            const reportProfit = isSimulated ? 0 : netProfit;
-            const reportCash = isSimulated ? 0 : cashBalance;
-            const reportInvoiceCount = isSimulated ? 0 : invoices.length;
-            const reportUnpaid = isSimulated ? 0 : totalUnpaid;
             const hasActualData =
-              !isSimulated &&
-              (reportOpening !== 0 ||
-                reportIncome !== 0 ||
-                reportExpense !== 0 ||
-                reportInvoiceCount > 0 ||
-                reportUnpaid !== 0);
+              openingBalance !== 0 ||
+              totalIncome !== 0 ||
+              totalExpense !== 0 ||
+              invoices.length > 0 ||
+              totalUnpaid !== 0;
 
             return (
               <section
@@ -551,60 +475,58 @@ export function AdminFinanceWorkspace() {
 
                 {!hasActualData ? (
                   <p className="rounded-xl border border-cocoa/12 bg-cream/40 px-4 py-3 text-xs text-muted">
-                    {isSimulated
-                      ? "Laporan Keuangan hanya menampilkan data aktual dari database D1 (data simulasi tidak ditampilkan). Masuk dengan akun admin untuk memuat transaksi aktual."
-                      : "Belum ada transaksi aktual yang tercatat pada periode ini."}
+                    Belum ada transaksi aktual yang tercatat pada periode ini.
                   </p>
                 ) : null}
 
                 <dl className="divide-y divide-cocoa/10 text-xs sm:text-sm">
-                  {reportOpening !== 0 ? (
+                  {openingBalance !== 0 ? (
                     <div className="flex justify-between py-2.5">
                       <dt className="text-muted">Saldo Awal Periode</dt>
                       <dd
                         className={`font-medium ${
-                          reportOpening < 0 ? "text-[#8A3B32]" : "text-espresso"
+                          openingBalance < 0 ? "text-[#8A3B32]" : "text-espresso"
                         }`}
                       >
-                        {formatRpSigned(reportOpening)}
+                        {formatRpSigned(openingBalance)}
                       </dd>
                     </div>
                   ) : null}
                   <div className="flex justify-between py-2.5">
                     <dt className="text-muted">Total Pemasukan</dt>
-                    <dd className="font-semibold text-espresso">{formatRpSigned(reportIncome)}</dd>
+                    <dd className="font-semibold text-espresso">{formatRpSigned(totalIncome)}</dd>
                   </div>
                   <div className="flex justify-between py-2.5">
                     <dt className="text-muted">Total Pengeluaran</dt>
-                    <dd className="font-semibold text-espresso">{formatRpSigned(reportExpense)}</dd>
+                    <dd className="font-semibold text-espresso">{formatRpSigned(totalExpense)}</dd>
                   </div>
                   <div className="flex justify-between py-2.5">
                     <dt className="text-muted">Keuntungan Bersih</dt>
                     <dd
                       className={`font-semibold ${
-                        reportProfit < 0 ? "text-[#8A3B32]" : "text-espresso"
+                        netProfit < 0 ? "text-[#8A3B32]" : "text-espresso"
                       }`}
                     >
-                      {formatRpSigned(reportProfit)}
+                      {formatRpSigned(netProfit)}
                     </dd>
                   </div>
                   <div className="flex justify-between py-2.5">
                     <dt className="text-muted">Saldo Kas</dt>
                     <dd
                       className={`font-semibold ${
-                        reportCash < 0 ? "text-[#8A3B32]" : "text-espresso"
+                        cashBalance < 0 ? "text-[#8A3B32]" : "text-espresso"
                       }`}
                     >
-                      {formatRpSigned(reportCash)}
+                      {formatRpSigned(cashBalance)}
                     </dd>
                   </div>
                   <div className="flex justify-between py-2.5">
                     <dt className="text-muted">Jumlah Invoice</dt>
-                    <dd className="font-medium text-espresso">{reportInvoiceCount}</dd>
+                    <dd className="font-medium text-espresso">{invoices.length}</dd>
                   </div>
                   <div className="flex justify-between py-2.5">
                     <dt className="text-muted">Tagihan Belum Lunas</dt>
-                    <dd className="font-medium text-espresso">{formatRpSigned(reportUnpaid)}</dd>
+                    <dd className="font-medium text-espresso">{formatRpSigned(totalUnpaid)}</dd>
                   </div>
                 </dl>
               </section>

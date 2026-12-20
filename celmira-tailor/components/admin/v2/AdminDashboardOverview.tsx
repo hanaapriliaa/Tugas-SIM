@@ -10,7 +10,6 @@ import {
   ShoppingBag,
 } from "lucide-react";
 import { StatusBadge } from "@/components/track/StatusBadge";
-import { SIMULATED_ADMIN_ORDERS } from "@/lib/admin-order-simulation";
 import { ORDER_STATUS_META, formatDateOnlyId } from "@/lib/order-tracking";
 import { fetchAdminOrdersApi } from "@/lib/orders-client";
 import type { OrderStatus, SubmittedOrder } from "@/lib/types/tailor";
@@ -95,7 +94,7 @@ export function AdminDashboardOverview() {
       })
       .catch(() => {
         if (!active) return;
-        setOrders(SIMULATED_ADMIN_ORDERS);
+        setOrders([]);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -501,27 +500,40 @@ export function AdminDashboardOverview() {
           </div>
         </div>
 
-        <div className="mt-6 flex h-48 items-end justify-between gap-3 border-b border-cocoa/15 pb-3">
-          {activityBuckets.map((bucket) => {
-            const heightPct = Math.max(10, Math.round((bucket.incoming / maxActivityCount) * 100));
-            return (
-              <div
-                className="flex flex-1 flex-col items-center justify-end gap-1.5"
-                key={bucket.key}
-                title={`${bucket.label} — Masuk: ${bucket.incoming}, Disetujui: ${bucket.approved}, Dikerjakan: ${bucket.inProgress}, Selesai: ${bucket.completed}`}
-              >
-                <span className="text-xs font-semibold text-espresso">{bucket.incoming}</span>
-                <div className="flex h-32 w-full items-end justify-center">
-                  <div
-                    className="w-full max-w-[2.5rem] rounded-t-xl bg-cocoa/85 transition-all duration-300 hover:bg-espresso"
-                    style={{ height: `${heightPct}%` }}
-                  />
+        {activityBuckets.every((b) => b.incoming === 0) ? (
+          <div className="mt-6 flex h-48 items-center justify-center rounded-xl border border-dashed border-cocoa/18 bg-cream/25 text-xs text-muted">
+            {loading ? "Memuat aktivitas pesanan..." : "Belum ada aktivitas pesanan pada periode ini."}
+          </div>
+        ) : (
+          <div className="mt-6 flex h-48 items-end justify-between gap-3 border-b border-cocoa/15 pb-3">
+            {activityBuckets.map((bucket) => {
+              const heightPct =
+                bucket.incoming === 0
+                  ? 0
+                  : Math.max(10, Math.round((bucket.incoming / maxActivityCount) * 100));
+              return (
+                <div
+                  className="flex flex-1 flex-col items-center justify-end gap-1.5"
+                  key={bucket.key}
+                  title={`${bucket.label} — Masuk: ${bucket.incoming}, Disetujui: ${bucket.approved}, Dikerjakan: ${bucket.inProgress}, Selesai: ${bucket.completed}`}
+                >
+                  <span className="text-xs font-semibold text-espresso">{bucket.incoming}</span>
+                  <div className="flex h-32 w-full items-end justify-center">
+                    {heightPct > 0 ? (
+                      <div
+                        className="w-full max-w-[2.5rem] rounded-t-xl bg-cocoa/85 transition-all duration-300 hover:bg-espresso"
+                        style={{ height: `${heightPct}%` }}
+                      />
+                    ) : (
+                      <div className="h-0.5 w-full max-w-[2.5rem] rounded-full bg-cocoa/15" />
+                    )}
+                  </div>
+                  <span className="truncate text-[0.6875rem] text-muted">{bucket.label}</span>
                 </div>
-                <span className="truncate text-[0.6875rem] text-muted">{bucket.label}</span>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       {/* 4. Preview Tabel Pesanan (Diurutkan Berdasarkan Prioritas Pemrosesan) */}
