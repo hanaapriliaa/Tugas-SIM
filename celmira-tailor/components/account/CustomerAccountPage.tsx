@@ -5,8 +5,13 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { buttonClass } from "@/components/ui/ButtonLink";
 import { StatusBadge } from "@/components/track/StatusBadge";
 import { ArrowRight } from "@/components/ui/icons";
+import { startChatRealtime } from "@/lib/chat-realtime";
 import { groupOrdersByActivity, maskPhoneNumber } from "@/lib/customer-profile";
-import { formatDateOnlyId } from "@/lib/order-tracking";
+import {
+  formatDateOnlyId,
+  formatRupiah,
+  getPaymentSummaryBadge,
+} from "@/lib/order-tracking";
 import { getOrderJourney } from "@/lib/order-journey";
 import {
   OrdersApiError,
@@ -55,9 +60,42 @@ export function CustomerAccountPage() {
     }
   }, []);
 
+  const refreshOrdersSilently = useCallback(async () => {
+    try {
+      const orderRes = await fetchCustomerOrdersApi();
+      setOrders(orderRes.orders);
+    } catch {
+      // Abaikan gangguan sementara saat sinkronisasi latar belakang
+    }
+  }, []);
+
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (!account) return;
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void refreshOrdersSilently();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+    const stopRealtime = startChatRealtime({
+      role: "customer",
+      enabled: true,
+      onEvent: (event) => {
+        if (event.type === "order:updated") {
+          void refreshOrdersSilently();
+        }
+      },
+      onSyncNeeded: () => refreshOrdersSilently(),
+    });
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibility);
+      stopRealtime();
+    };
+  }, [account, refreshOrdersSilently]);
 
   async function handleLogout() {
     setLoggingOut(true);
@@ -189,6 +227,7 @@ function OrderSection({
         <ul className="mt-4 space-y-3">
           {orders.map((order) => {
             const journey = getOrderJourney(order);
+            const paymentBadge = getPaymentSummaryBadge(order);
             return (
               <li key={order.id}>
                 <Link
@@ -203,13 +242,20 @@ function OrderSection({
                     <p className="mt-0.5 text-xs text-muted">
                       Dipesan {formatDateOnlyId(order.createdAt)}
                       {order.targetDate ? ` · Target ${formatDateOnlyId(order.targetDate)}` : ""}
+                      {order.status === "menunggu_dp" && order.invoice.dpAmount
+                        ? ` · DP ${formatRupiah(order.invoice.dpAmount)}`
+                        : ""}
                     </p>
                   </div>
-                  <div className="flex shrink-0 items-center gap-3">
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
                     <StatusBadge
                       label={journey.subStatus || journey.stageLabel}
                       tone={journey.tone}
                     />
+                    {order.invoice.quoteStatus === "disetujui" &&
+                    paymentBadge.label !== (journey.subStatus || journey.stageLabel) ? (
+                      <StatusBadge label={paymentBadge.label} tone={paymentBadge.tone} />
+                    ) : null}
                     <ArrowRight className="h-4 w-4 text-cocoa" />
                   </div>
                 </Link>

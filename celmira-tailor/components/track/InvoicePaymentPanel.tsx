@@ -43,11 +43,67 @@ type InvoicePaymentPanelProps = {
     decision: "approve" | "reject",
     rejectionReason?: string
   ) => void | Promise<void>;
-  onUploadProof: (payload: ProofUploadPayload) => void | Promise<void>;
+  onUploadProof: (payload: ProofUploadPayload) => boolean | void | Promise<boolean | void>;
   isBusy?: boolean;
   feedbackMessage?: string | null;
   errorMessage?: string | null;
 };
+
+const TARGET_PROOF_IMAGE_BYTES = 450 * 1024;
+
+async function prepareProofImageFile(file: File): Promise<File> {
+  if (
+    typeof window === "undefined" ||
+    file.type.toLowerCase() === "application/pdf" ||
+    file.size <= TARGET_PROOF_IMAGE_BYTES
+  ) {
+    return file;
+  }
+
+  return new Promise((resolve) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const maxDim = 1400;
+        const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+        const width = Math.max(1, Math.round(img.width * scale));
+        const height = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          URL.revokeObjectURL(objectUrl);
+          resolve(file);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        canvas.toBlob(
+          (blob) => {
+            URL.revokeObjectURL(objectUrl);
+            if (!blob || blob.size >= file.size) {
+              resolve(file);
+              return;
+            }
+            const nextName = file.name.replace(/\.[^.]+$/, "") + ".jpg";
+            resolve(new File([blob], nextName, { type: "image/jpeg" }));
+          },
+          "image/jpeg",
+          0.8
+        );
+      } catch {
+        URL.revokeObjectURL(objectUrl);
+        resolve(file);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(file);
+    };
+    img.src = objectUrl;
+  });
+}
 
 function verificationStatusBadge(record?: PaymentRecord): {
   label: string;
@@ -68,7 +124,7 @@ function verificationStatusBadge(record?: PaymentRecord): {
 type PaymentProofUploaderProps = {
   stage: PaymentStage;
   disabled: boolean;
-  onUpload: (payload: ProofUploadPayload) => void | Promise<void>;
+  onUpload: (payload: ProofUploadPayload) => boolean | void | Promise<boolean | void>;
 };
 
 function PaymentProofUploader({ stage, disabled, onUpload }: PaymentProofUploaderProps) {
@@ -98,13 +154,14 @@ function PaymentProofUploader({ stage, disabled, onUpload }: PaymentProofUploade
     setFileError(null);
     setIsReading(true);
     try {
-      const isPdf = file.type.toLowerCase() === "application/pdf";
-      const previewDataUrl = isPdf ? undefined : await createImageThumbnail(file);
+      const preparedFile = await prepareProofImageFile(file);
+      const isPdf = preparedFile.type.toLowerCase() === "application/pdf";
+      const previewDataUrl = isPdf ? undefined : await createImageThumbnail(preparedFile);
       setSelectedFile({
-        file,
-        name: file.name,
-        mimeType: file.type,
-        size: file.size,
+        file: preparedFile,
+        name: preparedFile.name,
+        mimeType: preparedFile.type,
+        size: preparedFile.size,
         previewDataUrl,
       });
     } finally {
@@ -117,14 +174,16 @@ function PaymentProofUploader({ stage, disabled, onUpload }: PaymentProofUploade
       setFileError("Pilih file bukti pembayaran (JPG, PNG, WEBP, atau PDF) terlebih dahulu.");
       return;
     }
-    await onUpload({
+    const ok = await onUpload({
       stage,
       file: selectedFile.file,
       customerNote: customerNote.trim() || undefined,
     });
-    setSelectedFile(null);
-    setCustomerNote("");
-    setFileError(null);
+    if (ok !== false) {
+      setSelectedFile(null);
+      setCustomerNote("");
+      setFileError(null);
+    }
   };
 
   const inputId = `proof-upload-${stage}`;
@@ -312,7 +371,8 @@ function UploadedProofSummary({ record }: { record: PaymentRecord }) {
       {record.verificationStatus === "terverifikasi" && record.verifiedAt ? (
         <p className="mt-2.5 flex items-center gap-1.5 font-medium text-emerald-800">
           <CheckIcon className="h-4 w-4" />
-          Diverifikasi admin pada {formatDateTimeId(record.verifiedAt)}
+          {record.stage === "dp" ? "DP Dibayar · " : "Lunas · "}Diverifikasi admin pada{" "}
+          {formatDateTimeId(record.verifiedAt)}
           {record.adminNote ? ` — ${record.adminNote}` : ""}
         </p>
       ) : null}
@@ -359,7 +419,10 @@ export function InvoicePaymentPanel({
     latestSettlement?.verificationStatus !== "menunggu_verifikasi_admin";
 
   return (
-    <section className="space-y-5 rounded-[1.75rem] border border-cocoa/14 bg-ivory p-6 sm:p-7">
+    <section
+      className="space-y-5 rounded-[1.75rem] border border-cocoa/14 bg-ivory p-6 sm:p-7"
+      id="invoice-panel"
+    >
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-cocoa/10 pb-4">
         <h2 className="font-[family-name:var(--font-display)] text-xl text-espresso sm:text-2xl">
           Invoice &amp; Pembayaran
@@ -385,28 +448,71 @@ export function InvoicePaymentPanel({
       {order.invoice.tailoringFee !== null ? (
         <dl className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
           {(() => {
-            const dpPayment = order.payments.find((p) => p.stage === "dp");
-            const settlementPayment = order.payments.find((p) => p.stage === "pelunasan");
-            const dpPaid = dpPayment?.verificationStatus === "terverifikasi";
-            const settlementPaid = settlementPayment?.verificationStatus === "terverifikasi";
+            const dpPaid = dpVerified;
+            const settlementPaid = settlementVerified;
             const shippingFee = order.delivery.method === "pickup" ? 0 : (order.invoice.shippingFee ?? 0);
             const totalAmount =
               order.invoice.tailoringFee +
               (order.delivery.method === "pickup" ? 0 : (order.invoice.shippingFee ?? 0));
 
+            const badgeClassFor = (
+              tone: "success" | "info" | "danger" | "warning"
+            ): string => {
+              if (tone === "success") {
+                return "border-status-success-border bg-status-success-bg text-status-success-text";
+              }
+              if (tone === "info") {
+                return "border-status-info-border bg-status-info-bg text-status-info-text";
+              }
+              if (tone === "danger") {
+                return "border-red-800/25 bg-red-50 text-red-900";
+              }
+              return "border-status-warning-border bg-status-warning-bg text-status-warning-text";
+            };
+
+            const dpBadge = dpPaid
+              ? { text: "DP Dibayar", tone: "success" as const }
+              : latestDp?.verificationStatus === "menunggu_verifikasi_admin"
+                ? { text: "Verifikasi", tone: "info" as const }
+                : latestDp?.verificationStatus === "ditolak"
+                  ? { text: "Ditolak", tone: "danger" as const }
+                  : { text: "Belum Bayar", tone: "warning" as const };
+
+            const settlementBadge = settlementPaid
+              ? { text: "Lunas", tone: "success" as const }
+              : latestSettlement?.verificationStatus === "menunggu_verifikasi_admin"
+                ? { text: "Verifikasi", tone: "info" as const }
+                : latestSettlement?.verificationStatus === "ditolak"
+                  ? { text: "Ditolak", tone: "danger" as const }
+                  : { text: "Belum Bayar", tone: "warning" as const };
+
+            const shippingBadge =
+              order.delivery.method === "pickup" || settlementPaid
+                ? { text: "Lunas", tone: "success" as const }
+                : { text: "Belum Bayar", tone: "warning" as const };
+
+            const totalBadge =
+              dpPaid && settlementPaid
+                ? { text: "Lunas", tone: "success" as const }
+                : dpPaid
+                  ? { text: "DP Dibayar", tone: "info" as const }
+                  : latestDp?.verificationStatus === "menunggu_verifikasi_admin"
+                    ? { text: "Verifikasi", tone: "info" as const }
+                    : { text: "Belum Bayar", tone: "warning" as const };
+
             const items = [
               {
                 label: "DP 50%",
-                value: formatRupiah(order.invoice.dpAmount ?? Math.round(order.invoice.tailoringFee / 2)),
-                paid: dpPaid,
+                value: formatRupiah(order.invoice.dpAmount ?? Math.ceil(order.invoice.tailoringFee / 2)),
+                badge: dpBadge,
               },
               {
                 label: "Pelunasan",
                 value: formatRupiah(
                   order.invoice.settlementTailoringAmount ??
-                    order.invoice.tailoringFee - (order.invoice.dpAmount ?? Math.round(order.invoice.tailoringFee / 2))
+                    order.invoice.tailoringFee - (order.invoice.dpAmount ?? Math.ceil(order.invoice.tailoringFee / 2))
                 ),
-                paid: settlementPaid,
+                badge: settlementBadge,
               },
               {
                 label: "Ongkir",
@@ -416,12 +522,12 @@ export function InvoicePaymentPanel({
                     : order.invoice.shippingFee !== null
                       ? formatRupiah(shippingFee)
                       : "Menunggu",
-                paid: order.delivery.method === "pickup" || settlementPaid,
+                badge: shippingBadge,
               },
               {
                 label: "Total",
                 value: formatRupiah(totalAmount),
-                paid: dpPaid && settlementPaid,
+                badge: totalBadge,
               },
             ];
 
@@ -433,13 +539,9 @@ export function InvoicePaymentPanel({
                 <div className="flex items-center justify-between gap-1.5">
                   <dt className="text-[0.6875rem] text-muted">{item.label}</dt>
                   <span
-                    className={`rounded-full border px-1.5 py-0.5 text-[0.625rem] font-semibold ${
-                      item.paid
-                        ? "border-status-success-border bg-status-success-bg text-status-success-text"
-                        : "border-status-warning-border bg-status-warning-bg text-status-warning-text"
-                    }`}
+                    className={`rounded-full border px-1.5 py-0.5 text-[0.625rem] font-semibold ${badgeClassFor(item.badge.tone)}`}
                   >
-                    {item.paid ? "Lunas" : "Belum Bayar"}
+                    {item.badge.text}
                   </span>
                 </div>
                 <dd className="mt-1 text-sm font-semibold text-espresso">{item.value}</dd>

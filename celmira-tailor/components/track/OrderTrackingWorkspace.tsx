@@ -168,7 +168,13 @@ export function OrderTrackingWorkspace() {
   useEffect(() => {
     if (!activeOrder) return;
     const targetCode = activeOrder.orderCode;
-    return startChatRealtime({
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void refreshActiveOrder(targetCode);
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+    const stopRealtime = startChatRealtime({
       role: "customer",
       enabled: true,
       onEvent: (event) => {
@@ -181,6 +187,10 @@ export function OrderTrackingWorkspace() {
       },
       onSyncNeeded: () => refreshActiveOrder(targetCode),
     });
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibility);
+      stopRealtime();
+    };
   }, [activeOrder?.orderCode, refreshActiveOrder]);
 
   const handleVerifyLookup = async (event: FormEvent<HTMLFormElement>) => {
@@ -223,7 +233,7 @@ export function OrderTrackingWorkspace() {
       );
       setActiveOrder(saved);
       updateSubmittedOrder(saved);
-      setRecentOrders(loadSubmittedOrders());
+      await loadMergedSessionOrders();
       setActionFeedback(
         decision === "approve"
           ? `Penawaran disetujui. Invoice DP ${saved.invoice.dpInvoiceNumber ?? ""} telah diterbitkan dengan batas waktu ${paymentConfig.dpWindowHours} jam.`
@@ -242,8 +252,8 @@ export function OrderTrackingWorkspace() {
     stage: PaymentStage;
     file: File;
     customerNote?: string;
-  }) => {
-    if (!activeOrder) return;
+  }): Promise<boolean> => {
+    if (!activeOrder) return false;
     setActionFeedback(null);
     setActionError(null);
     setIsBusy(true);
@@ -252,16 +262,18 @@ export function OrderTrackingWorkspace() {
       const { order: saved } = await uploadPaymentProofApi(activeOrder.orderCode, payload);
       setActiveOrder(saved);
       updateSubmittedOrder(saved);
-      setRecentOrders(loadSubmittedOrders());
+      await loadMergedSessionOrders();
       setActionFeedback(
         payload.stage === "dp"
           ? "Bukti pembayaran DP berhasil diunggah ke server dan sedang menunggu verifikasi manual oleh admin."
           : "Bukti pelunasan berhasil diunggah ke server dan sedang menunggu verifikasi manual oleh admin."
       );
+      return true;
     } catch (err) {
       setActionError(
         err instanceof Error ? err.message : "Gagal mengunggah bukti pembayaran."
       );
+      return false;
     } finally {
       setIsBusy(false);
     }
@@ -345,6 +357,9 @@ export function OrderTrackingWorkspace() {
                         onClick={() => {
                           setOrderCodeInput(item.orderCode);
                           setLookupError(null);
+                          setActionFeedback(null);
+                          setActionError(null);
+                          void refreshActiveOrder(item.orderCode);
                         }}
                         type="button"
                       >
@@ -422,7 +437,7 @@ export function OrderTrackingWorkspace() {
                     onClick={() => {
                       const target = document.getElementById(primaryAction.targetId);
                       target?.scrollIntoView({ behavior: "smooth", block: "start" });
-                      if (primaryAction.targetId === "panel-pembayaran") {
+                      if (primaryAction.targetId === "invoice-panel") {
                         const uploadInput =
                           document.getElementById("proof-upload-dp") ??
                           document.getElementById("proof-upload-pelunasan");

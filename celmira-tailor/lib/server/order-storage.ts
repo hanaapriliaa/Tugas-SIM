@@ -74,9 +74,29 @@ export function validateOrderBinaryFile(input: {
   return { ok: true, mimeType: detected, safeName };
 }
 
+export const MAX_FALLBACK_ORDER_FILE_BYTES = 512 * 1024; // 512 KB batas aman fallback D1 bila R2 nonaktif
+const D1_FALLBACK_KEY_PREFIX = "d1-fallback/";
+
+function hasR2Bucket(bucket: R2Bucket | undefined | null): bucket is R2Bucket {
+  return Boolean(bucket && typeof bucket.put === "function" && typeof bucket.get === "function");
+}
+
+function normalizeBlobBytes(raw: unknown): Uint8Array | null {
+  if (!raw) return null;
+  if (raw instanceof Uint8Array) return raw;
+  if (raw instanceof ArrayBuffer) return new Uint8Array(raw);
+  if (ArrayBuffer.isView(raw)) {
+    return new Uint8Array(raw.buffer, raw.byteOffset, raw.byteLength);
+  }
+  if (Array.isArray(raw)) {
+    return new Uint8Array(raw as number[]);
+  }
+  return null;
+}
+
 export async function storeOrderFile(
   db: D1Database,
-  bucket: R2Bucket,
+  bucket: R2Bucket | undefined | null,
   params: {
     orderId: string | null;
     kind: OrderFileKind;
@@ -101,38 +121,68 @@ export async function storeOrderFile(
       : params.kind === "payment_proof"
         ? `payments/${params.orderId ?? "unassigned"}`
         : `orders/${params.orderId ?? "unassigned"}`;
-  const r2Key = `${folder}/${id}.${ext}`;
+  const useR2 = hasR2Bucket(bucket);
+  const r2Key = useR2
+    ? `${folder}/${id}.${ext}`
+    : `${D1_FALLBACK_KEY_PREFIX}${folder}/${id}.${ext}`;
   const createdAt = new Date().toISOString();
 
-  await bucket.put(r2Key, params.bytes, {
-    httpMetadata: {
-      contentType: validation.mimeType,
-      cacheControl: "private, max-age=3600",
-    },
-    customMetadata: {
-      fileId: id,
-      orderId: params.orderId ?? "",
-      kind: params.kind,
-      fileName: validation.safeName,
-    },
-  });
+  if (useR2) {
+    await bucket.put(r2Key, params.bytes, {
+      httpMetadata: {
+        contentType: validation.mimeType,
+        cacheControl: "private, max-age=3600",
+      },
+      customMetadata: {
+        fileId: id,
+        orderId: params.orderId ?? "",
+        kind: params.kind,
+        fileName: validation.safeName,
+      },
+    });
 
-  await db
-    .prepare(
-      `INSERT INTO order_files (id, order_id, kind, r2_key, file_name, mime_type, size_bytes, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-    )
-    .bind(
-      id,
-      params.orderId,
-      params.kind,
-      r2Key,
-      validation.safeName,
-      validation.mimeType,
-      params.bytes.byteLength,
-      createdAt
-    )
-    .run();
+    await db
+      .prepare(
+        `INSERT INTO order_files (id, order_id, kind, r2_key, file_name, mime_type, size_bytes, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .bind(
+        id,
+        params.orderId,
+        params.kind,
+        r2Key,
+        validation.safeName,
+        validation.mimeType,
+        params.bytes.byteLength,
+        createdAt
+      )
+      .run();
+  } else {
+    if (params.bytes.byteLength > MAX_FALLBACK_ORDER_FILE_BYTES) {
+      return {
+        ok: false,
+        error: `Ukuran "${validation.safeName}" melebihi batas penyimpanan sementara (512 KB). Perkecil ukuran gambar atau gunakan tangkapan layar yang lebih ringan.`,
+      };
+    }
+
+    await db
+      .prepare(
+        `INSERT INTO order_files (id, order_id, kind, r2_key, file_name, mime_type, size_bytes, created_at, fallback_blob)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .bind(
+        id,
+        params.orderId,
+        params.kind,
+        r2Key,
+        validation.safeName,
+        validation.mimeType,
+        params.bytes.byteLength,
+        createdAt,
+        params.bytes
+      )
+      .run();
+  }
 
   return {
     ok: true,
@@ -154,13 +204,18 @@ export async function getOrderFileWithOwner(
   db: D1Database,
   fileId: string
 ): Promise<
-  (StoredOrderFileMeta & { orderCode: string | null; customerSessionId: string | null }) | null
+  | (StoredOrderFileMeta & {
+      orderCode: string | null;
+      customerSessionId: string | null;
+      customerAccountId: string | null;
+    })
+  | null
 > {
   await ensureOrderSchema(db);
   const row = await db
     .prepare(
       `SELECT f.id, f.order_id, f.kind, f.r2_key, f.file_name, f.mime_type, f.size_bytes, f.created_at,
-              o.order_code, o.customer_session_id
+              o.order_code, o.customer_session_id, o.customer_account_id
        FROM order_files f
        LEFT JOIN orders o ON o.id = f.order_id
        WHERE f.id = ?`
@@ -177,6 +232,7 @@ export async function getOrderFileWithOwner(
       created_at: string;
       order_code: string | null;
       customer_session_id: string | null;
+      customer_account_id: string | null;
     }>();
 
   if (!row) return null;
@@ -193,16 +249,50 @@ export async function getOrderFileWithOwner(
     url: `/api/orders/files/${encodeURIComponent(row.id)}`,
     orderCode: row.order_code,
     customerSessionId: row.customer_session_id,
+    customerAccountId: row.customer_account_id ?? null,
   };
+}
+
+export async function readOrderFileContent(
+  db: D1Database,
+  bucket: R2Bucket | undefined | null,
+  record: Pick<StoredOrderFileMeta, "id" | "r2Key">
+): Promise<{ body: ReadableStream | Uint8Array; source: "r2" | "d1-fallback" } | null> {
+  const isFallbackKey = record.r2Key.startsWith(D1_FALLBACK_KEY_PREFIX);
+
+  if (!isFallbackKey && hasR2Bucket(bucket)) {
+    const r2Object = await bucket.get(record.r2Key);
+    if (r2Object) {
+      return { body: r2Object.body, source: "r2" };
+    }
+  }
+
+  await ensureOrderSchema(db);
+  const row = await db
+    .prepare(`SELECT fallback_blob FROM order_files WHERE id = ?`)
+    .bind(record.id)
+    .first<{ fallback_blob: unknown }>();
+  const bytes = normalizeBlobBytes(row?.fallback_blob);
+  if (bytes && bytes.byteLength > 0) {
+    return { body: bytes, source: "d1-fallback" };
+  }
+
+  return null;
 }
 
 export async function deleteOrderFile(
   db: D1Database,
-  bucket: R2Bucket,
+  bucket: R2Bucket | undefined | null,
   fileId: string
 ): Promise<void> {
   const existing = await getOrderFileWithOwner(db, fileId);
   if (!existing) return;
-  await bucket.delete(existing.r2Key).catch(() => {});
+  if (
+    !existing.r2Key.startsWith(D1_FALLBACK_KEY_PREFIX) &&
+    bucket &&
+    typeof bucket.delete === "function"
+  ) {
+    await bucket.delete(existing.r2Key).catch(() => {});
+  }
   await db.prepare(`DELETE FROM order_files WHERE id = ?`).bind(fileId).run();
 }

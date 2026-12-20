@@ -98,6 +98,34 @@ function parseRupiahInput(raw: string): number {
   return Number(digitsOnly);
 }
 
+function getAdminOrderCardSecondaryLabel(order: SubmittedOrder): string {
+  if (order.status === "dibatalkan") return "Pesanan Dibatalkan";
+  if (order.status === "selesai") return "Pesanan Selesai";
+
+  if (!isPaymentVerified(order, "dp")) {
+    const latestDp = getLatestPaymentByStage(order, "dp");
+    if (order.status === "menunggu_verifikasi_dp" || latestDp?.verificationStatus === "menunggu_verifikasi_admin") {
+      return "Bukti DP Menunggu Verifikasi";
+    }
+    if (latestDp?.verificationStatus === "ditolak") {
+      return "Bukti DP Ditolak · Menunggu Unggah Ulang";
+    }
+    if (order.status === "perlu_tinjauan_admin") {
+      return "DP Lewat 24 Jam · Perlu Tinjauan";
+    }
+    if (order.status === "menunggu_dp") {
+      return order.invoice.dpAmount
+        ? `Belum Bayar DP · ${formatRupiah(order.invoice.dpAmount)}`
+        : "Menunggu Pembayaran DP";
+    }
+    if (order.status === "penawaran_dikirim") return "Menunggu Persetujuan Pelanggan";
+    if (order.status === "penawaran_ditolak") return "Penawaran Perlu Revisi";
+    return "Menunggu Penawaran Admin";
+  }
+
+  return `Produksi: ${getProductionStageMeta(order.productionStage).shortLabel}`;
+}
+
 type AdminOrderManagementProps = {
   focusedOrderCode?: string | null;
   onOpenOrderChat?: (orderCode: string, threadId?: string) => void;
@@ -333,6 +361,9 @@ export function AdminOrderManagement({
       setOrders((prev) => prev.map((item) => (item.id === saved.id ? saved : item)));
       setSelectedOrderId(saved.id);
       setFeedback(successMessage);
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("celmira:order-updated"));
+      }
     } catch (err) {
       setErrorMessage(
         err instanceof Error ? err.message : "Gagal memproses aksi pesanan di server."
@@ -421,15 +452,31 @@ export function AdminOrderManagement({
   ) => {
     const title = stage === "dp" ? "Verifikasi Pembayaran DP (50%)" : "Verifikasi Pelunasan";
     const isVerified = isPaymentVerified(order, stage);
+    const expectedAmount =
+      stage === "dp" ? order.invoice.dpAmount : order.invoice.settlementTotalAmount;
+    const invoiceNumber =
+      stage === "dp"
+        ? order.invoice.dpInvoiceNumber
+        : order.invoice.settlementInvoiceNumber;
+    const stageHistory = order.payments.filter(
+      (item) => item.stage === stage && item.id !== record?.id && Boolean(item.proofUploadedAt)
+    );
 
     return (
       <div className="rounded-2xl border border-cocoa/14 bg-ivory p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-cocoa">{title}</p>
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-cocoa">{title}</p>
+            {invoiceNumber ? (
+              <p className="mt-0.5 font-mono text-[0.6875rem] text-muted">{invoiceNumber}</p>
+            ) : null}
+          </div>
           <StatusBadge
             label={
               isVerified
-                ? "Terverifikasi"
+                ? stage === "dp"
+                  ? "DP Dibayar (Terverifikasi)"
+                  : "Pelunasan Terverifikasi"
                 : record?.verificationStatus === "menunggu_verifikasi_admin"
                   ? "Menunggu Verifikasi"
                   : record?.verificationStatus === "ditolak"
@@ -443,14 +490,27 @@ export function AdminOrderManagement({
                   ? "info"
                   : record?.verificationStatus === "ditolak"
                     ? "danger"
-                    : "neutral"
+                    : "warning"
             }
           />
         </div>
 
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cocoa/10 bg-cream/35 px-3 py-2 text-xs">
+          <span className="text-muted">
+            {stage === "dp" ? "Nominal DP 50%" : "Total Tagihan Pelunasan"}
+          </span>
+          <strong className="text-espresso">
+            {expectedAmount !== null && expectedAmount !== undefined
+              ? formatRupiah(expectedAmount)
+              : "Belum diterbitkan"}
+          </strong>
+        </div>
+
         {!record || !record.proofFileName ? (
           <p className="mt-2.5 text-xs text-muted">
-            Pelanggan belum mengunggah bukti pembayaran untuk tahap ini.
+            {stage === "dp" && order.invoice.quoteStatus === "disetujui"
+              ? "Pelanggan belum mengunggah bukti pembayaran DP 50%. Status pembayaran tetap Belum Dibayar hingga bukti dikirim dan diverifikasi admin."
+              : "Pelanggan belum mengunggah bukti pembayaran untuk tahap ini."}
           </p>
         ) : (
           <div className="mt-3 space-y-3 text-xs">
@@ -489,12 +549,22 @@ export function AdminOrderManagement({
                   </a>
                 </div>
               ) : (
-                <div className="overflow-hidden rounded-xl border border-cocoa/12 bg-cream/30 p-2">
+                <div className="space-y-2 overflow-hidden rounded-xl border border-cocoa/12 bg-cream/30 p-2">
                   <img
                     alt={`Bukti ${stage} ${record.proofFileName}`}
                     className="mx-auto max-h-44 rounded-lg object-contain"
                     src={record.proofPreviewDataUrl}
                   />
+                  <div className="text-center">
+                    <a
+                      className="inline-flex items-center gap-1 text-[0.6875rem] font-medium text-cocoa underline underline-offset-4 hover:text-espresso"
+                      href={record.proofPreviewDataUrl}
+                      rel="noreferrer"
+                      target="_blank"
+                    >
+                      Buka gambar ukuran penuh
+                    </a>
+                  </div>
                 </div>
               )
             ) : null}
@@ -504,7 +574,7 @@ export function AdminOrderManagement({
                 <input
                   className="w-full rounded-xl border border-cocoa/20 bg-ivory px-3 py-2 text-xs text-espresso placeholder:text-muted/65 focus:border-cocoa focus:outline-none"
                   onChange={(event) => onNoteChange(event.target.value)}
-                  placeholder="Catatan verifikasi (wajib diisi jika menolak bukti)"
+                  placeholder="Catatan verifikasi (wajib min. 5 karakter jika menolak bukti)"
                   type="text"
                   value={noteValue}
                 />
@@ -529,12 +599,18 @@ export function AdminOrderManagement({
                     type="button"
                   >
                     <CheckIcon className="h-3.5 w-3.5" />
-                    Verifikasi Pembayaran
+                    {stage === "dp" ? "Setujui Pembayaran DP" : "Verifikasi Pelunasan"}
                   </button>
                   <button
                     className="rounded-full border border-red-800/30 bg-red-50 px-4 py-2 text-xs font-medium text-red-900 transition-colors hover:bg-red-100 disabled:opacity-60"
                     disabled={isActionBusy}
-                    onClick={() =>
+                    onClick={() => {
+                      if (noteValue.trim().length < 5) {
+                        setErrorMessage(
+                          "Tuliskan alasan penolakan bukti pembayaran terlebih dahulu (minimal 5 karakter)."
+                        );
+                        return;
+                      }
                       void executeAdminAction(
                         order.id,
                         {
@@ -544,8 +620,8 @@ export function AdminOrderManagement({
                           adminNote: noteValue,
                         },
                         `Bukti ${stage === "dp" ? "DP" : "pelunasan"} ditolak dan pelanggan diminta mengunggah ulang.`
-                      )
-                    }
+                      );
+                    }}
                     type="button"
                   >
                     Tolak Bukti
@@ -560,6 +636,21 @@ export function AdminOrderManagement({
             ) : null}
           </div>
         )}
+
+        {stageHistory.length > 0 ? (
+          <div className="mt-3 border-t border-cocoa/10 pt-2.5 text-[0.6875rem] text-muted">
+            <p className="font-semibold text-espresso">Riwayat unggahan sebelumnya ({stageHistory.length})</p>
+            <ul className="mt-1 space-y-1">
+              {stageHistory.map((item) => (
+                <li key={item.id}>
+                  {item.proofFileName} ·{" "}
+                  {item.verificationStatus === "ditolak" ? "Ditolak" : item.verificationStatus}
+                  {item.adminNote ? ` (${item.adminNote})` : ""}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
       </div>
     );
   };
@@ -912,9 +1003,9 @@ export function AdminOrderManagement({
                         <p className="mt-0.5 text-xs text-muted">
                           {order.customer.fullName} · {order.categoryName}
                         </p>
-                        <div className="mt-2 flex items-center justify-between text-[0.6875rem] text-muted">
-                          <span>{getProductionStageMeta(order.productionStage).shortLabel}</span>
-                          <span>{formatRupiah(order.invoice.tailoringFee)}</span>
+                        <div className="mt-2 flex items-center justify-between gap-2 text-[0.6875rem] text-muted">
+                          <span className="truncate">{getAdminOrderCardSecondaryLabel(order)}</span>
+                          <span className="shrink-0">{formatRupiah(order.invoice.tailoringFee)}</span>
                         </div>
                       </button>
                     </li>
@@ -1068,6 +1159,51 @@ export function AdminOrderManagement({
                     </button>
                   </div>
                 </div>
+
+                <dl className="mt-4 grid gap-2.5 text-xs sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="rounded-xl border border-cocoa/12 bg-ivory px-3.5 py-2.5">
+                    <dt className="text-[0.625rem] font-semibold uppercase tracking-[0.14em] text-muted">
+                      Status Pesanan
+                    </dt>
+                    <dd className="mt-1 font-medium text-espresso">
+                      {ORDER_STATUS_META[selectedOrder.status].label}
+                    </dd>
+                  </div>
+                  <div className="rounded-xl border border-cocoa/12 bg-ivory px-3.5 py-2.5">
+                    <dt className="text-[0.625rem] font-semibold uppercase tracking-[0.14em] text-muted">
+                      Status Pembayaran
+                    </dt>
+                    <dd className="mt-1 font-medium text-espresso">
+                      {getPaymentSummaryBadge(selectedOrder).label}
+                    </dd>
+                  </div>
+                  <div className="rounded-xl border border-cocoa/12 bg-ivory px-3.5 py-2.5">
+                    <dt className="text-[0.625rem] font-semibold uppercase tracking-[0.14em] text-muted">
+                      Status Invoice
+                    </dt>
+                    <dd className="mt-1 font-medium text-espresso">
+                      {selectedOrder.invoice.settlementInvoiceNumber
+                        ? `${selectedOrder.invoice.settlementInvoiceNumber} (Pelunasan)`
+                        : selectedOrder.invoice.dpInvoiceNumber
+                          ? `${selectedOrder.invoice.dpInvoiceNumber} (DP 50%)`
+                          : selectedOrder.invoice.quoteStatus === "menunggu_persetujuan"
+                            ? "Penawaran Terkirim"
+                            : "Belum Terbit"}
+                    </dd>
+                  </div>
+                  <div className="rounded-xl border border-cocoa/12 bg-ivory px-3.5 py-2.5">
+                    <dt className="text-[0.625rem] font-semibold uppercase tracking-[0.14em] text-muted">
+                      Status Produksi
+                    </dt>
+                    <dd className="mt-1 font-medium text-espresso">
+                      {selectedOrder.status === "dibatalkan"
+                        ? "Dibatalkan"
+                        : !canStartProduction(selectedOrder)
+                          ? "Belum Masuk Produksi (Menunggu Verifikasi DP)"
+                          : `Tahap ${getProductionStageMeta(selectedOrder.productionStage).step}/10 · ${getProductionStageMeta(selectedOrder.productionStage).shortLabel}`}
+                    </dd>
+                  </div>
+                </dl>
 
                 <dl className="mt-4 grid gap-3 text-xs sm:grid-cols-2 lg:grid-cols-3">
                   <div className="rounded-xl border border-cocoa/10 bg-ivory p-3.5">
@@ -1880,17 +2016,18 @@ export function AdminOrderManagement({
               </section>
 
               {/* 3. Verifikasi Pembayaran & Aturan Tenggat 24 Jam */}
-              {[
-                "awaiting_dp",
-                "dp_verification",
-                "dp_verified",
-                "in_production",
-                "awaiting_final_payment",
-                "final_payment_verification",
-                "paid",
-                "ready_to_ship",
-                "shipped",
-                "completed",
+              {selectedOrder.invoice.quoteStatus === "disetujui" ||
+              selectedOrder.payments.length > 0 ||
+              [
+                "menunggu_dp",
+                "menunggu_verifikasi_dp",
+                "perlu_tinjauan_admin",
+                "dalam_produksi",
+                "selesai_jahit_menunggu_pelunasan",
+                "menunggu_verifikasi_pelunasan",
+                "siap_diambil_atau_dikirim",
+                "dalam_pengiriman",
+                "selesai",
               ].includes(selectedOrder.status) ? (
               <section className="space-y-4 rounded-[1.75rem] border border-cocoa/14 bg-cream/40 p-6">
                 <div>
@@ -1982,15 +2119,14 @@ export function AdminOrderManagement({
               ) : null}
 
               {/* 4. Kontrol 10 Tahap Produksi & Invoice Pelunasan */}
-              {[
-                "dp_verified",
-                "in_production",
-                "awaiting_final_payment",
-                "final_payment_verification",
-                "paid",
-                "ready_to_ship",
-                "shipped",
-                "completed",
+              {canStartProduction(selectedOrder) ||
+              [
+                "dalam_produksi",
+                "selesai_jahit_menunggu_pelunasan",
+                "menunggu_verifikasi_pelunasan",
+                "siap_diambil_atau_dikirim",
+                "dalam_pengiriman",
+                "selesai",
               ].includes(selectedOrder.status) ? (
               <section className="space-y-4 rounded-[1.75rem] border border-cocoa/14 bg-cream/40 p-6">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2198,7 +2334,9 @@ export function AdminOrderManagement({
 
               {/* 5. Pengiriman / Pengambilan & Penyelesaian */}
               {canAdvanceToFulfillment(selectedOrder) ||
-              ["paid", "ready_to_ship", "shipped", "completed"].includes(selectedOrder.status) ? (
+              ["siap_diambil_atau_dikirim", "dalam_pengiriman", "selesai"].includes(
+                selectedOrder.status
+              ) ? (
               <section className="space-y-4 rounded-[1.75rem] border border-cocoa/14 bg-cream/40 p-6">
                 <div className="flex items-center gap-2">
                   <TruckIcon className="h-4 w-4 text-cocoa" />

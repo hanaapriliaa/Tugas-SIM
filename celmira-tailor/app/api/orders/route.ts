@@ -347,7 +347,9 @@ export async function POST(request: Request) {
     if (!studioFileId) return null;
     const studioFile = await getStudioFileById(env.DB, studioFileId);
     if (!studioFile || studioFile.customerSessionId !== session.id) return null;
-    const r2Obj = await env.CHAT_ATTACHMENTS.get(studioFile.r2Key);
+    const bucket = env.CHAT_ATTACHMENTS;
+    if (!bucket || typeof bucket.get !== "function") return null;
+    const r2Obj = await bucket.get(studioFile.r2Key);
     if (!r2Obj) return null;
     const bytes = new Uint8Array(await r2Obj.arrayBuffer());
     const copied = await storeOrderFile(env.DB, env.CHAT_ATTACHMENTS, {

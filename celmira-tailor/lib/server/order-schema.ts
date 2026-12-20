@@ -95,6 +95,7 @@ const ORDER_SCHEMA_ALTER_STATEMENTS: readonly string[] = [
   `ALTER TABLE orders ADD COLUMN measurement_profile_id TEXT`,
   `ALTER TABLE orders ADD COLUMN customer_account_id TEXT`,
   `ALTER TABLE orders ADD COLUMN submission_key TEXT`,
+  `ALTER TABLE order_files ADD COLUMN fallback_blob BLOB`,
 ];
 
 const ORDER_POST_ALTER_INDEXES: readonly string[] = [

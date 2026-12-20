@@ -1412,6 +1412,17 @@ export function customerUploadPaymentProof(
     };
   }
 
+  const latestStagePayment = getLatestPaymentByStage(order, input.stage);
+  if (latestStagePayment?.verificationStatus === "menunggu_verifikasi_admin") {
+    return {
+      ok: false,
+      error:
+        input.stage === "dp"
+          ? "Bukti pembayaran DP sudah dikirim dan sedang menunggu verifikasi admin."
+          : "Bukti pelunasan sudah dikirim dan sedang menunggu verifikasi admin.",
+    };
+  }
+
   const timestamp = now.toISOString();
 
   if (input.stage === "dp") {

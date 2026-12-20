@@ -22,7 +22,10 @@ export function OrderShippingInfo({ order }: OrderShippingInfoProps) {
   if (!shouldShow) return null;
 
   return (
-    <section className="rounded-[1.75rem] border border-cocoa/14 bg-ivory p-6 sm:p-7">
+    <section
+      className="rounded-[1.75rem] border border-cocoa/14 bg-ivory p-6 sm:p-7"
+      id="shipping-panel"
+    >
       <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-cocoa">
         <TruckIcon className="h-4 w-4" />
         <span>
