@@ -21,6 +21,12 @@ import {
   UploadIcon,
 } from "@/components/ui/icons";
 import {
+  ADMIN_ORDER_FILTER_TABS,
+  getAdminOrderFilterCategory,
+  matchesAdminOrderFilter,
+  type AdminOrderFilter,
+} from "@/lib/admin-order-filters";
+import {
   buildOrderWhatsAppUpdateMessage,
   buildOrdersCsv,
   buildWhatsAppChatUrl,
@@ -64,32 +70,10 @@ import type {
   SubmittedOrder,
 } from "@/lib/types/tailor";
 
-type OrderFilter = "all" | "needs_quote" | "needs_verify" | "production" | "attention" | "closed";
+type OrderFilter = AdminOrderFilter;
 
 function matchesFilter(order: SubmittedOrder, filter: OrderFilter): boolean {
-  if (filter === "all") return true;
-  if (filter === "needs_quote") {
-    return order.status === "menunggu_penawaran" || order.status === "penawaran_ditolak";
-  }
-  if (filter === "needs_verify") {
-    return (
-      order.status === "menunggu_verifikasi_dp" ||
-      order.status === "menunggu_verifikasi_pelunasan"
-    );
-  }
-  if (filter === "production") {
-    return (
-      order.status === "dalam_produksi" ||
-      order.status === "selesai_jahit_menunggu_pelunasan" ||
-      order.status === "siap_diambil_atau_dikirim" ||
-      order.status === "dalam_pengiriman"
-    );
-  }
-  if (filter === "attention") {
-    const deadline = getDpDeadlineState(order);
-    return order.status === "perlu_tinjauan_admin" || deadline.requiresAdminReview;
-  }
-  return order.status === "selesai" || order.status === "dibatalkan";
+  return matchesAdminOrderFilter(order, filter);
 }
 
 function parseRupiahInput(raw: string): number {
@@ -325,18 +309,16 @@ export function AdminOrderManagement({
 
   const kpis = useMemo(() => {
     const needsQuote = orders.filter(
-      (item) => item.status === "menunggu_penawaran" || item.status === "penawaran_ditolak"
+      (item) => getAdminOrderFilterCategory(item) === "needs_quote"
     ).length;
     const needsVerify = orders.filter(
-      (item) =>
-        item.status === "menunggu_verifikasi_dp" ||
-        item.status === "menunggu_verifikasi_pelunasan"
+      (item) => getAdminOrderFilterCategory(item) === "needs_verify"
     ).length;
     const inProduction = orders.filter(
-      (item) => item.status === "dalam_produksi"
+      (item) => getAdminOrderFilterCategory(item) === "production"
     ).length;
     const needsAttention = orders.filter(
-      (item) => item.status === "perlu_tinjauan_admin" || getDpDeadlineState(item).requiresAdminReview
+      (item) => getAdminOrderFilterCategory(item) === "attention"
     ).length;
 
     return {
@@ -925,16 +907,7 @@ export function AdminOrderManagement({
             </div>
 
             <div className="mt-3 flex flex-wrap gap-1.5">
-              {(
-                [
-                  { id: "all", label: "Semua" },
-                  { id: "needs_quote", label: "Penawaran" },
-                  { id: "needs_verify", label: "Verifikasi" },
-                  { id: "production", label: "Produksi" },
-                  { id: "attention", label: "Tinjauan" },
-                  { id: "closed", label: "Riwayat" },
-                ] as const
-              ).map((tab) => {
+              {ADMIN_ORDER_FILTER_TABS.map((tab) => {
                 const count = orders.filter((o) => matchesFilter(o, tab.id)).length;
                 return (
                   <button
