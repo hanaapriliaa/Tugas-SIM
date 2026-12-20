@@ -427,16 +427,28 @@ export function SiteNavMenu({ collapsed = false, onNavigate, idPrefix }: SiteNav
       return (
         <div className="rounded-xl border border-cocoa/12 bg-ivory/85 p-3 text-xs">
           <p className="font-medium text-espresso">Belum ada pesanan</p>
-          <Link
-            className="mt-1.5 inline-block font-medium text-cocoa underline underline-offset-4 hover:text-espresso"
-            href="/orders?langkah=1"
-            onClick={() => {
-              setFlyoutId(null);
-              onNavigate?.();
-            }}
-          >
-            Mulai Pesanan →
-          </Link>
+          <div className="mt-1.5 flex flex-col items-start gap-1">
+            <Link
+              className="inline-block font-medium text-cocoa underline underline-offset-4 hover:text-espresso"
+              href="/orders?langkah=1"
+              onClick={() => {
+                setFlyoutId(null);
+                onNavigate?.();
+              }}
+            >
+              Mulai Pesanan →
+            </Link>
+            <Link
+              className="inline-block font-medium text-muted underline underline-offset-4 hover:text-espresso"
+              href="/track"
+              onClick={() => {
+                setFlyoutId(null);
+                onNavigate?.();
+              }}
+            >
+              Lacak Pesanan →
+            </Link>
+          </div>
         </div>
       );
     }
