@@ -150,6 +150,13 @@ export function AdminOrderManagement({
   const [searchQuery, setSearchQuery] = useState("");
   const [showQrisPanel, setShowQrisPanel] = useState(false);
 
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("q")?.trim();
+    if (q) {
+      setSearchQuery(q);
+    }
+  }, []);
+
   // Feedback state
   const [feedback, setFeedback] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
