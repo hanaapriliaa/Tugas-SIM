@@ -26,8 +26,7 @@ export default defineConfig({
       ADMIN_EMAIL: bindings.secret(),
       ADMIN_PASSWORD_HASH: bindings.secret(),
       AUTH_SIGNING_SECRET: bindings.secret(),
-      OTP_DELIVERY_WEBHOOK_URL: bindings.secret(),
-      OTP_DELIVERY_WEBHOOK_TOKEN: bindings.secret(),
+      FONNTE_API_TOKEN: bindings.secret(),
     },
   }),
 });
