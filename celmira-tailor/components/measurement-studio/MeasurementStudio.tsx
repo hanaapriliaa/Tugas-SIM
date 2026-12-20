@@ -738,9 +738,13 @@ export function MeasurementStudio() {
                     role="note"
                   >
                     <p className="font-semibold uppercase tracking-[0.14em] text-cocoa">
-                      Cek Proporsi Ukuran
+                      Periksa Kesesuaian Proporsi Ukuran
                     </p>
-                    <ul className="mt-1.5 flex list-disc flex-col gap-1 pl-4 text-muted">
+                    <p className="mt-1 text-muted">
+                      Peringatan ini tidak menghalangi penyimpanan, namun selisih angka yang tidak
+                      wajar dapat memengaruhi kenyamanan hasil jahitan.
+                    </p>
+                    <ul className="mt-2 flex list-disc flex-col gap-1 pl-4 text-muted">
                       {liveValidation.warnings.map((warning) => (
                         <li key={warning}>{warning}</li>
                       ))}
@@ -992,9 +996,13 @@ export function MeasurementStudio() {
                     role="note"
                   >
                     <p className="font-semibold uppercase tracking-[0.14em] text-cocoa">
-                      Cek Proporsi Ukuran
+                      Periksa Kesesuaian Proporsi Ukuran
                     </p>
-                    <ul className="mt-1 flex list-disc flex-col gap-1 pl-4 text-muted">
+                    <p className="mt-1 text-muted">
+                      Anda tetap dapat menyimpan profil ini, atau klik Ubah Ukuran untuk memeriksa
+                      ulang angka yang ditandai.
+                    </p>
+                    <ul className="mt-1.5 flex list-disc flex-col gap-1 pl-4 text-muted">
                       {liveValidation.warnings.map((warning) => (
                         <li key={warning}>{warning}</li>
                       ))}

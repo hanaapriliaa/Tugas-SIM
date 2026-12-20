@@ -572,12 +572,16 @@ export function SiteNavMenu({ collapsed = false, onNavigate, idPrefix }: SiteNav
         </ul>
 
         {hasSteps && lockedStepNotice ? (
-          <p
-            className="rounded-lg border border-status-warning-border bg-status-warning-bg px-2.5 py-1.5 text-[0.6875rem] font-medium text-status-warning-text"
+          <div
+            className="rounded-lg border border-status-warning-border bg-status-warning-bg px-2.5 py-2 text-[0.6875rem] leading-snug text-status-warning-text"
             role="status"
           >
-            {lockedStepNotice}
-          </p>
+            <p className="font-semibold">Tahapan belum dapat dibuka</p>
+            <p className="mt-0.5 font-normal">
+              Data pada langkah {maxUnlockedStep} belum lengkap sehingga tahapan berikutnya masih
+              terkunci. Selesaikan langkah {maxUnlockedStep} terlebih dahulu untuk melanjutkan.
+            </p>
+          </div>
         ) : null}
       </div>
     );

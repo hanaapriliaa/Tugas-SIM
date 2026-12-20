@@ -58,12 +58,14 @@ describe("Site Navigation Config, Anchors, Step Guard, & Order Status Display", 
     }
   });
 
-  it("memuat struktur grup MENU UTAMA (6 item) dan INFORMASI (3 item) sesuai referensi", () => {
-    assert.equal(SITE_NAV_GROUPS.length, 2);
-    assert.equal(SITE_NAV_GROUPS[0].label, "MENU UTAMA");
-    assert.equal(SITE_NAV_GROUPS[0].items.length, 6);
-    assert.equal(SITE_NAV_GROUPS[1].label, "INFORMASI");
-    assert.equal(SITE_NAV_GROUPS[1].items.length, 3);
+  it("memuat struktur grup AKUN (1 item), MENU UTAMA (5 item), dan INFORMASI (3 item) sesuai konfigurasi", () => {
+    assert.equal(SITE_NAV_GROUPS.length, 3);
+    assert.equal(SITE_NAV_GROUPS[0].label, "AKUN");
+    assert.equal(SITE_NAV_GROUPS[0].items.length, 1);
+    assert.equal(SITE_NAV_GROUPS[1].label, "MENU UTAMA");
+    assert.equal(SITE_NAV_GROUPS[1].items.length, 5);
+    assert.equal(SITE_NAV_GROUPS[2].label, "INFORMASI");
+    assert.equal(SITE_NAV_GROUPS[2].items.length, 3);
   });
 
   it("menjaga validasi berurutan pada deep-link langkah Mulai Pesanan (1..5)", () => {
@@ -79,6 +81,8 @@ describe("Site Navigation Config, Anchors, Step Guard, & Order Status Display", 
     assert.equal(blockedAt2.blocked, true);
     assert.equal(blockedAt2.allowedStep, 2);
     assert.ok(blockedAt2.message?.includes("Lengkapi langkah sebelumnya"));
+    assert.ok(blockedAt2.message?.includes("Detail Desain"));
+    assert.ok(blockedAt2.message?.includes("Identitas"));
 
     // Meminta langkah 3 saat langkah 1 & 2 valid -> diizinkan
     const allowedAt3 = resolveBookingStepGuard(3, (step) => step <= 2);

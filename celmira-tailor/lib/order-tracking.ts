@@ -610,7 +610,7 @@ export function getDpDeadlineState(
       protectedByProofUpload: false,
       requiresAdminReview: true,
       summary:
-        "Batas waktu 24 jam terlewati tanpa unggahan bukti pembayaran. Pesanan ditandai untuk ditinjau atau dibatalkan sesuai aturan admin.",
+        "Bukti pembayaran DP belum diterima hingga batas waktu 24 jam berakhir, sehingga produksi belum dapat dimulai dan pesanan berpotensi dibatalkan. Jika masih ingin melanjutkan pesanan, segera hubungi admin melalui halaman Chat untuk meminta perpanjangan waktu.",
     };
   }
 
@@ -624,7 +624,7 @@ export function getDpDeadlineState(
     isExpired: false,
     protectedByProofUpload: false,
     requiresAdminReview: false,
-    summary: `Sisa waktu pembayaran DP: ${hours} jam ${minutes} menit (batas ${formatDateTimeId(dueAt)}).`,
+    summary: `Sisa waktu pembayaran DP: ${hours} jam ${minutes} menit (batas ${formatDateTimeId(dueAt)}). Jika bukti belum diunggah hingga batas waktu berakhir, pesanan akan ditinjau admin dan berpotensi dibatalkan. Lakukan pembayaran lalu unggah buktinya pada formulir di bawah.`,
   };
 }
 

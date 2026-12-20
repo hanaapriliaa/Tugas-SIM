@@ -246,11 +246,12 @@ function OfficialQrisBox({ config }: { config: AdminPaymentConfig }) {
         <div className="mt-3 flex items-start gap-3 rounded-xl border border-rose/40 bg-ivory p-3.5 text-xs leading-relaxed text-muted">
           <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-cocoa" />
           <div>
-            <p className="font-semibold text-espresso">QRIS resmi belum tersedia</p>
+            <p className="font-semibold text-espresso">QRIS resmi Celmira belum tersedia</p>
             <p className="mt-1">
-              Admin belum mengunggah QRIS resmi Celmira Boutique. Demi keamanan, sistem tidak
-              menampilkan QRIS atau nomor rekening pengganti. Silakan tunggu admin mengunggah QRIS
-              resmi melalui panel Admin atau hubungi tim butik melalui halaman Chat.
+              Tim Celmira Boutique belum mengaktifkan kode QRIS resmi pada tagihan ini, sehingga
+              pembayaran melalui QRIS belum dapat dilakukan untuk sementara. Demi keamanan
+              transaksi, jangan mengirim dana ke rekening atau kode QR pengganti; silakan tunggu
+              pembaruan atau hubungi tim butik melalui halaman Chat.
             </p>
           </div>
         </div>
@@ -663,8 +664,8 @@ export function InvoicePaymentPanel({
                 {dpDeadline.protectedByProofUpload
                   ? "Terlindungi dari pembatalan otomatis"
                   : dpDeadline.requiresAdminReview
-                    ? "Melewati batas waktu 24 jam"
-                    : "Batas waktu pembayaran DP (24 jam)"}
+                    ? "Batas pembayaran DP 24 jam telah terlewati"
+                    : "Segera selesaikan pembayaran DP (batas 24 jam)"}
               </p>
               <p className="mt-0.5">{dpDeadline.summary}</p>
             </div>

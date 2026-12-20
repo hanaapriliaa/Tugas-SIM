@@ -1307,19 +1307,19 @@ export function validateMeasurementDraft(
 
     if (bust > 0 && waist > 0 && waist > bust + 12) {
       warnings.push(
-        "Lingkar pinggang lebih besar lebih dari 12 cm dibanding lingkar badan. Pastikan kedua angka tidak tertukar."
+        "Lingkar pinggang tercatat lebih besar lebih dari 12 cm dibanding lingkar badan, sehingga berisiko membuat potongan busana terlalu longgar di pinggang atau sempit di dada. Ukur ulang kedua bagian tersebut dan pastikan angkanya tidak tertukar."
       );
     }
 
     if (waist > 0 && hip > 0 && waist > hip + 8) {
       warnings.push(
-        "Lingkar pinggang tercatat lebih besar dari lingkar panggul. Periksa kembali jika tidak disengaja."
+        "Lingkar pinggang lebih besar lebih dari 8 cm dibanding lingkar panggul, yang dapat memengaruhi jatuh potongan busana. Periksa kembali hasil pengukuran Anda atau lanjutkan jika memang sesuai bentuk tubuh."
       );
     }
 
     if (template.id === "hijab" && front > 0 && back > 0 && back < front) {
       warnings.push(
-        "Panjang belakang mukena lebih pendek dari panjang depan. Pastikan sudah sesuai model yang diinginkan."
+        "Panjang belakang mukena tercatat lebih pendek dari panjang depan, sehingga bagian belakang berpotensi kurang menutup dengan nyaman saat dipakai. Sesuaikan angka panjang belakang atau lanjutkan jika memang sesuai model yang diinginkan."
       );
     }
   }

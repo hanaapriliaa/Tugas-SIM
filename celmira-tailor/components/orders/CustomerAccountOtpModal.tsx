@@ -244,10 +244,11 @@ export function CustomerAccountOtpModal({
           <form className="mt-5 flex flex-col gap-4" onSubmit={handleVerify}>
             {requested?.deliveryMode === "local-display" ? (
               <div className="rounded-xl border border-amber-700/25 bg-amber-50 px-3 py-2.5 text-xs text-amber-900">
-                <p className="font-semibold">Mode pengembangan lokal</p>
+                <p className="font-semibold">Pengiriman OTP ke ponsel sedang tidak aktif</p>
                 <p className="mt-0.5 leading-relaxed">
-                  Pengiriman WhatsApp/SMS belum dikonfigurasi di server. Kode OTP ditampilkan di
-                  sini hanya untuk pengujian lokal — bukan pesan yang benar-benar terkirim.
+                  Layanan pengiriman pesan WhatsApp/SMS belum diaktifkan sehingga kode verifikasi
+                  tidak terkirim ke nomor Anda. Masukkan 6 digit kode di bawah ini pada kolom OTP
+                  untuk menyelesaikan verifikasi.
                 </p>
                 {requested.devCode ? (
                   <p className="mt-2 font-mono text-lg font-semibold tracking-[0.35em] text-espresso">

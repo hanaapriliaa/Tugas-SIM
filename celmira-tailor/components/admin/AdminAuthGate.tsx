@@ -90,13 +90,12 @@ export function AdminAuthGate({ children }: AdminAuthGateProps) {
           {!configured ? (
             <StatusMessage
               className="mt-5"
-              title="Konfigurasi server admin belum diatur"
+              title="Akses masuk admin belum aktif"
               variant="warning"
             >
-              Tambahkan <code>ADMIN_EMAIL</code> dan <code>ADMIN_PASSWORD_HASH</code> di file{" "}
-              <code>.dev.vars</code> (lokal) atau Cloudflare Secrets (produksi). Lihat{" "}
-              <code>.dev.vars.example</code> dan jalankan{" "}
-              <code>node scripts/hash-admin-password.mjs</code>.
+              Kredensial admin belum diaktifkan oleh pengelola sistem sehingga proses masuk ke
+              dashboard admin belum dapat dilakukan. Silakan hubungi pengelola teknis Celmira
+              Boutique untuk mengaktifkan akses admin, lalu muat ulang halaman ini.
             </StatusMessage>
           ) : null}
 

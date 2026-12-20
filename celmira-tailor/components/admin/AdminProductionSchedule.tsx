@@ -282,9 +282,14 @@ export function AdminProductionSchedule({
           <div className="flex items-center gap-2 text-espresso">
             <AlertCircleIcon className="h-4 w-4 text-rose" />
             <h3 className="text-sm font-semibold uppercase tracking-[0.14em]">
-              Peringatan Tanggal Target ({schedule.dailyAlerts.length})
+              Peringatan Kapasitas &amp; Jadwal Target ({schedule.dailyAlerts.length} tanggal)
             </h3>
           </div>
+          <p className="mt-1.5 text-xs leading-relaxed text-muted">
+            Tanggal berikut melebihi batas kuota harian atau bertepatan dengan tanggal libur/diblokir
+            sehingga berisiko menunda penyelesaian pesanan. Klik kode pesanan di bawah untuk
+            meninjau detail dan mengoordinasikan penyesuaian jadwal dengan pelanggan.
+          </p>
           <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
             {schedule.dailyAlerts.map((alert) => (
               <div
@@ -298,10 +303,18 @@ export function AdminProductionSchedule({
                   </span>
                 </div>
                 {alert.isBlocked ? (
-                  <p className="mt-1.5 text-rose">
-                    Tanggal diblokir/libur: {alert.blockedReason}
+                  <p className="mt-1.5 leading-relaxed text-rose">
+                    Tanggal ditandai libur/diblokir ({alert.blockedReason}) sehingga pengerjaan
+                    tidak dijadwalkan pada hari ini. Hubungi pelanggan untuk menggeser tanggal
+                    target.
                   </p>
-                ) : null}
+                ) : (
+                  <p className="mt-1.5 leading-relaxed text-muted">
+                    Jumlah pesanan melampaui kuota harian ({alert.count} dari maks. {alert.limit}{" "}
+                    pesanan) sehingga berisiko terlambat. Tinjau antrean atau sesuaikan target
+                    selesai.
+                  </p>
+                )}
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {alert.orderCodes.map((code) => (
                     <button

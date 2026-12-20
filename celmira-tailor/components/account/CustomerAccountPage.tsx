@@ -322,9 +322,16 @@ function LoginPanel({ onAuthenticated }: { onAuthenticated: () => void }) {
             <p className="font-semibold">Kode OTP untuk {requested?.phone}</p>
             <p className="mt-1 text-muted">{requested?.deliveryMessage}</p>
             {requested?.deliveryMode === "local-display" && requested.devCode ? (
-              <p className="mt-2 rounded-xl border border-amber-700/25 bg-amber-50 px-3 py-2 font-mono text-base font-semibold tracking-[0.18em] text-amber-900">
-                {requested.devCode}
-              </p>
+              <div className="mt-2 rounded-xl border border-amber-700/25 bg-amber-50 px-3 py-2.5 text-xs text-amber-900">
+                <p className="font-semibold">Pengiriman OTP ke ponsel sedang tidak aktif</p>
+                <p className="mt-0.5 leading-relaxed">
+                  Kode tidak dikirim melalui WhatsApp/SMS. Masukkan 6 digit kode berikut pada kolom
+                  di bawah untuk masuk ke akun Anda:
+                </p>
+                <p className="mt-1.5 font-mono text-base font-semibold tracking-[0.18em]">
+                  {requested.devCode}
+                </p>
+              </div>
             ) : null}
           </div>
           <div>

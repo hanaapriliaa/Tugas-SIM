@@ -240,6 +240,14 @@ export function getLockedStepHint(maxUnlockedStep: number): string {
   return `Selesaikan langkah ${clamped} dulu`;
 }
 
+const BOOKING_STEP_LABELS: Record<number, string> = {
+  1: "Kategori & Desain",
+  2: "Detail Desain",
+  3: "Ukuran",
+  4: "Identitas",
+  5: "Ringkasan",
+};
+
 /**
  * Menjaga validasi berurutan saat deep-link `?langkah=1..5` diakses di `/orders`.
  * Tidak mengizinkan melompati langkah yang prasyaratnya belum valid.
@@ -259,10 +267,12 @@ export function resolveBookingStepGuard(
 
   for (let step = 1; step < clamped; step += 1) {
     if (!isStepValid(step)) {
+      const currentLabel = BOOKING_STEP_LABELS[step] ?? `Langkah ${step}`;
+      const targetLabel = BOOKING_STEP_LABELS[clamped] ?? `Langkah ${clamped}`;
       return {
         allowedStep: step,
         blocked: true,
-        message: `Lengkapi langkah sebelumnya dulu (${getLockedStepHint(step)}).`,
+        message: `Lengkapi langkah sebelumnya dulu. Data pada langkah ${step} (${currentLabel}) belum lengkap sehingga Anda belum dapat membuka langkah ${clamped} (${targetLabel}). Lengkapi kolom wajib pada langkah ${step}, lalu klik Lanjutkan.`,
       };
     }
   }

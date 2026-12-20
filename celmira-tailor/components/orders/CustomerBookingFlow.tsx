@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BookingStepper } from "@/components/orders/BookingStepper";
+import { BOOKING_STEPS, BookingStepper } from "@/components/orders/BookingStepper";
 import { CustomerAccountOtpModal } from "@/components/orders/CustomerAccountOtpModal";
 import { OrderConfirmationView } from "@/components/orders/OrderConfirmationView";
 import { OrderMannequinPreview } from "@/components/orders/OrderMannequinPreview";
@@ -434,7 +434,7 @@ export function CustomerBookingFlow() {
         setErrors(step4Check.errors);
         const firstMsg =
           Object.values(step4Check.errors).find((msg) => Boolean(msg)) ??
-          "Lengkapi data identitas dan pengiriman terlebih dahulu.";
+          "Data identitas atau pengiriman belum lengkap sehingga Anda belum dapat melanjutkan ke tahap Ringkasan. Periksa kolom bertanda merah lalu lengkapi data yang diminta.";
         setValidationToast(firstMsg);
         window.setTimeout(() => {
           const invalidEl = document.querySelector<HTMLElement>('[aria-invalid="true"]');
@@ -473,7 +473,7 @@ export function CustomerBookingFlow() {
           window.scrollTo({ top: 0, behavior: "smooth" });
         }
         setValidationToast(
-          "Silakan lengkapi seluruh ukuran pada manekin terlebih dahulu."
+          `Ukuran ${missingMannequinField.label} belum diisi sehingga Anda belum dapat melanjutkan ke tahap Identitas. Klik titik ukuran pada manekin atau pilih acuan ukuran S–XXL untuk melengkapinya.`
         );
         return;
       }
@@ -488,8 +488,8 @@ export function CustomerBookingFlow() {
         }
         setValidationToast(
           prefOpt === "Lainnya"
-            ? "Silakan lengkapi catatan pada bagian Lainnya di Preferensi Ukuran terlebih dahulu."
-            : "Preferensi ukuran belum lengkap. Silakan pilih preferensi ukuran terlebih dahulu."
+            ? "Catatan preferensi ukuran belum diisi sehingga penjahit belum mengetahui kenyamanan potongan yang diinginkan. Tuliskan keterangan pada kolom Lainnya di bagian Preferensi Ukuran sebelum melanjutkan."
+            : "Preferensi kenyamanan ukuran belum dipilih sehingga Anda belum dapat melanjutkan ke tahap Identitas. Pilih salah satu opsi (misalnya Pas Badan atau Longgar) pada bagian Preferensi Ukuran."
         );
         return;
       }
@@ -508,7 +508,11 @@ export function CustomerBookingFlow() {
         } else {
           window.scrollTo({ top: 0, behavior: "smooth" });
         }
-        setValidationToast("Silakan pilih desain terlebih dahulu sebelum melanjutkan.");
+        setValidationToast(
+          result.errors.categoryId
+            ? "Kategori busana belum dipilih sehingga Anda belum dapat melanjutkan ke tahap Detail Desain. Pilih salah satu jenis pakaian di bagian atas terlebih dahulu."
+            : "Pilihan desain belum ditentukan sehingga Anda belum dapat melanjutkan ke tahap Detail Desain. Pilih Desain Koleksi (Katalog) atau Desain Sendiri terlebih dahulu."
+        );
       } else if (currentStep === 2) {
         const detailTargetId = result.errors.laceDetail
           ? "spec-lace"
@@ -545,10 +549,19 @@ export function CustomerBookingFlow() {
             !draft.specifications.customButtonNote?.trim()) ||
           (draft.specifications.zipperStyle === "Lainnya" &&
             !draft.specifications.customZipperNote?.trim());
+        const missingSpecLabels = [
+          result.errors.fabric ? "Kain" : null,
+          result.errors.colorName ? "Warna" : null,
+          result.errors.sleeveStyle ? "Model Lengan" : null,
+          result.errors.collarStyle ? "Model Kerah" : null,
+          result.errors.motif ? "Motif" : null,
+        ].filter(Boolean);
         setValidationToast(
           hasMissingOtherNote
-            ? "Silakan lengkapi catatan pada bagian Lainnya terlebih dahulu."
-            : "Silakan lengkapi seluruh detail desain terlebih dahulu."
+            ? "Catatan untuk opsi khusus (Lainnya) belum diisi sehingga detail desain belum dapat disimpan. Tuliskan keterangan yang Anda inginkan pada kolom catatan sebelum melanjutkan ke tahap Ukuran."
+            : missingSpecLabels.length > 0
+              ? `Detail desain (${missingSpecLabels.join(", ")}) belum lengkap sehingga Anda belum dapat melanjutkan ke tahap Ukuran. Lengkapi pilihan tersebut pada formulir atau panel Visualisasi.`
+              : "Sebagian detail desain wajib belum terisi sehingga Anda belum dapat melanjutkan ke tahap Ukuran. Periksa kembali seluruh pilihan spesifikasi sebelum melanjutkan."
         );
       } else if (currentStep === 3) {
         const mannequinEl = document.querySelector(
@@ -561,7 +574,7 @@ export function CustomerBookingFlow() {
         }
         setValidationToast(
           Object.values(result.errors)[0] ??
-            "Silakan lengkapi seluruh data ukuran terlebih dahulu."
+            "Data ukuran wajib belum lengkap sehingga Anda belum dapat melanjutkan ke tahap Identitas. Lengkapi angka ukuran tubuh pada formulir atau pilih acuan ukuran terlebih dahulu."
         );
       } else {
         window.scrollTo({ top: 0, behavior: "smooth" });
@@ -758,7 +771,7 @@ export function CustomerBookingFlow() {
     if (reconciled.requiresConfirmation && maxUnlockedStep > 1) {
       const nextName = getCategoryById(categoryId)?.name ?? categoryId;
       setCategorySwitchNotice(
-        `Kategori diubah ke ${nextName}. Pilihan spesifikasi dan ukuran disesuaikan otomatis.`
+        `Kategori busana diubah ke ${nextName}. Karena jenis pakaian berubah, pilihan detail desain dan ukuran sebelumnya dikembalikan ke pengaturan awal agar sesuai dengan ${nextName}. Periksa kembali desain dan ukuran Anda sebelum melanjutkan.`
       );
     } else {
       setCategorySwitchNotice(null);
@@ -991,10 +1004,17 @@ export function CustomerBookingFlow() {
     <div>
       {validationToast ? (
         <div
-          className="fixed bottom-6 left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center justify-between gap-3 rounded-2xl border border-sand bg-ivory px-5 py-3.5 text-sm font-medium text-rose-800 shadow-xl"
+          className="fixed bottom-6 left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-start justify-between gap-3 rounded-2xl border border-sand bg-ivory px-5 py-3.5 text-sm text-rose-800 shadow-xl"
           role="alert"
         >
-          <span>{validationToast}</span>
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-rose-900">
+              Data Belum Lengkap
+            </p>
+            <p className="mt-0.5 text-xs font-medium leading-relaxed text-rose-800 sm:text-sm">
+              {validationToast}
+            </p>
+          </div>
           <div className="flex shrink-0 items-center gap-2">
             {currentStep === 4 && stage4ValidationSignal ? (
               <button
@@ -1049,8 +1069,16 @@ export function CustomerBookingFlow() {
       <BookingStepper
         currentStep={currentStep}
         highestUnlockedStep={maxUnlockedStep}
-        onLockedStepClick={(_, hint) => {
-          setStepGuardNotice(`Lengkapi langkah sebelumnya dulu (${hint}).`);
+        onLockedStepClick={(lockedStep) => {
+          const activeStepTitle =
+            BOOKING_STEPS.find((s) => s.number === maxUnlockedStep)?.shortTitle ??
+            `Langkah ${maxUnlockedStep}`;
+          const targetStepTitle =
+            BOOKING_STEPS.find((s) => s.number === lockedStep)?.shortTitle ??
+            `Langkah ${lockedStep}`;
+          setStepGuardNotice(
+            `Data pada langkah ${maxUnlockedStep} (${activeStepTitle}) belum lengkap sehingga Anda belum dapat berpindah ke langkah ${lockedStep} (${targetStepTitle}). Lengkapi kolom wajib pada langkah saat ini, lalu klik Lanjutkan.`
+          );
           setErrors(validateForStep(maxUnlockedStep, draft).errors);
         }}
         onSelectStep={(step) => {
@@ -1062,7 +1090,9 @@ export function CustomerBookingFlow() {
 
       {stepGuardNotice ? (
         <div className="shell pt-4">
-          <StatusMessage variant="warning">{stepGuardNotice}</StatusMessage>
+          <StatusMessage title="Tahapan belum dapat dibuka" variant="warning">
+            {stepGuardNotice}
+          </StatusMessage>
         </div>
       ) : null}
 
@@ -1524,12 +1554,15 @@ export function CustomerBookingFlow() {
 
         {currentStep === 1 && categorySwitchNotice ? (
           <div
-            className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-cocoa/20 bg-cream/65 px-4 py-3 text-xs text-espresso"
+            className="mt-5 flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-status-warning-border bg-status-warning-bg px-4 py-3 text-xs leading-relaxed text-status-warning-text"
             role="status"
           >
-            <span>{categorySwitchNotice}</span>
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold">Penyesuaian Kategori Busana</p>
+              <p className="mt-0.5">{categorySwitchNotice}</p>
+            </div>
             <button
-              className="cursor-pointer font-medium text-cocoa underline underline-offset-4 hover:text-espresso"
+              className="cursor-pointer font-medium text-status-warning-text underline underline-offset-4 hover:opacity-80"
               onClick={() => setCategorySwitchNotice(null)}
               type="button"
             >
