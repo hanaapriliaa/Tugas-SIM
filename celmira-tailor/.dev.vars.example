@@ -1,0 +1,12 @@
+# Salin file ini menjadi .dev.vars untuk pengembangan lokal (jangan commit .dev.vars ke Git).
+# Buat hash password admin dengan menjalankan:
+#   node scripts/hash-admin-password.mjs "PasswordKuatAnda"
+
+ADMIN_EMAIL=admin@celmira.local
+ADMIN_PASSWORD_HASH=
+AUTH_SIGNING_SECRET=
+
+# Pengiriman OTP WhatsApp pelanggan via Fonnte.
+# Kosongkan saat pengembangan lokal: kode OTP ditampilkan di layar dengan label mode lokal.
+# Token dapat dibuat di dashboard Fonnte; jangan commit token asli.
+FONNTE_API_TOKEN=

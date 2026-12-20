@@ -1,39 +1,59 @@
-import { ServiceCategoryCard } from "@/components/home/ServiceCategoryCard";
-import { SectionHeading } from "@/components/ui/SectionHeading";
-import { buttonClass } from "@/components/ui/ButtonLink";
 import Link from "next/link";
+import { ServiceCategoryCard } from "@/components/home/ServiceCategoryCard";
 import { ArrowRight } from "@/components/ui/icons";
 import { serviceCategories } from "@/lib/services";
 
 export function ServiceGrid() {
+  const leftCategories = serviceCategories.slice(0, 2);
+  const rightCategories = serviceCategories.slice(2);
+
   return (
-    <section aria-labelledby="layanan-title" className="shell py-20 sm:py-24 lg:py-28" id="layanan">
-      <div className="flex flex-col gap-10 lg:flex-row lg:items-end lg:justify-between">
-        <SectionHeading
-          description="Delapan kategori layanan jahit yang dapat disesuaikan dengan kebutuhan acara, pemakaian harian, maupun busana keluarga."
-          eyebrow="Kategori Layanan"
-          title={
-            <span id="layanan-title">
-              Satu atelier untuk <span className="italic text-cocoa">beragam kebutuhan</span>.
-            </span>
-          }
-        />
-        <Link className={buttonClass("outline", "w-fit shrink-0")} href="/catalog">
-          Lihat Katalog Jahit
-          <ArrowRight className="h-4 w-4" />
-        </Link>
-      </div>
+    <section
+      aria-labelledby="layanan-title"
+      className="bg-cream/35 py-16 sm:py-20 lg:py-24"
+      id="layanan"
+    >
+      <div className="shell">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:items-start lg:gap-8 xl:gap-10">
+          {/* Kolom kiri — Pengantar Editorial + 2 Kartu Pertama (Kebaya & Gamis) */}
+          <div className="flex flex-col gap-5">
+            <p className="eyebrow">Kategori Pesanan</p>
+            <h2
+              className="text-balance font-[family-name:var(--font-display)] text-[2rem] leading-[1.14] text-espresso sm:text-[2.45rem] lg:text-[2.6rem]"
+              id="layanan-title"
+            >
+              Dari Kebutuhan Sederhana hingga Momen Istimewa.
+            </h2>
+            <p className="max-w-md text-pretty text-[0.9375rem] leading-[1.8] text-muted">
+              Celmira Boutique menghadirkan layanan jahit dan custom busana dengan pengerjaan yang
+              memperhatikan detail, ukuran, serta kebutuhan setiap pelanggan.
+            </p>
+            <div className="pt-1">
+              <Link
+                className="group inline-flex w-fit items-center gap-2 rounded-full border border-cocoa/25 bg-ivory/80 px-4 py-2 text-[0.6875rem] font-medium uppercase tracking-[0.16em] text-espresso transition-all duration-200 ease-out hover:border-espresso/60 hover:bg-cream/70 active:scale-[0.97] active:bg-cream"
+                href="/catalog"
+              >
+                Lihat Katalog Jahit
+                <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
+              </Link>
+            </div>
+            <p className="max-w-sm pt-1 text-xs leading-relaxed text-muted/85">
+              Setiap kebutuhan memiliki cerita. Mari mulai rancang busana Anda bersama Celmira
+              Boutique.
+            </p>
+          </div>
 
-      <div className="mt-12 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {serviceCategories.map((service) => (
-          <ServiceCategoryCard key={service.name} service={service} />
-        ))}
+          {/* Grid Statis 2 kolom × 4 baris (semua 8 kategori: 01–08) */}
+          <div
+            aria-label="Daftar kategori layanan"
+            className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:gap-3.5"
+          >
+            {[...leftCategories, ...rightCategories].map((service) => (
+              <ServiceCategoryCard key={service.name} service={service} />
+            ))}
+          </div>
+        </div>
       </div>
-
-      <p className="mt-6 max-w-xl text-xs leading-relaxed text-muted/90">
-        Daftar ini menjelaskan jenis pesanan yang dapat didiskusikan. Ketersediaan bahan, detail
-        model, dan estimasi pengerjaan ditentukan setelah konsultasi.
-      </p>
     </section>
   );
 }

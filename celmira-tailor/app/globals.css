@@ -27,15 +27,32 @@
 }
 
 @theme {
-  --color-ivory: #fbf7f2;
-  --color-cream: #f5ece3;
-  --color-sand: #eaded3;
-  --color-blush: #d9bdb2;
-  --color-rose: #c19a90;
-  --color-cocoa: #704f46;
-  --color-espresso: #3b2b25;
-  --color-ink: #2b211d;
-  --color-muted: #7d6a62;
+  --color-ivory: #fcfaf8;
+  --color-cream: #f4ebe7;
+  --color-sand: #ead9d2;
+  --color-blush: #ead9d2;
+  --color-rose: #c49c8e;
+  --color-cocoa: #8b5d51;
+  --color-espresso: #7a5045;
+  --color-ink: #292524;
+  --color-muted: #57534e;
+
+  /* Token warna pesan status semantik (kontras >= 7:1 WCAG AAA) */
+  --color-status-error-bg: #fef2f2;
+  --color-status-error-border: #fca5a5;
+  --color-status-error-text: #991b1b;
+
+  --color-status-success-bg: #ecfdf5;
+  --color-status-success-border: #6ee7b7;
+  --color-status-success-text: #065f46;
+
+  --color-status-warning-bg: #fffbeb;
+  --color-status-warning-border: #fcd34d;
+  --color-status-warning-text: #92400e;
+
+  --color-status-info-bg: #eff6ff;
+  --color-status-info-border: #93c5fd;
+  --color-status-info-text: #1e40af;
 
   --font-display: "Playfair Display", "Times New Roman", serif;
   --font-sans: "DM Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -85,6 +102,43 @@
     font-family: var(--font-display);
     font-weight: 500;
     letter-spacing: -0.01em;
+  }
+
+  button:not(:disabled):not([aria-disabled="true"]),
+  [role="button"]:not([aria-disabled="true"]),
+  a[class*="rounded-"]:not([aria-disabled="true"]) {
+    transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 200ms ease,
+      border-color 200ms ease,
+      color 200ms ease;
+  }
+
+  button:not(:disabled):not([aria-disabled="true"]):hover,
+  [role="button"]:not([aria-disabled="true"]):hover,
+  a[class*="rounded-"]:not([aria-disabled="true"]):hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.08), 0 2px 4px -2px rgb(0 0 0 / 0.06);
+  }
+
+  button:not(:disabled):not([aria-disabled="true"]):active,
+  [role="button"]:not([aria-disabled="true"]):active,
+  a[class*="rounded-"]:not([aria-disabled="true"]):active {
+    transform: translateY(0);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    button:not(:disabled):not([aria-disabled="true"]),
+    [role="button"]:not([aria-disabled="true"]),
+    a[class*="rounded-"]:not([aria-disabled="true"]) {
+      transition: none;
+    }
+
+    button:not(:disabled):not([aria-disabled="true"]):hover,
+    [role="button"]:not([aria-disabled="true"]):hover,
+    a[class*="rounded-"]:not([aria-disabled="true"]):hover {
+      transform: none;
+    }
   }
 }
 
@@ -202,6 +256,43 @@
   }
   to {
     opacity: 1;
+  }
+}
+
+/* Gaya cetak bersih untuk Invoice & Nota Pesanan (Save as PDF) */
+@media print {
+  header,
+  footer,
+  nav,
+  .no-print,
+  #floating-chat-panel {
+    display: none !important;
+  }
+
+  body {
+    background-color: #ffffff !important;
+    color: #111111 !important;
+  }
+
+  .shell {
+    max-width: 100% !important;
+    padding-inline: 0 !important;
+  }
+
+  section,
+  article {
+    break-inside: avoid;
+    box-shadow: none !important;
+  }
+
+  /* Invoice aktif dan seluruh riwayat harus tercetak lengkap. */
+  #invoice-panel,
+  #invoice-panel article {
+    break-inside: auto;
+  }
+
+  #invoice-panel .invoice-history-details {
+    display: block !important;
   }
 }
 

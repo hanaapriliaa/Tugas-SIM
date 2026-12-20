@@ -1,13 +1,6 @@
-import { SectionHeading } from "@/components/ui/SectionHeading";
-import { CheckIcon } from "@/components/ui/icons";
+import Link from "next/link";
+import { ArrowRight, ArrowUpRight } from "@/components/ui/icons";
 import { site } from "@/lib/site";
-
-const facts = [
-  "Desain dan model dibicarakan sebelum pengerjaan dimulai.",
-  "Bahan dan warna dipilih sesuai kebutuhan pemakaian.",
-  "Ukuran badan diambil langsung atau direplikasi dari baju contoh.",
-  "Detail finishing disesuaikan dengan karakter busana.",
-];
 
 export function AboutService() {
   return (
@@ -16,21 +9,43 @@ export function AboutService() {
       className="border-y border-cocoa/10 bg-cream/50"
       id="tentang"
     >
-      <div className="shell grid gap-12 py-20 sm:py-24 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-20 lg:py-28">
+      <div className="shell grid gap-12 py-20 sm:py-24 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:items-start lg:gap-16 lg:py-28 xl:gap-20">
+        {/* Kolom kiri — PRODUKSI CELMIRA */}
         <div className="order-2 lg:order-1">
           <div className="relative">
-            <div className="rounded-[1.75rem] border border-cocoa/12 bg-ivory p-8 sm:p-10">
+            <div className="rounded-[1.75rem] border border-cocoa/12 bg-ivory p-7 sm:p-9">
               <p className="text-[0.625rem] font-semibold uppercase tracking-[0.26em] text-cocoa">
-                Produksi Celmira
+                Tentang Kami
               </p>
-              <blockquote className="mt-5 font-[family-name:var(--font-display)] text-[1.65rem] italic leading-[1.4] text-espresso sm:text-[1.9rem]">
-                “Kualitas bukan sekadar slogan. Kami membuat produk sendiri, satu demi satu.”
-              </blockquote>
-              <p className="mt-5 text-sm leading-[1.85] text-muted">
-                Prinsip itu yang dibawa ke layanan jahit custom: kain dipotong dengan perhitungan
-                kampuh, ukuran diperiksa, dan finishing dirapikan sebelum busana sampai ke tangan
-                Anda.
+              <h3 className="mt-4 text-balance font-[family-name:var(--font-display)] text-[1.75rem] leading-[1.18] text-espresso sm:text-[2.1rem]">
+                Standar butik dalam setiap produksi.
+              </h3>
+              <p className="mt-2.5 font-[family-name:var(--font-display)] text-[1.1rem] italic leading-[1.42] text-cocoa sm:text-[1.2rem]">
+                Berawal dari hijab, berkembang untuk berbagai kebutuhan busana.
               </p>
+              <div className="mt-5 space-y-3.5 text-[0.9375rem] leading-[1.8] text-muted">
+                <p>
+                  Celmira Boutique memulai perjalanannya dengan memproduksi hijab sendiri. Sejak
+                  awal, kami percaya bahwa kualitas bukan sekadar slogan, melainkan sesuatu yang
+                  dibangun melalui ketelitian dalam setiap proses produksi.
+                </p>
+                <p>
+                  Pada produk hijab, kain dipotong satu per satu dengan memperhitungkan ukuran
+                  akhir, termasuk kampuh jahitan. Perhatian terhadap ukuran, bentuk, sisi, sudut, dan
+                  kerapian finishing menjadi standar yang terus kami jaga.
+                </p>
+                <p>
+                  Seiring perkembangannya, Celmira memperluas produksi ke berbagai kebutuhan busana
+                  melalui layanan jahit dan custom. Prinsip yang sama tetap kami bawa: setiap
+                  pengerjaan dilakukan dengan memperhatikan detail, ketepatan ukuran, dan kualitas
+                  hasil akhir.
+                </p>
+                <p>
+                  Bagi kami, busana yang baik tidak harus selalu mahal. Kami ingin menghadirkan
+                  produk yang terasa istimewa melalui proses produksi yang teliti, tanpa
+                  meninggalkan komitmen untuk menjaga harga tetap terjangkau.
+                </p>
+              </div>
             </div>
             <div
               aria-hidden="true"
@@ -39,32 +54,75 @@ export function AboutService() {
           </div>
         </div>
 
-        <div className="order-1 flex flex-col gap-7 lg:order-2">
-          <SectionHeading
-            description="Anda tidak memilih dari ukuran standar. Setiap pesanan disusun dari kebutuhan Anda sendiri — dari potongan, bahan, warna, sampai ukuran badan."
-            eyebrow="Tentang Layanan"
-            title={
-              <span id="tentang-title">
-                Pesanan yang disusun <span className="italic text-cocoa">dari kebutuhan Anda</span>,
-                bukan dari stok.
-              </span>
-            }
-          />
+        {/* Kolom kanan — LAYANAN TERSEDIA (Offline & Online) */}
+        <div className="order-1 flex flex-col gap-6 lg:order-2">
+          <div className="flex flex-col gap-3">
+            <p className="eyebrow">LAYANAN TERSEDIA</p>
+            <h2
+              className="text-balance font-[family-name:var(--font-display)] text-[2rem] leading-[1.15] text-espresso sm:text-[2.5rem]"
+              id="tentang-title"
+            >
+              Dekat atau jauh, tetap bisa custom.
+            </h2>
+          </div>
 
-          <ul className="mt-2 flex flex-col divide-y divide-cocoa/10 border-y border-cocoa/10">
-            {facts.map((fact) => (
-              <li className="flex items-start gap-3 py-4" key={fact}>
-                <CheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-cocoa" />
-                <span className="text-[0.9375rem] leading-relaxed text-muted">{fact}</span>
-              </li>
-            ))}
-          </ul>
+          <div className="flex flex-col gap-5">
+            {/* Kartu 01 — Offline */}
+            <article className="flex flex-col gap-5 rounded-[1.5rem] border border-cocoa/14 bg-cream/45 p-6 text-espresso shadow-[0_14px_32px_-24px_rgba(89,64,57,0.22)] sm:p-7">
+              <div className="flex flex-col gap-3.5">
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-cocoa/25 bg-ivory text-[0.6875rem] font-semibold tracking-[0.12em] text-espresso">
+                  01
+                </span>
+                <h3 className="font-[family-name:var(--font-display)] text-[1.35rem] leading-snug text-espresso">
+                  Jika Anda dekat dengan toko
+                </h3>
+                <p className="text-[0.875rem] leading-[1.75] text-muted">
+                  Datang langsung ke offline store Celmira Boutique. Anda dapat berkonsultasi,
+                  melihat bahan, membawa referensi model, dan melakukan pengukuran langsung agar
+                  hasil lebih optimal.
+                </p>
+              </div>
 
-          <p className="text-sm leading-relaxed text-muted">
-            Untuk pelanggan yang berada jauh dari {site.location.region.split(",")[0]}, ukuran dapat
-            direplikasi dari baju yang paling nyaman dipakai. Detail teknisnya akan dikonfirmasi
-            bersama tim produksi.
-          </p>
+              <div className="pt-1">
+                <a
+                  className="group inline-flex w-fit items-center gap-2 rounded-full border border-cocoa/25 bg-ivory px-4 py-2 text-[0.625rem] font-medium uppercase tracking-[0.14em] text-espresso transition-all duration-200 ease-out hover:border-espresso hover:bg-espresso hover:text-ivory active:scale-[0.97]"
+                  href={site.location.mapsUrl}
+                  rel="noreferrer"
+                  target="_blank"
+                >
+                  LIHAT LOKASI TOKO
+                  <ArrowUpRight className="h-3.5 w-3.5 shrink-0 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                </a>
+              </div>
+            </article>
+
+            {/* Kartu 02 — Online */}
+            <article className="flex flex-col gap-5 rounded-[1.5rem] border border-cocoa/14 bg-cream/45 p-6 text-espresso shadow-[0_14px_32px_-24px_rgba(89,64,57,0.22)] sm:p-7">
+              <div className="flex flex-col gap-3.5">
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-cocoa/25 bg-ivory text-[0.6875rem] font-semibold tracking-[0.12em] text-espresso">
+                  02
+                </span>
+                <h3 className="font-[family-name:var(--font-display)] text-[1.35rem] leading-snug text-espresso">
+                  Jika Anda berada di luar kota
+                </h3>
+                <p className="text-[0.875rem] leading-[1.75] text-muted">
+                  Anda dapat mengirimkan baju yang ukurannya paling pas dan nyaman sebagai acuan.
+                  Tim kami dapat mereplikasi ukuran tersebut untuk membantu mendapatkan hasil yang
+                  lebih akurat dibanding hanya mengandalkan perkiraan ukuran.
+                </p>
+              </div>
+
+              <div className="pt-1">
+                <Link
+                  className="group inline-flex w-fit items-center gap-2 rounded-full border border-cocoa/25 bg-ivory px-4 py-2 text-[0.625rem] font-medium uppercase tracking-[0.14em] text-espresso transition-all duration-200 ease-out hover:border-espresso hover:bg-espresso hover:text-ivory active:scale-[0.97]"
+                  href="/chat"
+                >
+                  KONSULTASI PENGIRIMAN BAJU CONTOH
+                  <ArrowRight className="h-3.5 w-3.5 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5" />
+                </Link>
+              </div>
+            </article>
+          </div>
         </div>
       </div>
     </section>

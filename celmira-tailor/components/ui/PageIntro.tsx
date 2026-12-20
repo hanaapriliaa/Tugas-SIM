@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { ArrowRight } from "@/components/ui/icons";
@@ -9,13 +10,19 @@ type PlannedItem = {
 
 type PageIntroProps = {
   eyebrow: string;
-  title: string;
-  description: string;
+  title: ReactNode;
+  description: ReactNode;
   status?: string;
   planned?: PlannedItem[];
   note?: string;
   primaryCta?: { href: string; label: string };
   secondaryCta?: { href: string; label: string };
+  /** Tampilkan catatan bantuan eksternal di bagian bawah intro. Default: true. */
+  showExternalHelp?: boolean;
+  /** Kelas ukuran/line-height opsional untuk heading utama halaman. */
+  titleClassName?: string;
+  /** Kelas tipografi opsional untuk deskripsi halaman. */
+  descriptionClassName?: string;
 };
 
 /**
@@ -31,23 +38,34 @@ export function PageIntro({
   note,
   primaryCta,
   secondaryCta,
+  showExternalHelp = true,
+  titleClassName = "text-[2.4rem] leading-[1.08] sm:text-[3.2rem] lg:text-[3.6rem]",
+  descriptionClassName = "max-w-xl text-pretty text-[1.0125rem] leading-[1.9] text-muted",
 }: PageIntroProps) {
   return (
     <div className="shell py-20 sm:py-24 lg:py-28">
-      <div className="grid gap-14 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:gap-20">
+      <div
+        className={
+          planned.length > 0
+            ? "grid gap-14 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:gap-20"
+            : "max-w-3xl"
+        }
+      >
         <div className="flex flex-col gap-7">
           <div className="flex flex-wrap items-center gap-4">
             <p className="eyebrow">{eyebrow}</p>
-            <span className="rounded-full border border-cocoa/25 px-3 py-1 text-[0.625rem] font-medium uppercase tracking-[0.18em] text-cocoa">
-              {status}
-            </span>
+            {status ? (
+              <span className="rounded-full border border-cocoa/25 px-3 py-1 text-[0.625rem] font-medium uppercase tracking-[0.18em] text-cocoa">
+                {status}
+              </span>
+            ) : null}
           </div>
 
-          <h1 className="text-balance text-[2.4rem] leading-[1.08] text-espresso sm:text-[3.2rem] lg:text-[3.6rem]">
+          <h1 className={`text-balance text-espresso ${titleClassName}`}>
             {title}
           </h1>
 
-          <p className="max-w-xl text-pretty text-[1.0125rem] leading-[1.9] text-muted">
+          <p className={descriptionClassName}>
             {description}
           </p>
 
@@ -92,21 +110,23 @@ export function PageIntro({
         ) : null}
       </div>
 
-      <div className="rule mt-16 flex flex-col gap-4 pt-8 sm:flex-row sm:items-center sm:justify-between">
-        <p className="max-w-md text-sm leading-relaxed text-muted">
-          Sementara fitur ini disiapkan, pesanan custom dapat didiskusikan langsung dengan tim
-          Celmira Boutique.
-        </p>
-        <Link
-          className="link-underline"
-          href="https://celmiraboutique.com/jahit"
-          rel="noreferrer"
-          target="_blank"
-        >
-          Layanan jahit Celmira
-          <ArrowRight className="h-3.5 w-3.5" />
-        </Link>
-      </div>
+      {showExternalHelp ? (
+        <div className="rule mt-16 flex flex-col gap-4 pt-8 sm:flex-row sm:items-center sm:justify-between">
+          <p className="max-w-md text-sm leading-relaxed text-muted">
+            Sementara fitur ini disiapkan, pesanan custom dapat didiskusikan langsung dengan tim
+            Celmira Boutique.
+          </p>
+          <Link
+            className="link-underline"
+            href="https://celmiraboutique.com/jahit"
+            rel="noreferrer"
+            target="_blank"
+          >
+            Layanan jahit Celmira
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+      ) : null}
     </div>
   );
 }

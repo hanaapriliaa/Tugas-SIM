@@ -1,17 +1,24 @@
 "use client";
 
-import Image from "next/image";
-import Link from "next/link";
-import { useState, type ChangeEvent, type DragEvent } from "react";
+import { useRef, useState, type ChangeEvent, type DragEvent, type ReactNode } from "react";
+import { GarmentMannequinSvg } from "@/components/orders/OrderMannequinPreview";
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckIcon,
+  FileTextIcon,
+  TrashIcon,
+  UploadIcon,
+} from "@/components/ui/icons";
+import { formatFileSize, processAttachmentFiles } from "@/lib/attachments";
 import {
   celmiraDesignReferences,
+  createInitialSpecifications,
   garmentCategories,
+  getCategoryById,
+  getCategoryDefaultSpecifications,
 } from "@/lib/booking-options";
-import {
-  MAX_ATTACHMENTS_COUNT,
-  validateAttachmentFile,
-} from "@/lib/booking-validation";
-import { CheckIcon, FileTextIcon, TrashIcon, UploadIcon } from "@/components/ui/icons";
+import { MAX_ATTACHMENTS_COUNT } from "@/lib/booking-validation";
 import type {
   CelmiraDesignReference,
   DesignSourceType,
@@ -25,110 +32,64 @@ type StepCategoryDesignProps = {
   draft: OrderDraft;
   savedDesigns: DesignStudioSavedConfig[];
   errors: Record<string, string>;
+  mannequinNode?: ReactNode;
+  footerNavigation?: ReactNode;
   onSelectCategory: (categoryId: GarmentCategoryId) => void;
   onChangeDesignSource: (source: DesignSourceType) => void;
   onSelectCelmiraDesign: (design: CelmiraDesignReference) => void;
-  onSelectStudioDesign: (design: DesignStudioSavedConfig) => void;
   onUpdateCustomTitle: (title: string) => void;
   onAddAttachments: (files: ReferenceAttachment[]) => void;
   onRemoveAttachment: (id: string) => void;
   onUpdateAttachmentNote: (id: string, note: string) => void;
 };
 
-async function createImageThumbnail(file: File): Promise<string | undefined> {
-  return new Promise((resolve) => {
-    const reader = new FileReader();
-    reader.onerror = () => resolve(undefined);
-    reader.onload = () => {
-      const result = typeof reader.result === "string" ? reader.result : undefined;
-      if (!result) {
-        resolve(undefined);
-        return;
-      }
-      const img = new window.Image();
-      img.onerror = () => resolve(result);
-      img.onload = () => {
-        const maxSide = 480;
-        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.max(1, Math.round(img.width * scale));
-        canvas.height = Math.max(1, Math.round(img.height * scale));
-        const ctx = canvas.getContext("2d");
-        if (!ctx) {
-          resolve(result);
-          return;
-        }
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL("image/jpeg", 0.78));
-      };
-      img.src = result;
-    };
-    reader.readAsDataURL(file);
-  });
-}
-
-function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-}
-
 export function StepCategoryDesign({
   draft,
   savedDesigns,
   errors,
+  mannequinNode,
+  footerNavigation,
   onSelectCategory,
   onChangeDesignSource,
   onSelectCelmiraDesign,
-  onSelectStudioDesign,
   onUpdateCustomTitle,
   onAddAttachments,
   onRemoveAttachment,
   onUpdateAttachmentNote,
 }: StepCategoryDesignProps) {
-  const [showAllReferences, setShowAllReferences] = useState(false);
+  const carouselRef = useRef<HTMLDivElement | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
 
-  const filteredReferences =
-    !draft.categoryId || showAllReferences
-      ? celmiraDesignReferences
-      : celmiraDesignReferences.filter((item) => item.categoryId === draft.categoryId);
+  const filteredReferences = draft.categoryId
+    ? celmiraDesignReferences.filter((item) => item.categoryId === draft.categoryId)
+    : celmiraDesignReferences;
+
+  const selectedCategory = getCategoryById(draft.categoryId);
+  const selectedCelmiraRef = celmiraDesignReferences.find(
+    (item) => item.id === draft.selectedCelmiraDesignId
+  );
+  const loadedStudioDesign = savedDesigns.find(
+    (item) => item.id === draft.selectedStudioDesignId
+  );
+
+  function scrollCarousel(direction: -1 | 1) {
+    const el = carouselRef.current;
+    if (!el) return;
+    el.scrollBy({ left: direction * 260, behavior: "smooth" });
+  }
 
   async function processFiles(fileList: FileList | null) {
     if (!fileList || fileList.length === 0) return;
     setUploadError(null);
 
-    const remainingSlots = MAX_ATTACHMENTS_COUNT - draft.attachments.length;
-    if (remainingSlots <= 0) {
-      setUploadError(`Maksimal ${MAX_ATTACHMENTS_COUNT} file referensi per pesanan.`);
-      return;
-    }
-
-    const incoming = Array.from(fileList).slice(0, remainingSlots);
-    const created: ReferenceAttachment[] = [];
-
-    for (const file of incoming) {
-      const validationMsg = validateAttachmentFile(file);
-      if (validationMsg) {
-        setUploadError(validationMsg);
-        continue;
-      }
-      const isPdf = file.type.toLowerCase() === "application/pdf";
-      const previewDataUrl = isPdf ? undefined : await createImageThumbnail(file);
-      created.push({
-        id: `att-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        name: file.name,
-        size: file.size,
-        mimeType: file.type,
-        kind: isPdf ? "pdf" : "image",
-        previewDataUrl,
-        note: "",
-      });
-    }
-
-    if (created.length > 0) {
-      onAddAttachments(created);
+    const { attachments, error } = await processAttachmentFiles(
+      fileList,
+      draft.attachments.length
+    );
+    if (error) setUploadError(error);
+    if (attachments.length > 0) {
+      onAddAttachments(attachments);
     }
   }
 
@@ -143,24 +104,79 @@ export function StepCategoryDesign({
     void processFiles(event.dataTransfer.files);
   }
 
-  const sourceTabs: Array<{ id: DesignSourceType; label: string; hint: string }> = [
-    { id: "celmira", label: "Desain Celmira", hint: "Pilih referensi & acuan Celmira" },
-    { id: "custom-upload", label: "Upload Desain Sendiri", hint: "Foto referensi, sketsa, atau PDF" },
-    { id: "design-studio", label: "Dari Design Studio", hint: `${savedDesigns.length} tersimpan` },
+  const summarySourceLabel =
+    draft.designSource === "custom-upload"
+      ? "Desain Sendiri"
+      : draft.designSource === "design-studio"
+        ? "Rancangan Tersimpan"
+        : draft.designSource === "celmira"
+          ? "Desain Koleksi (Katalog)"
+          : "Belum dipilih";
+
+  const summaryDesignLabel =
+    draft.designSource === "celmira"
+      ? selectedCelmiraRef?.title ?? "Belum dipilih"
+      : draft.designSource === "design-studio"
+        ? loadedStudioDesign?.title ?? "Belum dipilih"
+        : draft.customDesignTitle.trim()
+          ? draft.attachments.length > 0
+            ? `${draft.customDesignTitle.trim()} (${draft.attachments.map((f) => f.name).join(", ")})`
+            : draft.customDesignTitle.trim()
+          : draft.attachments.length > 0
+            ? draft.attachments.map((f) => f.name).join(", ")
+            : draft.designSource === "custom-upload"
+              ? ""
+              : "Belum dipilih";
+
+  const sourceOptions: Array<{
+    id: "celmira" | "custom-upload";
+    label: string;
+    hint: string;
+  }> = [
+    {
+      id: "celmira",
+      label: "Desain Koleksi (Katalog)",
+      hint: "Pilih desain dari koleksi katalog Celmira sesuai yang Anda inginkan.",
+    },
+    {
+      id: "custom-upload",
+      label: "Desain Sendiri",
+      hint: "Pilih desain pribadi yang Anda inginkan (gambar sketsa atau referensi).",
+    },
   ];
 
   return (
-    <div className="flex flex-col gap-10">
-      {/* 1. Kategori Busana */}
-      <section aria-labelledby="step1-category-heading">
-        <div className="flex flex-col gap-2">
-          <p className="eyebrow">Langkah 1A</p>
-          <h2 className="text-2xl text-espresso sm:text-[1.75rem]" id="step1-category-heading">
-            Pilih kategori busana
-          </h2>
-          <p className="text-sm leading-relaxed text-muted">
-            Pilih kategori layanan yang paling mendekati busana yang ingin Anda jahit.
-          </p>
+    <div className="flex min-w-0 flex-col gap-8">
+      {/* 1. Bagian Kategori */}
+      <section aria-labelledby="step1-category-heading" className="min-w-0">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="flex flex-col gap-1.5">
+            <h2 className="text-2xl text-espresso sm:text-[1.75rem]" id="step1-category-heading">
+              Kategori
+            </h2>
+            <p className="text-sm leading-relaxed text-muted">
+              Pilih kategori yang Anda inginkan dan visualisasi akan ditampilkan sesuai pilihan Anda.
+            </p>
+          </div>
+
+          <div className="hidden items-center gap-2 sm:flex">
+            <button
+              aria-label="Geser daftar kategori ke kiri"
+              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-cocoa/25 bg-ivory text-espresso transition-colors hover:border-espresso hover:bg-cream"
+              onClick={() => scrollCarousel(-1)}
+              type="button"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </button>
+            <button
+              aria-label="Geser daftar kategori ke kanan"
+              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-cocoa/25 bg-ivory text-espresso transition-colors hover:border-espresso hover:bg-cream"
+              onClick={() => scrollCarousel(1)}
+              type="button"
+            >
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
         {errors.categoryId ? (
@@ -172,373 +188,398 @@ export function StepCategoryDesign({
           </p>
         ) : null}
 
-        <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div
+          aria-label="Pilihan kategori"
+          className="mt-3 flex snap-x snap-mandatory scroll-px-2 gap-3.5 overflow-x-auto px-2 pt-2 pb-3"
+          ref={carouselRef}
+          role="listbox"
+        >
           {garmentCategories.map((category) => {
             const isSelected = draft.categoryId === category.id;
+            const baseSpecs = getCategoryDefaultSpecifications(category.id);
+            const cardSpecs = {
+              ...baseSpecs,
+              fabric: "Polos",
+              colorName: "Putih",
+              colorHex: "#ffffff",
+              selectedColors: [{ name: "Putih", hex: "#ffffff" }],
+              motif: "Polos",
+              collarStyle: "",
+              laceDetail: "Tanpa renda tambahan",
+              embroideryDetail: "Tanpa bordir tambahan",
+              buttonStyle: "",
+              zipperStyle: "",
+              ...(category.id === "kebaya"
+                ? { lengthOption: "Pinggul / Tunik Pendek" }
+                : {}),
+            };
+
             return (
               <button
-                aria-pressed={isSelected}
-                className={`flex cursor-pointer flex-col justify-between gap-3 rounded-2xl border p-4 text-left transition-all duration-300 ${
+                aria-selected={isSelected}
+                className={`group flex w-[11rem] shrink-0 snap-start cursor-pointer flex-col overflow-hidden rounded-2xl border text-left transition-all duration-300 sm:w-[12rem] ${
                   isSelected
-                    ? "border-espresso bg-espresso text-ivory shadow-sm"
+                    ? "border-espresso bg-espresso text-ivory shadow-sm ring-1 ring-espresso"
                     : "border-cocoa/15 bg-ivory text-espresso hover:border-cocoa/45 hover:bg-cream/55"
                 }`}
                 key={category.id}
                 onClick={() => onSelectCategory(category.id)}
+                role="option"
                 type="button"
               >
-                <div className="flex items-center justify-between gap-2">
+                <div className="relative aspect-[4/3] w-full overflow-hidden bg-cream/65 p-2">
+                  <GarmentMannequinSvg
+                    categoryId={category.id}
+                    specifications={cardSpecs}
+                  />
                   <span
-                    className={`text-[0.6875rem] font-medium tracking-[0.22em] ${
-                      isSelected ? "text-blush" : "text-rose"
+                    className={`absolute left-2.5 top-2.5 rounded-full px-2 py-0.5 text-[0.625rem] font-semibold tracking-[0.16em] ${
+                      isSelected ? "bg-espresso/90 text-ivory" : "bg-ivory/90 text-cocoa"
                     }`}
                   >
                     {category.index}
                   </span>
                   {isSelected ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-ivory/15 px-2.5 py-0.5 text-[0.625rem] uppercase tracking-[0.14em] text-ivory">
+                    <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-espresso px-2 py-0.5 text-[0.625rem] font-medium text-ivory">
                       <CheckIcon className="h-3 w-3" />
                       Dipilih
                     </span>
                   ) : null}
                 </div>
-                <div>
-                  <p className="font-[family-name:var(--font-display)] text-lg leading-snug">
+
+                <div className="px-3.5 py-3">
+                  <p className="font-[family-name:var(--font-display)] text-base leading-snug">
                     {category.name}
-                  </p>
-                  <p
-                    className={`mt-1 text-xs leading-relaxed ${
-                      isSelected ? "text-ivory/80" : "text-muted"
-                    }`}
-                  >
-                    {category.description}
                   </p>
                 </div>
               </button>
             );
           })}
         </div>
+        <p className="text-[0.6875rem] text-muted sm:hidden">
+          Geser ke samping untuk melihat seluruh kategori.
+        </p>
       </section>
 
-      {/* 2. Sumber Desain */}
-      <section aria-labelledby="step1-design-heading" className="border-t border-cocoa/12 pt-8">
-        <div className="flex flex-col gap-2">
-          <p className="eyebrow">Langkah 1B</p>
-          <h2 className="text-2xl text-espresso sm:text-[1.75rem]" id="step1-design-heading">
-            Tentukan acuan desain
-          </h2>
-          <p className="text-sm leading-relaxed text-muted">
-            Gunakan referensi dari Celmira, unggah foto/sketsa/PDF milik Anda, atau muat rancangan
-            dari Design Studio.
+      {/* 2. Visualisasi + Bagian Desain (muncul setelah kategori dipilih) */}
+      {!draft.categoryId ? (
+        <div className="rounded-2xl border border-dashed border-cocoa/30 bg-cream/40 px-6 py-8 text-center">
+          <p className="font-[family-name:var(--font-display)] text-lg text-espresso">
+            Pilih kategori di atas
+          </p>
+          <p className="mt-1.5 text-sm text-muted">
+            Setelah kategori dipilih, visualisasi desain akan langsung ditampilkan sesuai pilihan
+            Anda.
           </p>
         </div>
+      ) : (
+        <div className="grid gap-7 border-t border-cocoa/12 pt-8 lg:grid-cols-[minmax(0,1fr)_22.5rem] lg:gap-10">
+          {/* Mobile: Manekin tepat di bawah kartu kategori (order-1); Desktop: Manekin di sebelah kanan (lg:order-2) */}
+          {mannequinNode}
 
-        <div className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-3" role="tablist">
-          {sourceTabs.map((tab) => {
-            const active = draft.designSource === tab.id;
-            return (
-              <button
-                aria-selected={active}
-                className={`cursor-pointer rounded-2xl border px-4 py-3 text-left transition-all duration-300 ${
-                  active
-                    ? "border-cocoa bg-cream text-espresso ring-1 ring-cocoa/35"
-                    : "border-cocoa/15 bg-ivory text-muted hover:border-cocoa/35 hover:text-espresso"
-                }`}
-                key={tab.id}
-                onClick={() => onChangeDesignSource(tab.id)}
-                role="tab"
-                type="button"
-              >
-                <span className="block text-sm font-medium text-espresso">{tab.label}</span>
-                <span className="mt-0.5 block text-[0.6875rem] text-muted">{tab.hint}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {errors.design ? (
-          <p
-            className="mt-4 rounded-xl border border-rose/60 bg-cream px-4 py-2.5 text-sm text-espresso"
-            role="alert"
-          >
-            {errors.design}
-          </p>
-        ) : null}
-
-        {/* Panel: Referensi Celmira */}
-        {draft.designSource === "celmira" ? (
-          <div className="mt-6 flex flex-col gap-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs text-muted">
-                {draft.categoryId && !showAllReferences
-                  ? "Menampilkan referensi sesuai kategori yang Anda pilih."
-                  : "Menampilkan seluruh referensi model Celmira."}
-              </p>
-              {draft.categoryId ? (
-                <button
-                  className="text-xs font-medium text-cocoa underline underline-offset-4 hover:text-espresso"
-                  onClick={() => setShowAllReferences((prev) => !prev)}
-                  type="button"
-                >
-                  {showAllReferences ? "Filter sesuai kategori" : "Lihat semua referensi"}
-                </button>
-              ) : null}
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {filteredReferences.map((design) => {
-                const isSelected = draft.selectedCelmiraDesignId === design.id;
-                return (
-                  <button
-                    aria-pressed={isSelected}
-                    className={`flex cursor-pointer flex-col overflow-hidden rounded-2xl border text-left transition-all duration-300 ${
-                      isSelected
-                        ? "border-espresso bg-cream/85 ring-1 ring-espresso"
-                        : "border-cocoa/15 bg-ivory hover:border-cocoa/45"
-                    }`}
-                    key={design.id}
-                    onClick={() => onSelectCelmiraDesign(design)}
-                    type="button"
-                  >
-                    {design.imageSrc ? (
-                      <div className="relative aspect-[4/3] w-full overflow-hidden bg-sand/40">
-                        <Image
-                          alt={design.imageAlt ?? design.title}
-                          className="h-full w-full object-cover object-top"
-                          height={800}
-                          src={design.imageSrc}
-                          width={800}
-                        />
-                      </div>
-                    ) : (
-                      <div className="flex aspect-[4/3] w-full flex-col justify-between bg-cream/70 p-5">
-                        <span className="text-[0.625rem] font-semibold uppercase tracking-[0.2em] text-cocoa">
-                          {design.subtitle}
-                        </span>
-                        <p className="font-[family-name:var(--font-display)] text-xl italic text-espresso">
-                          {design.title}
-                        </p>
-                      </div>
-                    )}
-
-                    <div className="flex flex-1 flex-col justify-between gap-3 p-4">
-                      <div>
-                        <div className="flex items-start justify-between gap-2">
-                          <h3 className="font-[family-name:var(--font-display)] text-lg text-espresso">
-                            {design.title}
-                          </h3>
-                          {isSelected ? (
-                            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-espresso px-2.5 py-0.5 text-[0.625rem] uppercase tracking-[0.12em] text-ivory">
-                              <CheckIcon className="h-3 w-3" />
-                              Dipilih
-                            </span>
-                          ) : null}
-                        </div>
-                        <p className="mt-1.5 text-xs leading-relaxed text-muted">
-                          {design.description}
-                        </p>
-                      </div>
-                      <p className="border-t border-cocoa/10 pt-2.5 text-[0.6875rem] text-cocoa">
-                        {design.defaults.fabric} · {design.defaults.collarStyle}
-                      </p>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        ) : null}
-
-        {/* Panel: Upload Desain Sendiri */}
-        {draft.designSource === "custom-upload" ? (
-          <div className="mt-6 flex flex-col gap-5 rounded-2xl border border-cocoa/15 bg-cream/40 p-5 sm:p-6">
-            <div>
-              <label
-                className="block text-xs font-semibold uppercase tracking-[0.16em] text-cocoa"
-                htmlFor="custom-design-title"
-              >
-                Nama / Konsep Model Busana *
-              </label>
-              <input
-                aria-invalid={Boolean(errors.customDesignTitle)}
-                className="mt-2 w-full rounded-xl border border-cocoa/25 bg-ivory px-4 py-3 text-sm text-espresso placeholder:text-muted/60 focus:border-espresso focus:outline-none"
-                id="custom-design-title"
-                onChange={(e) => onUpdateCustomTitle(e.target.value)}
-                placeholder="Contoh: Kebaya akad payet mutiara atau gamis seragam keluarga"
-                type="text"
-                value={draft.customDesignTitle}
-              />
-              {errors.customDesignTitle ? (
-                <p className="mt-1.5 text-xs text-espresso" role="alert">
-                  {errors.customDesignTitle}
+          {/* Mobile: Desain & Ringkasan di bawah manekin (order-2); Desktop: Di kiri (lg:order-1) */}
+          <div className="order-2 flex min-w-0 flex-col gap-7 lg:order-1">
+            <section aria-labelledby="step1-design-heading">
+              <div className="mb-4 flex flex-col gap-1">
+                <h2 className="text-xl text-espresso sm:text-2xl" id="step1-design-heading">
+                  Desain
+                </h2>
+                <p className="text-xs leading-relaxed text-muted sm:text-sm">
+                  Pilih desain yang Anda inginkan.
                 </p>
-              ) : null}
-            </div>
-          </div>
-        ) : null}
-
-        {/* Panel: Dari Design Studio */}
-        {draft.designSource === "design-studio" ? (
-          <div className="mt-6">
-            {savedDesigns.length === 0 ? (
-              <div className="rounded-2xl border border-cocoa/15 bg-cream/45 p-6">
-                <p className="font-[family-name:var(--font-display)] text-lg text-espresso">
-                  Belum ada konfigurasi tersimpan dari Design Studio
-                </p>
-                <p className="mt-2 text-sm leading-relaxed text-muted">
-                  Anda dapat merancang kombinasi siluet, warna, dan kain di Design Studio terlebih
-                  dahulu, atau langsung gunakan tab Desain Celmira / Upload Desain Sendiri di atas.
-                </p>
-                <Link
-                  className="mt-4 inline-flex items-center gap-2 rounded-full border border-cocoa/35 px-5 py-2.5 text-xs font-medium uppercase tracking-[0.14em] text-espresso transition-colors hover:border-espresso hover:bg-ivory"
-                  href="/design-studio"
-                >
-                  Buka Design Studio
-                </Link>
               </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {savedDesigns.map((item) => {
-                  const isSelected = draft.selectedStudioDesignId === item.id;
+
+              {draft.designSource === "design-studio" && loadedStudioDesign ? (
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cocoa/25 bg-ivory px-3.5 py-2.5 text-xs">
+                  <span>
+                    Rancangan tersimpan dimuat:{" "}
+                    <strong className="font-semibold text-espresso">
+                      {loadedStudioDesign.title}
+                    </strong>
+                  </span>
+                </div>
+              ) : null}
+
+              {/* Pilihan Sumber Desain: A. Desain Koleksi (Katalog) / B. Desain Sendiri */}
+              <div className="grid gap-3 sm:grid-cols-2">
+                {sourceOptions.map((opt) => {
+                  const active = draft.designSource === opt.id;
                   return (
                     <button
-                      aria-pressed={isSelected}
+                      aria-pressed={active}
                       className={`cursor-pointer rounded-2xl border p-4 text-left transition-all ${
-                        isSelected
-                          ? "border-espresso bg-cream ring-1 ring-espresso"
-                          : "border-cocoa/15 bg-ivory hover:border-cocoa/45"
+                        active
+                          ? "border-espresso bg-espresso text-ivory shadow-xs"
+                          : "border-cocoa/18 bg-ivory text-espresso hover:border-cocoa/45"
                       }`}
-                      key={item.id}
-                      onClick={() => onSelectStudioDesign(item)}
+                      key={opt.id}
+                      onClick={() => onChangeDesignSource(opt.id)}
                       type="button"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-[family-name:var(--font-display)] text-lg text-espresso">
-                          {item.title}
-                        </span>
-                        <span
-                          className="h-5 w-5 rounded-full border border-cocoa/20"
-                          style={{ backgroundColor: item.specifications.colorHex }}
-                        />
+                        <span className="text-sm font-semibold">{opt.label}</span>
+                        {active ? <CheckIcon className="h-4 w-4 shrink-0" /> : null}
                       </div>
-                      <p className="mt-1 text-xs text-muted">
-                        {item.modelName} · {item.specifications.fabric} ·{" "}
-                        {item.specifications.colorName}
-                      </p>
+                      <span
+                        className={`mt-1 block text-xs leading-relaxed ${
+                          active ? "text-ivory/80" : "text-muted"
+                        }`}
+                      >
+                        {opt.hint}
+                      </span>
                     </button>
                   );
                 })}
               </div>
-            )}
-          </div>
-        ) : null}
 
-        {/* Multi-File Upload Area (wajib untuk custom-upload, opsional pendukung untuk lainnya) */}
-        <div className="mt-6">
-          <div className="flex items-baseline justify-between gap-2">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-cocoa">
-              {draft.designSource === "custom-upload"
-                ? "Upload Foto Referensi, Sketsa, atau PDF *"
-                : "Lampiran Foto Referensi Tambahan (Opsional)"}
-            </p>
-            <span className="text-[0.6875rem] text-muted">
-              {draft.attachments.length}/{MAX_ATTACHMENTS_COUNT} file
-            </span>
-          </div>
+              {/* Konten Sumber Desain Terpilih */}
+              {draft.designSource ? (
+              <div className="mt-5">
+                {draft.designSource === "custom-upload" ? (
+                  <div className="flex flex-col gap-4 rounded-2xl border border-cocoa/15 bg-ivory p-5">
+                    <div className="rounded-2xl border border-cocoa/30 bg-cream px-4 py-3.5 text-sm font-medium leading-relaxed text-espresso">
+                      Anda akan membuat desain sendiri dengan memilih berbagai detail yang tersedia sesuai keinginan dengan visualisasi secara langsung pada tahap berikutnya.
+                    </div>
 
-          <label
-            className={`mt-2.5 flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed px-6 py-7 text-center transition-colors ${
-              isDragging
-                ? "border-espresso bg-cream/80"
-                : "border-cocoa/35 bg-cream/35 hover:border-cocoa hover:bg-cream/60"
-            }`}
-            htmlFor="booking-reference-upload"
-            onDragLeave={() => setIsDragging(false)}
-            onDragOver={(e) => {
-              e.preventDefault();
-              setIsDragging(true);
-            }}
-            onDrop={handleDrop}
-          >
-            <UploadIcon className="h-6 w-6 text-cocoa" />
-            <span className="text-sm font-medium text-espresso">
-              Klik untuk memilih atau seret file ke area ini
-            </span>
-            <span className="text-xs text-muted">
-              Mendukung JPG, PNG, WEBP, atau PDF (maksimal 5 MB per file, hingga{" "}
-              {MAX_ATTACHMENTS_COUNT} file).
-            </span>
-            <input
-              accept="image/jpeg,image/png,image/webp,application/pdf"
-              className="sr-only"
-              id="booking-reference-upload"
-              multiple
-              onChange={handleFileChange}
-              type="file"
-            />
-          </label>
-
-          {errors.attachments ? (
-            <p className="mt-2 text-xs font-medium text-espresso" role="alert">
-              {errors.attachments}
-            </p>
-          ) : null}
-
-          {uploadError ? (
-            <p className="mt-2 text-xs font-medium text-espresso" role="alert">
-              {uploadError}
-            </p>
-          ) : null}
-
-          {draft.attachments.length > 0 ? (
-            <ul className="mt-4 flex flex-col gap-3">
-              {draft.attachments.map((file) => (
-                <li
-                  className="flex flex-col gap-3 rounded-2xl border border-cocoa/15 bg-ivory p-3.5 sm:flex-row sm:items-center"
-                  key={file.id}
-                >
-                  <div className="flex items-center gap-3 sm:min-w-0 sm:flex-1">
-                    {file.kind === "image" && file.previewDataUrl ? (
-                      <img
-                        alt={`Pratinjau ${file.name}`}
-                        className="h-14 w-14 shrink-0 rounded-xl border border-cocoa/15 object-cover"
-                        src={file.previewDataUrl}
-                      />
-                    ) : (
-                      <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-cocoa/15 bg-cream text-cocoa">
-                        <FileTextIcon className="h-5 w-5" />
+                    <div>
+                      <div className="flex items-baseline justify-between gap-2">
+                        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-cocoa">
+                          Unggah Gambar atau Referensi Desain (Opsional)
+                        </p>
+                        <span className="text-[0.6875rem] text-muted">
+                          {draft.attachments.length}/{MAX_ATTACHMENTS_COUNT} file
+                        </span>
                       </div>
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-espresso">{file.name}</p>
-                      <p className="text-[0.6875rem] uppercase tracking-[0.1em] text-muted">
-                        {file.kind === "pdf" ? "PDF" : "Gambar"} · {formatFileSize(file.size)}
-                      </p>
-                      <input
-                        aria-label={`Catatan untuk ${file.name}`}
-                        className="mt-1.5 w-full rounded-lg border border-cocoa/20 bg-ivory px-2.5 py-1 text-xs text-espresso placeholder:text-muted/60 focus:border-cocoa focus:outline-none"
-                        onChange={(e) => onUpdateAttachmentNote(file.id, e.target.value)}
-                        placeholder="Catatan bagian yang ditiru (misal: model kerah atau lengan)"
-                        type="text"
-                        value={file.note ?? ""}
-                      />
+
+                      <label
+                        className={`mt-2 flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed px-5 py-6 text-center transition-colors ${
+                          isDragging
+                            ? "border-espresso bg-cream/80"
+                            : "border-cocoa/35 bg-cream/25 hover:border-cocoa hover:bg-cream/60"
+                        }`}
+                        htmlFor="booking-reference-upload"
+                        onDragLeave={() => setIsDragging(false)}
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          setIsDragging(true);
+                        }}
+                        onDrop={handleDrop}
+                      >
+                        <UploadIcon className="h-5 w-5 text-cocoa" />
+                        <span className="text-sm font-medium text-espresso">
+                          Klik untuk memilih atau seret file ke area ini
+                        </span>
+                        <span className="text-xs text-muted">
+                          JPG, PNG, WEBP, atau PDF.
+                        </span>
+                        <input
+                          accept="image/jpeg,image/png,image/webp,application/pdf"
+                          className="sr-only"
+                          id="booking-reference-upload"
+                          multiple
+                          onChange={handleFileChange}
+                          type="file"
+                        />
+                      </label>
+
+                      {errors.attachments ? (
+                        <p className="mt-2 text-xs font-medium text-espresso" role="alert">
+                          {errors.attachments}
+                        </p>
+                      ) : null}
+                      {uploadError ? (
+                        <p className="mt-2 text-xs font-medium text-espresso" role="alert">
+                          {uploadError}
+                        </p>
+                      ) : null}
+
+                      {draft.attachments.length > 0 ? (
+                        <ul className="mt-3 flex flex-col gap-2.5">
+                          {draft.attachments.map((file) => (
+                            <li
+                              className="flex flex-col gap-2.5 rounded-xl border border-cocoa/15 bg-cream/35 p-3 sm:flex-row sm:items-center"
+                              key={file.id}
+                            >
+                              <div className="flex items-center gap-3 sm:min-w-0 sm:flex-1">
+                                {file.kind === "image" && (file.url || file.previewDataUrl) ? (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img
+                                    alt={`Pratinjau ${file.name}`}
+                                    className="h-14 w-14 shrink-0 rounded-lg border border-cocoa/15 object-cover"
+                                    src={file.url ?? file.previewDataUrl}
+                                  />
+                                ) : (
+                                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg border border-cocoa/15 bg-cream text-cocoa">
+                                    <FileTextIcon className="h-5 w-5" />
+                                  </div>
+                                )}
+                                <div className="min-w-0 flex-1">
+                                  <p className="truncate text-xs font-semibold text-espresso">
+                                    {file.name}
+                                  </p>
+                                  <p className="text-[0.625rem] uppercase tracking-[0.1em] text-muted">
+                                    {file.kind === "pdf" ? "PDF" : "Gambar"} ·{" "}
+                                    {formatFileSize(file.size)}
+                                  </p>
+                                  <input
+                                    aria-label={`Catatan untuk ${file.name}`}
+                                    className="mt-1 w-full rounded-lg border border-cocoa/20 bg-ivory px-2.5 py-1 text-xs text-espresso placeholder:text-muted/60 focus:border-cocoa focus:outline-none"
+                                    onChange={(e) => onUpdateAttachmentNote(file.id, e.target.value)}
+                                    placeholder="Catatan detail yang ditiru"
+                                    type="text"
+                                    value={file.note ?? ""}
+                                  />
+                                </div>
+                              </div>
+                              <button
+                                aria-label={`Hapus lampiran ${file.name}`}
+                                className="inline-flex cursor-pointer items-center justify-center gap-1 self-end rounded-full border border-cocoa/20 px-2.5 py-1 text-[0.6875rem] text-muted hover:border-espresso hover:text-espresso sm:self-center"
+                                onClick={() => onRemoveAttachment(file.id)}
+                                type="button"
+                              >
+                                <TrashIcon className="h-3 w-3" />
+                                Hapus
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
                     </div>
                   </div>
-                  <button
-                    aria-label={`Hapus lampiran ${file.name}`}
-                    className="inline-flex items-center justify-center gap-1.5 self-end rounded-full border border-cocoa/20 px-3 py-1.5 text-xs text-muted transition-colors hover:border-espresso hover:text-espresso sm:self-center"
-                    onClick={() => onRemoveAttachment(file.id)}
-                    type="button"
+                ) : (
+                  <div className="flex flex-col gap-3">
+                    {errors.design ? (
+                      <p
+                        className="rounded-xl border border-rose/60 bg-ivory px-3.5 py-2 text-xs text-espresso"
+                        role="alert"
+                      >
+                        {errors.design}
+                      </p>
+                    ) : null}
+
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      {filteredReferences.map((design) => {
+                        const isSelected = draft.selectedCelmiraDesignId === design.id;
+                        const designSpecs = {
+                          ...createInitialSpecifications(),
+                          ...design.defaults,
+                          fabric: "Polos",
+                          colorName: "Putih",
+                          colorHex: "#ffffff",
+                          selectedColors: [{ name: "Putih", hex: "#ffffff" }],
+                          motif: "Polos",
+                          buttonStyle: "",
+                          zipperStyle: "",
+                          laceDetail: "Tanpa renda tambahan",
+                          embroideryDetail: "Tanpa bordir tambahan",
+                          notes: design.title,
+                        };
+                        return (
+                          <button
+                            aria-pressed={isSelected}
+                            className={`flex cursor-pointer flex-col overflow-hidden rounded-2xl border text-left transition-all ${
+                              isSelected
+                                ? "border-espresso bg-ivory ring-1 ring-espresso"
+                                : "border-cocoa/15 bg-ivory/85 hover:border-cocoa/45"
+                            }`}
+                            key={design.id}
+                            onClick={() => onSelectCelmiraDesign(design)}
+                            type="button"
+                          >
+                            <div className="aspect-[4/3] w-full bg-cream/65 p-2.5">
+                              <GarmentMannequinSvg
+                                categoryId={design.categoryId}
+                                specifications={designSpecs}
+                              />
+                            </div>
+
+                            <div className="flex flex-1 flex-col justify-between gap-2 p-3.5">
+                              <div className="flex items-start justify-between gap-2">
+                                <h3 className="font-[family-name:var(--font-display)] text-base text-espresso">
+                                  {design.title}
+                                </h3>
+                                {isSelected ? (
+                                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-espresso px-2 py-0.5 text-[0.5625rem] uppercase tracking-[0.12em] text-ivory">
+                                    <CheckIcon className="h-3 w-3" />
+                                    Dipilih
+                                  </span>
+                                ) : null}
+                              </div>
+                              <p className="text-xs leading-relaxed text-muted">
+                                {design.description}
+                              </p>
+                              <div className="flex flex-wrap gap-1 pt-1">
+                                <span className="rounded-full bg-cream px-2 py-0.5 text-[0.625rem] text-cocoa">
+                                  {design.defaults.sleeveStyle}
+                                </span>
+                                <span className="rounded-full bg-cream px-2 py-0.5 text-[0.625rem] text-cocoa">
+                                  {design.defaults.collarStyle}
+                                </span>
+                              </div>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+              ) : null}
+            </section>
+
+            {/* Ringkasan (Catatan Pesanan) */}
+            <section
+              aria-labelledby="step1-temp-summary"
+              className="overflow-hidden rounded-[1.25rem] border border-cocoa/25 bg-[#fffdf9] shadow-xs"
+            >
+              <div className="flex items-center justify-between gap-2 border-b border-cocoa/12 bg-cream/55 px-5 py-3">
+                <div>
+                  <p className="text-[0.5625rem] font-semibold uppercase tracking-[0.2em] text-cocoa">
+                    Catatan Pesanan
+                  </p>
+                  <h3
+                    className="font-[family-name:var(--font-display)] text-base text-espresso"
+                    id="step1-temp-summary"
                   >
-                    <TrashIcon className="h-3.5 w-3.5" />
-                    Hapus
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : null}
+                    Ringkasan
+                  </h3>
+                </div>
+                <span className="rounded-full border border-cocoa/20 bg-ivory px-2.5 py-0.5 text-[0.625rem] font-medium text-cocoa">
+                  Tahap 1
+                </span>
+              </div>
+
+              <dl className="divide-y divide-cocoa/10 px-5 text-sm">
+                {selectedCategory ? (
+                  <div className="flex items-baseline justify-between gap-4 py-3">
+                    <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-cocoa">
+                      Kategori
+                    </dt>
+                    <dd className="text-right font-medium text-espresso">
+                      {selectedCategory.name}
+                    </dd>
+                  </div>
+                ) : null}
+                {draft.designSource ? (
+                  <div className="flex flex-col gap-1.5 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+                    <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-cocoa">
+                      Desain
+                    </dt>
+                    <dd className="text-left sm:text-right">
+                      <p className="text-xs text-muted">{summarySourceLabel}</p>
+                      {summaryDesignLabel ? (
+                        <p className="mt-0.5 font-medium text-espresso">{summaryDesignLabel}</p>
+                      ) : null}
+                    </dd>
+                  </div>
+                ) : null}
+              </dl>
+            </section>
+
+            {footerNavigation}
+          </div>
         </div>
-      </section>
+      )}
     </div>
   );
 }

@@ -1,20 +1,36 @@
 # Progress Log — Celmira Tailor
 
 - **Branch aktif:** `feat/project-foundation`
-- **Checkpoint terakhir di GitHub:** `d9fbde3` (`feat: add Celmira Tailor foundation and homepage`)
+- **Tahap terakhir selesai:** Stage 6D & 6E — Modul Admin Lanjutan, Integrasi Penuh, Keamanan Rate Limiting, Ekspor/Print Invoice, SEO Teknis, & Pembersihan Kode
 
 ## Status Modul
 | Modul | Route | Status | Catatan |
 | --- | --- | --- | --- |
-| Fondasi Visual & Homepage | `/` | Selesai | 9 section, header, footer, mobile nav, floating chat |
-| Customer Booking Flow | `/orders` | Sedang dikerjakan | Multi-step booking, validasi, multi-upload referensi, integrasi data lokal |
-| Katalog Jahit | `/catalog` | Placeholder | Menunggu filter 8 kategori & koneksi ke `/orders` |
-| Design Studio | `/design-studio` | Placeholder | Pratinjau interaktif tersedia di homepage; halaman studio penuh menyusul |
-| Measurement Studio | `/measurement-studio` | Placeholder | Mannequin SVG 2D, slider, template ukuran menyusul |
-| Lacak & Daftar Pesanan | `/track` | Placeholder | Menunggu modul order tracking & invoice/DP |
-| Chat Pelanggan | `/chat` | Placeholder | Floating panel aktif; ruang chat penuh + balasan admin menyusul |
-| Admin Dashboard | `/admin` | Kerangka | Menunggu modul manajemen pesanan, penawaran, & verifikasi DP |
-| Backend & PostgreSQL | `/api/*` | Belum terintegrasi | Masih menggunakan penyimpanan browser lokal sementara |
+| Fondasi Visual & Homepage | `/` | Selesai (sinkron Stage 6B) | 9 section, header, footer, mobile nav, floating chat, copy alur & informasi tersinkronisasi |
+| Halaman Informasi | `/tentang-kami`, `/kontak`, `/cara-pemesanan`, `/layanan`, `/kebijakan-privasi`, `/syarat-ketentuan` | Selesai (Tahap 6B) | Konten faktual sesuai identitas resmi Celmira Boutique & aturan sistem aktif tanpa data fiktif; `/kontak` membaca `officialWhatsappNumber` dari D1 bila tersedia |
+| Customer Booking Flow | `/orders` | Selesai (Tahap 6B, backend D1 + R2) | Multi-step booking, memuat desain & profil ukuran dari D1, menyalin lampiran Design Studio ke `order_files` R2 privat, mengunci snapshot ukuran saat pesanan dibuat |
+| Katalog Jahit | `/catalog` | Selesai | Filter 8 kategori & koneksi langsung ke `/design-studio` dan `/orders` |
+| Design Studio | `/design-studio` | Selesai (Pure Guest + auto-sync D1/R2) | Pratinjau siluet interaktif, penyimpanan otomatis (debounce + status Menyimpan/Tersimpan/Gagal + retry) ke D1 (`design_configs`), upload referensi biner ke R2 (`studio_files`), migrasi `localStorage` idempotent, pemulihan lintas perangkat tanpa login (tautan privat 1× pakai 15 menit / verifikasi 2FA `/track`), terhubung ke `/orders` & `/admin` |
+| Measurement Studio | `/measurement-studio` | Selesai (Pure Guest + auto-sync D1) | Mannequin SVG 2D adaptif 5 template tersinkron dari D1 (`/api/studio/templates`), slider/angka/+/-, validasi cm, penyimpanan otomatis multi-profil ke D1 (`measurement_profiles`), migrasi `localStorage` idempotent, pemulihan lintas perangkat tanpa login, snapshot pesanan lama terkunci |
+| Lacak & Daftar Pesanan | `/track` | Selesai (Tahap 6B, backend D1 + R2) | Verifikasi akses 2 faktor server-side (`celmira_track_session`), timeline 10 tahap produksi, persetujuan penawaran, Invoice DP 50% & Pelunasan (ongkir terpisah), upload bukti biner ke R2 privat, tampilan snapshot ukuran & lampiran desain terkunci |
+| Chat Pelanggan | `/chat` | Selesai (Tahap 5B-2, backend) | Backend Cloudflare Workers + D1 + R2 + Durable Objects WebSocket real-time (+ fallback polling), sesi cookie `HttpOnly`, upload gambar biner ke R2, deduplikasi `clientMessageId`, & migrasi `localStorage` aman |
+| Admin Dashboard | `/admin` | Selesai (Tahap 6D, 5 tab full backend) | Autentikasi server-side PBKDF2 (`HttpOnly` cookie), 5 tab terintegrasi: `Pesanan & Invoice`, `Chat Pelanggan` real-time, `Jadwal & Kapasitas` produksi (beban mingguan, kuota, tanggal libur, antrean), `Pelanggan` (direktori terintegrasi + catatan internal D1), & `Template & Kategori` (editor 5 template ukuran & 8 kategori tersinkron ke Measurement Studio) |
+| Backend & Storage | `/api/*` | Aktif penuh untuk Chat, Auth Admin, Orders, Tracking, QRIS, Studio, Template, Jadwal Produksi, & Pelanggan | Cloudflare D1 (`migrations/0001`–`0007`), R2 private files (`/api/chat/attachments/[id]`, `/api/orders/files/[fileId]`, `/api/studio/files/[fileId]`), Durable Object `ChatRealtimeHub` (`/api/chat/ws`) |
 
 ## Riwayat Checkpoint
 - `d9fbde3` — Fondasi proyek vinext/Tailwind v4, design system, layout, dan homepage responsif.
+- `06f3093` — Implementasi Customer Booking Flow multi-step (`/orders`).
+- `a420b17` — Implementasi Design Studio (`/design-studio`) & Katalog Jahit (`/catalog`).
+- `cb0bdbf` — Implementasi Measurement Studio (`/measurement-studio`) dengan mannequin SVG 2D, 5 template kategori, validasi cm, dan integrasi booking flow.
+- `59fa7df` — Implementasi Order Tracking (`/track`), sistem Invoice DP 50% & Pelunasan (ongkir terpisah), aturan verifikasi manual & proteksi tenggat 24 jam, serta panel pengelolaan pesanan Admin (`/admin`).
+- `dffa793` — Implementasi Tahap 5A: Customer Chat (`/chat`), Floating Chat interaktif, upload gambar referensi, konteks lintas halaman & proteksi privasi order context.
+- `f3f4e03` — Implementasi Stage 5B-1: Admin Chat Inbox (`/admin` tab `Chat Pelanggan`), balasan admin + gambar referensi, sinkronisasi status `Terkirim` ↔ `Terbaca`.
+- `eaac37b` — Implementasi Stage 5B-2: Backend Chat & Real-Time lintas perangkat (Cloudflare Workers + D1 + R2 private attachments + Durable Object WebSocket Hibernation + fallback polling + autentikasi admin PBKDF2 `HttpOnly` + sesi customer aman).
+- `2ede260` — Implementasi Stage 6A: Backend Orders, Tracking, Penawaran, DP 50%/Pelunasan, QRIS, & 10 Tahap Produksi pada Cloudflare D1 (`migrations/0002_orders_backend.sql`) + R2 private files (`/api/orders/files/[fileId]`) + 10 API endpoints + sinkronisasi real-time `order:updated` via Durable Object.
+- `c7d9f63` — Stage 6B: Sinkronisasi Design Studio & Measurement Studio ke Cloudflare D1 & R2 (`migrations/0003_studio_backend.sql`), snapshot desain & ukuran terkunci pada pesanan & Admin Dashboard, serta 6 Halaman Informasi (`/tentang-kami`, `/kontak`, `/cara-pemesanan`, `/layanan`, `/kebijakan-privasi`, `/syarat-ketentuan`).
+- `c2a6485` — Revisi Stage 6B: Automatic Synchronization (debounce 900ms, status Menyimpan/Tersimpan/Gagal + retry) & migrasi `localStorage` idempotent.
+- *(Pure Guest System — `13a4c36`)* — Menghapus seluruh sistem login/registrasi akun pelanggan (`/api/customer/auth/*`, `customer-auth.ts`, modal login), menghapus seluruh UI/modal pemulihan sesi manual, serta menghilangkan bar indikator status penyimpanan visual dari Design Studio & Measurement Studio agar tampilan lebih bersih, minimalis, dan elegan; memperkuat guest session dengan `expires_at` & `revoked_at` (`migrations/0005_guest_session_and_recovery.sql`); mempertahankan automatic save senyap ke Cloudflare D1 & R2, pemulihan sesi via verifikasi 2FA `/track`, serta autentikasi Admin yang terpisah.
+- `8785492` — Stage 6C (Customer & Admin Data Integration): migrasi non-destruktif `0006_stage6c_customer_order_integration.sql` (`chat_customer_sessions.customer_email`, `orders.design_id`, `orders.measurement_profile_id`), `GET /api/orders` terisolasi per guest session, validasi cross-guest (`403`), serta `GET /api/admin/orders/:orderId/context` & panel riwayat sesi pelanggan di detail pesanan Admin.
+- *(Stage 6D — Modul Admin Lanjutan — Belum di-commit)* — Menambahkan migrasi non-destruktif `0007_stage6d_admin_modules.sql` (`admin_measurement_templates`, `admin_production_capacity`, `admin_customer_notes`), 6 endpoint API (`/api/admin/templates`, `/api/admin/schedule`, `/api/admin/customers`, `/api/admin/customers/[customerKey]`, `/api/studio/templates`, `/api/site/production-schedule`), 3 tab baru di `/admin` (`Jadwal & Kapasitas`, `Pelanggan`, `Template & Kategori`), serta sinkronisasi template ukuran D1 ke Measurement Studio.
+- *(Stage 6E — Production Hardening, Operasional, & Pembersihan — Belum di-commit)* — Menambahkan migrasi `0008_stage6e_rate_limits.sql` & D1 rate limiter pada login admin dan verifikasi 2FA `/track`; menghubungkan jadwal libur & lead time admin ke `/orders` (client + server validation); menyaring pilihan jenis pakaian di Measurement Studio berdasarkan template aktif; menambahkan `Lacak Pesanan` ke Header desktop; menambahkan Cetak/Simpan PDF Invoice (`@media print`), Ringkasan Keuangan + Ekspor CSV aman, & Template Update WhatsApp di Admin; menambahkan `not-found.tsx`, `error.tsx`, `robots.ts`, `sitemap.ts`, `openGraph.images`; membersihkan boilerplate/dead code (`api/hello`, `AutoSyncStatusBar.tsx`) dan melengkapi `README.md`.
+- *(Idempotensi Pengajuan & Akun Baru di Admin)* — Kunci idempotensi `submission_key` kini dicakupkan per akun (`customer_account_id`) melalui indeks unik gabungan `migrations/0010_per_account_submission_key.sql`, validasi format kunci di `POST /api/orders`, penanganan balapan dua pengajuan, serta penanda `duplicate` pada respons replay. Akun OTP yang belum punya pesanan tampil di tab Pelanggan Admin. Mode OTP `local-display` otomatis mati pada build produksi.

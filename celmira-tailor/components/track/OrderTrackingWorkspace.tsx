@@ -1,0 +1,529 @@
+"use client";
+
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { InvoicePaymentPanel } from "@/components/track/InvoicePaymentPanel";
+import { OrderJourneyStepper } from "@/components/track/OrderJourneyStepper";
+import { OrderShippingInfo } from "@/components/track/OrderShippingInfo";
+import { OrderStatusBadge } from "@/components/track/OrderStatusBadge";
+import { OrderHelpLink } from "@/components/track/OrderHelpLink";
+import { OrderSummaryCard } from "@/components/track/OrderSummaryCard";
+import { StatusBadge } from "@/components/track/StatusBadge";
+import { buttonClass } from "@/components/ui/ButtonLink";
+import { StatusMessage } from "@/components/ui/StatusMessage";
+import {
+  ArrowRight,
+  ChatIcon,
+  SearchIcon,
+  LockIcon,
+  ShieldIcon,
+} from "@/components/ui/icons";
+import { buildChatHref } from "@/lib/chat";
+import { startChatRealtime } from "@/lib/chat-realtime";
+import { getMeasurementTemplateById } from "@/lib/measurement-studio";
+import { getOrderJourney } from "@/lib/order-journey";
+import {
+  getCustomerPrimaryAction,
+  scrollToOrderPanel,
+} from "@/lib/order-status-presentation";
+import {
+  createDefaultAdminPaymentConfig,
+  formatDateOnlyId,
+  formatDateTimeId,
+  getPaymentSummaryBadge,
+  maskOrderContact,
+} from "@/lib/order-tracking";
+import {
+  fetchCustomerAccountApi,
+  fetchCustomerOrdersApi,
+  fetchTrackedOrderApi,
+  respondToQuoteApi,
+  uploadPaymentProofApi,
+  verifyTrackingOrderApi,
+} from "@/lib/orders-client";
+import {
+  clearOrderVerifiedInSession,
+  loadSubmittedOrders,
+  markOrderVerifiedInSession,
+  updateSubmittedOrder,
+} from "@/lib/storage/tailor-store";
+import type {
+  AdminPaymentConfig,
+  PaymentStage,
+  SubmittedOrder,
+} from "@/lib/types/tailor";
+
+export function OrderTrackingWorkspace() {
+  const searchParams = useSearchParams();
+
+  // Daftar singkat pesanan yang pernah dibuat di perangkat ini (hanya untuk membantu mengisi kode)
+  const [recentOrders, setRecentOrders] = useState<SubmittedOrder[]>([]);
+  const [activeOrder, setActiveOrder] = useState<SubmittedOrder | null>(null);
+  const [paymentConfig, setPaymentConfig] = useState<AdminPaymentConfig>(
+    createDefaultAdminPaymentConfig
+  );
+  const [hydrated, setHydrated] = useState(false);
+  const [isMoreActionsOpen, setIsMoreActionsOpen] = useState(false);
+  const [accountPhone, setAccountPhone] = useState<string | null>(null);
+
+  const [orderCodeInput, setOrderCodeInput] = useState("");
+  const [verifierInput, setVerifierInput] = useState("");
+  const [lookupError, setLookupError] = useState<string | null>(null);
+  const [isLookingUp, setIsLookingUp] = useState(false);
+  const [isBusy, setIsBusy] = useState(false);
+
+  const [actionFeedback, setActionFeedback] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const loadMergedSessionOrders = useCallback(async () => {
+    const localOrders = loadSubmittedOrders();
+    try {
+      const serverRes = await fetchCustomerOrdersApi();
+      const byCode = new Map<string, SubmittedOrder>();
+      for (const item of serverRes.orders) {
+        byCode.set(item.orderCode.toUpperCase(), item);
+      }
+      for (const item of localOrders) {
+        const key = item.orderCode.toUpperCase();
+        if (!byCode.has(key)) byCode.set(key, item);
+      }
+      const merged = Array.from(byCode.values()).sort((a, b) =>
+        b.updatedAt.localeCompare(a.updatedAt)
+      );
+      setRecentOrders(merged);
+    } catch {
+      setRecentOrders(localOrders);
+    }
+  }, []);
+
+  const refreshActiveOrder = useCallback(async (orderCode: string) => {
+    try {
+      const data = await fetchTrackedOrderApi(orderCode);
+      setActiveOrder(data.order);
+      setPaymentConfig(data.paymentConfig);
+      updateSubmittedOrder(data.order);
+      await loadMergedSessionOrders();
+    } catch {
+      // Abaikan error sementara saat polling/reconnect
+    }
+  }, [loadMergedSessionOrders]);
+
+  useEffect(() => {
+    let active = true;
+
+    void (async () => {
+      await loadMergedSessionOrders().catch(() => undefined);
+      if (!active) return;
+      setHydrated(true);
+
+      const urlCode =
+        searchParams.get("code") ??
+        (typeof window !== "undefined"
+          ? new URLSearchParams(window.location.search).get("code")
+          : null);
+
+      if (urlCode) {
+        const cleanCode = urlCode.trim().toUpperCase();
+        setOrderCodeInput(cleanCode);
+        // Pesanan milik akun yang sedang masuk akan langsung terbuka tanpa 2FA.
+        try {
+          const data = await fetchTrackedOrderApi(cleanCode);
+          if (!active) return;
+          setActiveOrder(data.order);
+          setPaymentConfig(data.paymentConfig);
+          markOrderVerifiedInSession(data.order.orderCode);
+          updateSubmittedOrder(data.order);
+          void loadMergedSessionOrders();
+        } catch {
+          // Belum terverifikasi: biarkan form 2FA tampil dengan kode terisi
+        }
+        return;
+      }
+
+      // Tanpa kode pesanan: pemilik sesi akun langsung melihat pesanan terbaru
+      // milik akunnya karena GET /api/track/[orderCode] mengizinkan akses akun.
+      try {
+        const me = await fetchCustomerAccountApi();
+        if (!active || !me.authenticated || !me.account) return;
+        setAccountPhone(me.account.phone);
+        const res = await fetchCustomerOrdersApi();
+        if (!active) return;
+        const latest = res.orders[0];
+        if (!latest) return;
+        const data = await fetchTrackedOrderApi(latest.orderCode);
+        if (!active) return;
+        setActiveOrder(data.order);
+        setPaymentConfig(data.paymentConfig);
+        markOrderVerifiedInSession(data.order.orderCode);
+        updateSubmittedOrder(data.order);
+      } catch {
+        // Akun tanpa pesanan atau pesanan lama tanpa customer_account_id.
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [searchParams, loadMergedSessionOrders]);
+
+  // Sinkronisasi real-time saat admin mengirim penawaran, memverifikasi DP, atau memperbarui tahap produksi
+  useEffect(() => {
+    if (!activeOrder) return;
+    const targetCode = activeOrder.orderCode;
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void refreshActiveOrder(targetCode);
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+    const stopRealtime = startChatRealtime({
+      role: "customer",
+      enabled: true,
+      onEvent: (event) => {
+        if (
+          event.type === "order:updated" &&
+          (!event.orderCode || event.orderCode.toUpperCase() === targetCode.toUpperCase())
+        ) {
+          void refreshActiveOrder(targetCode);
+        }
+      },
+      onSyncNeeded: () => refreshActiveOrder(targetCode),
+    });
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibility);
+      stopRealtime();
+    };
+  }, [activeOrder?.orderCode, refreshActiveOrder]);
+
+  const handleVerifyLookup = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setLookupError(null);
+    setActionFeedback(null);
+    setActionError(null);
+    setIsLookingUp(true);
+
+    try {
+      const data = await verifyTrackingOrderApi(orderCodeInput, verifierInput);
+      setActiveOrder(data.order);
+      setPaymentConfig(data.paymentConfig);
+      markOrderVerifiedInSession(data.order.orderCode);
+      updateSubmittedOrder(data.order);
+      await loadMergedSessionOrders();
+    } catch (err) {
+      setLookupError(
+        err instanceof Error
+          ? err.message
+          : "Kombinasi nomor pesanan dan identitas verifikasi tidak cocok."
+      );
+      setActiveOrder(null);
+    } finally {
+      setIsLookingUp(false);
+    }
+  };
+
+  const handleRespondQuote = async (decision: "approve" | "reject", rejectionReason?: string) => {
+    if (!activeOrder) return;
+    setActionFeedback(null);
+    setActionError(null);
+    setIsBusy(true);
+
+    try {
+      const { order: saved } = await respondToQuoteApi(
+        activeOrder.orderCode,
+        decision,
+        rejectionReason
+      );
+      setActiveOrder(saved);
+      updateSubmittedOrder(saved);
+      await loadMergedSessionOrders();
+      setActionFeedback(
+        decision === "approve"
+          ? `Penawaran disetujui. Invoice DP ${saved.invoice.dpInvoiceNumber ?? ""} telah diterbitkan dengan batas waktu ${paymentConfig.dpWindowHours} jam.`
+          : "Penawaran telah ditolak dan tercatat pada riwayat pesanan."
+      );
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Gagal memproses keputusan penawaran."
+      );
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleUploadProof = async (payload: {
+    stage: PaymentStage;
+    file: File;
+    customerNote?: string;
+  }): Promise<boolean> => {
+    if (!activeOrder) return false;
+    setActionFeedback(null);
+    setActionError(null);
+    setIsBusy(true);
+
+    try {
+      const { order: saved } = await uploadPaymentProofApi(activeOrder.orderCode, payload);
+      setActiveOrder(saved);
+      updateSubmittedOrder(saved);
+      await loadMergedSessionOrders();
+      setActionFeedback(
+        payload.stage === "dp"
+          ? "Bukti pembayaran DP berhasil diunggah ke server dan sedang menunggu verifikasi manual oleh admin."
+          : "Bukti pelunasan berhasil diunggah ke server dan sedang menunggu verifikasi manual oleh admin."
+      );
+      return true;
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Gagal mengunggah bukti pembayaran."
+      );
+      return false;
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleLockOrder = () => {
+    clearOrderVerifiedInSession(activeOrder?.orderCode);
+    setActiveOrder(null);
+    setVerifierInput("");
+    setActionFeedback(null);
+    setActionError(null);
+  };
+
+  return (
+    <div className="shell py-12 sm:py-16 lg:py-20">
+      {/* Header halaman */}
+      <div className="max-w-3xl">
+        <p className="eyebrow">Lacak Pesanan & Invoice</p>
+        <h1 className="mt-4 text-balance text-[2.2rem] leading-[1.1] text-espresso sm:text-[3rem]">
+          Pantau pesanan dan tagihan Anda.
+        </h1>
+      </div>
+
+      {accountPhone ? (
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-800/20 bg-emerald-50/70 px-4 py-3 text-xs text-emerald-900">
+          <p className="leading-relaxed">
+            Anda masuk sebagai <strong>{accountPhone}</strong>. Pesanan milik akun ini terbuka
+            tanpa verifikasi ulang; pengunjung tanpa sesi akun tetap wajib 2FA.
+          </p>
+          <Link className="font-medium underline underline-offset-4" href="/akun">
+            Kelola Akun &amp; Semua Pesanan
+          </Link>
+        </div>
+      ) : null}
+
+      {/* Daftar pesanan tersimpan pada perangkat ini */}
+      <div className="mt-10 grid gap-6 lg:grid-cols-12">
+        <aside className="rounded-[1.75rem] border border-cocoa/14 bg-ivory p-6 sm:p-7 lg:col-span-12">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-[family-name:var(--font-display)] text-lg text-espresso">
+              Pesanan di Perangkat Ini
+            </h2>
+            <span className="rounded-full border border-cocoa/18 bg-cream px-2.5 py-0.5 text-[0.625rem] font-medium uppercase tracking-[0.14em] text-cocoa">
+              {hydrated ? `${recentOrders.length} pesanan` : "Memuat..."}
+            </span>
+          </div>
+
+          {!hydrated ? (
+            <p className="mt-4 text-xs text-muted">Memuat riwayat kode pesanan...</p>
+          ) : recentOrders.length === 0 ? (
+            <div className="mt-4 space-y-4">
+              <p className="text-xs leading-relaxed text-muted">
+                Belum ada riwayat pesanan di perangkat ini. Anda tetap dapat melacak pesanan yang
+                dibuat di perangkat lain dengan memasukkan Nomor Pesanan dan WhatsApp/Kode Akses
+                pada formulir di samping.
+              </p>
+              <Link className={buttonClass("outline")} href="/orders">
+                Buat Pesanan Custom
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
+          ) : (
+            <div className="mt-4 space-y-2.5">
+              <p className="text-[0.6875rem] leading-relaxed text-muted">
+                Klik kode pesanan untuk mengisi kolom nomor pesanan. Anda tetap wajib memasukkan
+                WhatsApp terdaftar atau Kode Akses Tracking untuk membuka detailnya.
+              </p>
+              <ul className="max-h-56 space-y-2 overflow-y-auto pr-1">
+                {recentOrders.map((item) => {
+                  const journey = getOrderJourney(item);
+                  const isSelectedCode =
+                    orderCodeInput.trim().toUpperCase() === item.orderCode.toUpperCase();
+                  return (
+                    <li key={item.id}>
+                      <button
+                        className={`flex w-full items-center justify-between gap-3 rounded-2xl border px-3.5 py-3 text-left transition-colors ${
+                          isSelectedCode
+                            ? "border-espresso/45 bg-cream/85"
+                            : "border-cocoa/12 bg-cream/35 hover:border-cocoa/35 hover:bg-cream/65"
+                        }`}
+                        onClick={() => {
+                          setOrderCodeInput(item.orderCode);
+                          setLookupError(null);
+                          setActionFeedback(null);
+                          setActionError(null);
+                          void refreshActiveOrder(item.orderCode);
+                        }}
+                        type="button"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate font-mono text-xs font-semibold text-espresso">
+                            {item.orderCode}
+                          </p>
+                          <p className="mt-0.5 truncate text-[0.6875rem] text-muted">
+                            {item.categoryName} · WA {maskOrderContact(item.customer.whatsapp)}
+                          </p>
+                        </div>
+                        <StatusBadge
+                          className="shrink-0"
+                          label={journey.subStatus || journey.stageLabel}
+                          tone={journey.tone}
+                        />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+        </aside>
+      </div>
+
+      {/* Loading Skeleton */}
+      {!hydrated && !activeOrder ? (
+        <div
+          aria-label="Memuat status pesanan"
+          className="mt-8 space-y-4 rounded-[1.75rem] border border-cocoa/12 bg-ivory p-5 shadow-sm"
+        >
+          <div className="h-5 w-40 animate-pulse rounded-full bg-cream" />
+          <div className="h-7 w-64 animate-pulse rounded-full bg-cream" />
+          <div className="grid grid-cols-6 gap-2 pt-2">
+            {Array.from({ length: 6 }).map((_, idx) => (
+              <div className="h-9 w-9 animate-pulse rounded-full bg-cream" key={idx} />
+            ))}
+          </div>
+          <div className="h-16 w-full animate-pulse rounded-2xl bg-cream" />
+        </div>
+      ) : null}
+
+      {/* Konten Tracking Terverifikasi */}
+      {activeOrder ? (
+        <div className="mt-8 space-y-4 pb-28 lg:pb-0" id="order-tracking-content">
+          {/* 1. Header status (permukaan) + Stepper 6 langkah ringkas */}
+          <section className="rounded-[1.75rem] border border-cocoa/15 bg-ivory p-5 shadow-sm">
+            <OrderStatusBadge
+              dpDueAt={activeOrder.invoice.dpDueAt}
+              orderCode={activeOrder.orderCode}
+              status={activeOrder.status}
+            />
+            <OrderJourneyStepper order={activeOrder} />
+          </section>
+
+          {/* 2. Kartu gabungan Pesanan Kamu + link bantuan */}
+          <OrderSummaryCard order={activeOrder} />
+          <OrderHelpLink
+            categoryId={activeOrder.categoryId}
+            orderCode={activeOrder.orderCode}
+          />
+
+          {/* 3. Aksi utama (sticky di mobile) hanya jika ada aksi nyata */}
+          {(() => {
+            const primaryAction = getCustomerPrimaryAction(activeOrder);
+            if (!primaryAction) return null;
+
+            return (
+              <div
+                className="fixed inset-x-0 bottom-0 z-30 border-t border-cocoa/15 bg-ivory/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur-sm lg:static lg:rounded-2xl lg:border lg:bg-ivory lg:px-5 lg:py-3.5"
+                data-order-action-bar={primaryAction.targetId}
+              >
+                <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 pr-20 lg:pr-0">
+                  <button
+                    aria-controls={primaryAction.targetId}
+                    className={`${buttonClass("solid")} min-h-[44px] flex-1 justify-center lg:flex-none`}
+                    data-order-primary-action={primaryAction.label}
+                    data-target-id={primaryAction.targetId}
+                    onClick={() => {
+                      const scrolled = scrollToOrderPanel(primaryAction.targetId);
+                      if (!scrolled) {
+                        document
+                          .getElementById("order-tracking-content")
+                          ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                      }
+                    }}
+                    type="button"
+                  >
+                    {primaryAction.label}
+                  </button>
+
+                  <div className="relative">
+                    <button
+                      aria-expanded={isMoreActionsOpen}
+                      aria-haspopup="menu"
+                      aria-label="Aksi lainnya"
+                      className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-cocoa/20 bg-cream/60 text-base font-bold text-espresso transition-colors hover:border-espresso"
+                      onClick={() => setIsMoreActionsOpen((prev) => !prev)}
+                      type="button"
+                    >
+                      ⋮
+                    </button>
+                    {isMoreActionsOpen ? (
+                      <div
+                        className="absolute bottom-13 right-0 z-40 w-48 rounded-2xl border border-cocoa/15 bg-ivory p-1.5 shadow-lg"
+                        role="menu"
+                      >
+                        <Link
+                          className="flex min-h-[40px] items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-espresso hover:bg-cream"
+                          href={buildChatHref({
+                            source: "track",
+                            orderCode: activeOrder.orderCode,
+                            category: activeOrder.categoryId,
+                          })}
+                          onClick={() => setIsMoreActionsOpen(false)}
+                          role="menuitem"
+                        >
+                          <ChatIcon className="h-3.5 w-3.5" />
+                          Chat Admin
+                        </Link>
+                        <button
+                          className="flex min-h-[40px] w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-medium text-espresso hover:bg-cream"
+                          onClick={() => {
+                            setIsMoreActionsOpen(false);
+                            handleLockOrder();
+                          }}
+                          role="menuitem"
+                          type="button"
+                        >
+                          <ArrowRight className="h-3.5 w-3.5" />
+                          Ganti Pesanan
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* Invoice & Pembayaran + Informasi Pengiriman */}
+          <div className="grid gap-7 xl:grid-cols-12">
+            <div className="space-y-7 xl:col-span-7">
+              <InvoicePaymentPanel
+                errorMessage={actionError}
+                feedbackMessage={actionFeedback}
+                isBusy={isBusy}
+                onRespondQuote={handleRespondQuote}
+                onUploadProof={handleUploadProof}
+                order={activeOrder}
+                paymentConfig={paymentConfig}
+              />
+            </div>
+
+            <div className="space-y-7 xl:col-span-5">
+              <OrderShippingInfo order={activeOrder} />
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}

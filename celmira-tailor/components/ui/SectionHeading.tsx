@@ -4,6 +4,7 @@ type SectionHeadingProps = {
   eyebrow: string;
   title: ReactNode;
   description?: ReactNode;
+  descriptionClassName?: string;
   align?: "start" | "center";
   className?: string;
   as?: "h2" | "h3";
@@ -13,6 +14,7 @@ export function SectionHeading({
   eyebrow,
   title,
   description,
+  descriptionClassName = "max-w-xl text-pretty",
   align = "start",
   className = "",
   as: Heading = "h2",
@@ -28,7 +30,7 @@ export function SectionHeading({
       </Heading>
       {description ? (
         <p
-          className={`max-w-xl text-pretty text-[0.975rem] leading-[1.85] text-muted ${descriptionAlignment}`.trim()}
+          className={`text-[0.975rem] leading-[1.85] text-muted ${descriptionClassName} ${descriptionAlignment}`.trim()}
         >
           {description}
         </p>
