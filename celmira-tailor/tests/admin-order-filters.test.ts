@@ -77,14 +77,14 @@ describe("admin-order-filters", () => {
       expected: "production",
     },
     {
-      name: "siap diambil atau dikirim -> Produksi",
+      name: "siap diambil atau dikirim (tahap 8) -> Pengiriman",
       order: makeOrder("siap_diambil_atau_dikirim"),
-      expected: "production",
+      expected: "delivery",
     },
     {
-      name: "dalam pengiriman -> Produksi",
+      name: "dalam pengiriman (tahap 9) -> Pengiriman",
       order: makeOrder("dalam_pengiriman"),
-      expected: "production",
+      expected: "delivery",
     },
     {
       name: "produksi selesai, menunggu pelunasan -> Tinjauan",
@@ -154,7 +154,16 @@ describe("admin-order-filters", () => {
     assert.equal(getAdminOrderFilterCategory(makeOrder("dalam_produksi")), "production");
     assert.equal(getAdminOrderFilterCategory(makeOrder("selesai_jahit_menunggu_pelunasan")), "attention");
     assert.equal(getAdminOrderFilterCategory(makeOrder("menunggu_verifikasi_pelunasan")), "attention");
+    assert.equal(getAdminOrderFilterCategory(makeOrder("siap_diambil_atau_dikirim")), "delivery");
+    assert.equal(getAdminOrderFilterCategory(makeOrder("dalam_pengiriman")), "delivery");
     assert.equal(getAdminOrderFilterCategory(makeOrder("selesai")), "closed");
     assert.equal(getAdminOrderFilterCategory(makeOrder("dibatalkan")), "closed");
+  });
+
+  it("urutan 7 tab final sesuai spesifikasi", () => {
+    assert.deepEqual(
+      ADMIN_ORDER_FILTER_TABS.map((t) => t.label),
+      ["Semua", "Penawaran", "Verifikasi", "Produksi", "Tinjauan", "Pengiriman", "Riwayat"]
+    );
   });
 });
