@@ -422,6 +422,14 @@ export function OrderTrackingWorkspace() {
                     onClick={() => {
                       const target = document.getElementById(primaryAction.targetId);
                       target?.scrollIntoView({ behavior: "smooth", block: "start" });
+                      if (primaryAction.targetId === "panel-pembayaran") {
+                        const uploadInput =
+                          document.getElementById("proof-upload-dp") ??
+                          document.getElementById("proof-upload-pelunasan");
+                        if (uploadInput instanceof HTMLInputElement && !uploadInput.disabled) {
+                          uploadInput.click();
+                        }
+                      }
                     }}
                     type="button"
                   >
