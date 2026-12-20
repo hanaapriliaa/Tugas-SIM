@@ -135,7 +135,7 @@ export function createDefaultProductionCapacityConfig(
   return {
     weeklyOrderLimit: 12,
     dailyTargetLimit: 3,
-    standardLeadDays: 14,
+    standardLeadDays: 7,
     blockedDates: [],
     categoryLeadDays: { ...DEFAULT_CATEGORY_LEAD_DAYS },
     operationalNote: "",

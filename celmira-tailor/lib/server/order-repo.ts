@@ -967,13 +967,13 @@ export async function getOrInitPaymentConfigInDb(db: D1Database): Promise<AdminP
   if (row) {
     const qrisUrl = row.qris_file_id
       ? `/api/orders/files/${encodeURIComponent(row.qris_file_id)}`
-      : undefined;
+      : "/images/qris-celmira.jpg";
     return {
       qrisFileId: row.qris_file_id ?? undefined,
       qrisImageUrl: qrisUrl,
       qrisImageDataUrl: qrisUrl,
-      qrisFileName: row.qris_file_name ?? undefined,
-      qrisMerchantName: row.qris_merchant_name ?? undefined,
+      qrisFileName: row.qris_file_name ?? "qris-celmira.jpg",
+      qrisMerchantName: row.qris_merchant_name ?? "CELMIRA BOUTIQUE - FAMILY CLOTHING",
       qrisUpdatedAt: row.qris_updated_at ?? undefined,
       paymentInstructions: row.payment_instructions,
       dpWindowHours: row.dp_window_hours,
