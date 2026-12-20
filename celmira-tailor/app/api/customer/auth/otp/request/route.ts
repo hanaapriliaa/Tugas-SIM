@@ -3,6 +3,7 @@ import {
   deliverCustomerOtpCode,
   formatPhoneForDisplay,
   getCustomerAccountByPhone,
+  isLocalOtpDisplayAllowed,
   normalizePhoneNumber,
   requestCustomerOtpCode,
   type OtpChannel,
@@ -33,7 +34,24 @@ export async function POST(request: Request) {
     );
   }
 
-  const channel: OtpChannel = payload.channel === "sms" ? "sms" : "whatsapp";
+  if (payload.channel === "sms") {
+    return Response.json(
+      { error: "Pengiriman OTP melalui SMS belum tersedia. Pilih WhatsApp.", code: "OTP_CHANNEL_UNSUPPORTED" },
+      { status: 400, headers: { "cache-control": "no-store" } }
+    );
+  }
+
+  const channel: OtpChannel = "whatsapp";
+  if (!env.FONNTE_API_TOKEN?.trim() && !isLocalOtpDisplayAllowed()) {
+    return Response.json(
+      {
+        error:
+          "Pengiriman OTP belum dikonfigurasi. Admin perlu mengatur secret FONNTE_API_TOKEN di Cloudflare.",
+        code: "OTP_DELIVERY_NOT_CONFIGURED",
+      },
+      { status: 503, headers: { "cache-control": "no-store" } }
+    );
+  }
 
   const rateKey = await buildRateLimitKey("otp_request", extractClientIp(request), phoneNorm);
   const rateCheck = await checkRateLimit(env.DB, rateKey, OTP_REQUEST_RATE_LIMIT);
@@ -77,7 +95,6 @@ export async function POST(request: Request) {
   const phoneDisplay = formatPhoneForDisplay(phoneNorm);
   const delivery = await deliverCustomerOtpCode(env, {
     phoneNorm,
-    phoneDisplay,
     code: requested.code,
     channel,
   });

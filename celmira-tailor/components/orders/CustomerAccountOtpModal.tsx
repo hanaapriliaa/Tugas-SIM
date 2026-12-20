@@ -40,7 +40,7 @@ export function CustomerAccountOtpModal({
 }: Props) {
   const [phase, setPhase] = useState<"request" | "verify">("request");
   const [phone, setPhone] = useState(initialPhone);
-  const [channel, setChannel] = useState<OtpChannel>("whatsapp");
+  const channel: OtpChannel = "whatsapp";
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -50,7 +50,6 @@ export function CustomerAccountOtpModal({
     if (!open) return;
     setPhase("request");
     setPhone(initialPhone);
-    setChannel("whatsapp");
     setCode("");
     setLoading(false);
     setError(null);
@@ -222,31 +221,9 @@ export function CustomerAccountOtpModal({
               />
             </label>
 
-            <fieldset className="flex flex-col gap-2">
-              <legend className="mb-1 text-xs font-medium text-espresso">Metode Verifikasi</legend>
-              <div className="grid grid-cols-2 gap-2">
-                {(["whatsapp", "sms"] as OtpChannel[]).map((option) => (
-                  <label
-                    className={`flex cursor-pointer items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm transition ${
-                      channel === option
-                        ? "border-espresso bg-espresso text-ivory"
-                        : "border-cocoa/25 bg-white text-espresso hover:border-cocoa/50"
-                    }`}
-                    key={option}
-                  >
-                    <input
-                      checked={channel === option}
-                      className="sr-only"
-                      name="otp-channel"
-                      onChange={() => setChannel(option)}
-                      type="radio"
-                      value={option}
-                    />
-                    {option === "whatsapp" ? "WhatsApp" : "SMS"}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
+            <p className="rounded-xl border border-cocoa/15 bg-cream/50 px-3 py-2.5 text-xs text-muted">
+              Kode verifikasi dikirim melalui WhatsApp menggunakan Fonnte.
+            </p>
 
             {error ? (
               <p className="rounded-xl border border-rose/35 bg-red-50 px-3 py-2 text-xs text-red-900" role="alert">
@@ -335,7 +312,7 @@ export function CustomerAccountOtpModal({
                 }}
                 type="button"
               >
-                Ubah nomor / metode
+                Ubah nomor
               </button>
             </div>
 

@@ -7,8 +7,7 @@ export type ChatWorkerEnv = {
   ADMIN_EMAIL?: string;
   ADMIN_PASSWORD_HASH?: string;
   AUTH_SIGNING_SECRET?: string;
-  OTP_DELIVERY_WEBHOOK_URL?: string;
-  OTP_DELIVERY_WEBHOOK_TOKEN?: string;
+  FONNTE_API_TOKEN?: string;
 };
 
 export function getChatEnv(): ChatWorkerEnv {

@@ -46,7 +46,7 @@ Dilindungi autentikasi server-side PBKDF2 (`HttpOnly` cookie) + rate limiting br
 
 ## Migrasi Database D1 (Produksi)
 
-Jalankan migrasi berurutan `0001` hingga `0008` pada database D1 `celmira-tailor-db`:
+Jalankan migrasi berurutan `0001` hingga `0014` pada database D1 `celmira-tailor-db`:
 - `migrations/0001_chat_backend.sql` — Chat, lampiran, & sesi admin
 - `migrations/0002_orders_backend.sql` — Pesanan, file R2, QRIS, & sesi tracking
 - `migrations/0003_studio_backend.sql` — Design Studio & Measurement Studio
@@ -55,6 +55,12 @@ Jalankan migrasi berurutan `0001` hingga `0008` pada database D1 `celmira-tailor
 - `migrations/0006_stage6c_customer_order_integration.sql` — Relasi guest, desain, ukuran, & pesanan
 - `migrations/0007_stage6d_admin_modules.sql` — Template ukuran, kapasitas produksi, & catatan pelanggan
 - `migrations/0008_stage6e_rate_limits.sql` — Rate limiting autentikasi & verifikasi tracking
+- `migrations/0009_customer_accounts_otp.sql` — Akun pelanggan, sesi, dan tantangan OTP
+- `migrations/0010_per_account_submission_key.sql` — Kunci idempotensi pengajuan per akun
+- `migrations/0011_customer_delivery_profile.sql` — Profil pengiriman akun pelanggan
+- `migrations/0012_customer_order_journey.sql` — Riwayat perjalanan pesanan pelanggan
+- `migrations/0013_site_banners.sql` — Banner situs
+- `migrations/0014_admin_expenses.sql` — Pengeluaran admin
 
 ## Pengujian & Build
 
@@ -70,3 +76,6 @@ npm run deploy     # Deploy ke Cloudflare Workers (pastikan secrets & bindings s
 - **R2 Bucket:** `CHAT_ATTACHMENTS` (`celmira-chat-attachments`)
 - **Durable Object:** `CHAT_HUB` (`ChatRealtimeHub`)
 - **Secrets wajib:** `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH`, `AUTH_SIGNING_SECRET`
+- **OTP WhatsApp (Fonnte):** tambahkan secret `FONNTE_API_TOKEN` pada Worker `celmiratailor` di Cloudflare → **Settings → Variables and Secrets**. Kode mengirim ke `https://api.fonnte.com/send`; tidak perlu mengatur URL webhook. Siapkan token dan perangkat WhatsApp yang aktif di akun Fonnte. Token yang sama dapat diatur lokal sebagai `FONNTE_API_TOKEN` di `.dev.vars`.
+
+Pengiriman OTP saat ini hanya mendukung WhatsApp melalui Fonnte; pilihan SMS akan ditolak dengan pesan yang jelas. Tanpa `FONNTE_API_TOKEN`, mode produksi tidak menampilkan atau mengembalikan kode OTP. Setelah menambahkan atau mengganti secret di Cloudflare, deploy ulang Worker agar pengaturan aktif.

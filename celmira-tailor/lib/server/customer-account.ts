@@ -490,72 +490,90 @@ export function isLocalOtpDisplayAllowed(): boolean {
 }
 
 /**
- * Kirim kode OTP melalui webhook penyedia WhatsApp/SMS yang dikonfigurasi admin.
- * Bila webhook belum diatur DAN build masih pengembangan, kode dikembalikan
+ * Kirim kode OTP melalui Fonnte.
+ * Bila token belum diatur DAN build masih pengembangan, kode dikembalikan
  * sebagai mode lokal (ditampilkan di UI). Di produksi kode tidak pernah
- * dikembalikan, meskipun webhook lupa dikonfigurasi.
+ * dikembalikan, meskipun token provider lupa dikonfigurasi.
  */
 export async function deliverCustomerOtpCode(
-  env: Pick<ChatWorkerEnv, "OTP_DELIVERY_WEBHOOK_URL" | "OTP_DELIVERY_WEBHOOK_TOKEN">,
+  env: Pick<ChatWorkerEnv, "FONNTE_API_TOKEN">,
   params: {
     phoneNorm: string;
-    phoneDisplay: string;
     code: string;
     channel: OtpChannel;
     /** Hanya untuk pengujian; default mengikuti status build. */
     allowLocalDisplay?: boolean;
   }
 ): Promise<OtpDeliveryResult> {
-  const webhookUrl = env.OTP_DELIVERY_WEBHOOK_URL?.trim();
-  if (!webhookUrl) {
+  const apiToken = env.FONNTE_API_TOKEN?.trim();
+  if (!apiToken) {
     const allowLocalDisplay = params.allowLocalDisplay ?? isLocalOtpDisplayAllowed();
     if (!allowLocalDisplay) {
       return {
         delivered: false,
         mode: "provider",
         message:
-          "Pengiriman OTP belum dikonfigurasi pada server produksi. Hubungi admin Celmira.",
+          "Pengiriman OTP belum dikonfigurasi. Admin perlu mengatur secret FONNTE_API_TOKEN di Cloudflare.",
       };
     }
     return {
       delivered: false,
       mode: "local-display",
       message:
-        "Pengiriman WhatsApp/SMS belum dikonfigurasi (OTP_DELIVERY_WEBHOOK_URL). Mode pengembangan lokal: kode ditampilkan di layar.",
+        "Pengiriman WhatsApp belum dikonfigurasi (FONNTE_API_TOKEN). Mode pengembangan lokal: kode ditampilkan di layar.",
       devCode: params.code,
     };
   }
 
+  if (params.channel !== "whatsapp") {
+    return {
+      delivered: false,
+      mode: "provider",
+      message: "Pengiriman OTP melalui SMS belum tersedia. Pilih WhatsApp.",
+    };
+  }
+
   try {
-    const res = await fetch(webhookUrl, {
+    const message = `Kode verifikasi Celmira Anda: ${params.code}. Kode berlaku 5 menit. Jangan bagikan kode ini kepada siapa pun.`;
+    const res = await fetch("https://api.fonnte.com/send", {
       method: "POST",
-      headers: {
-        "content-type": "application/json",
-        ...(env.OTP_DELIVERY_WEBHOOK_TOKEN?.trim()
-          ? { authorization: `Bearer ${env.OTP_DELIVERY_WEBHOOK_TOKEN.trim()}` }
-          : {}),
-      },
-      body: JSON.stringify({
-        phone: params.phoneNorm,
-        phoneDisplay: params.phoneDisplay,
-        channel: params.channel,
-        code: params.code,
-        purpose: "celmira-customer-login",
+      headers: { authorization: apiToken },
+      body: new URLSearchParams({
+        target: params.phoneNorm,
+        message,
+        countryCode: "62",
       }),
+      signal: AbortSignal.timeout(10_000),
     });
-    if (!res.ok) {
+
+    let response: { status?: unknown } | null = null;
+    try {
+      response = (await res.json()) as { status?: unknown };
+    } catch {
+      response = null;
+    }
+
+    if (!res.ok || response?.status !== true) {
+      console.error("Fonnte OTP request was rejected", {
+        httpStatus: res.status,
+        providerAccepted: response?.status === true,
+      });
       return {
         delivered: false,
         mode: "provider",
-        message: `Penyedia OTP menolak permintaan (status ${res.status}). Silakan coba lagi.`,
+        message: "Penyedia OTP menolak permintaan. Periksa token dan perangkat WhatsApp Fonnte.",
       };
     }
+
     return {
       delivered: true,
       mode: "provider",
-      message: `Kode OTP dikirim melalui ${params.channel === "whatsapp" ? "WhatsApp" : "SMS"}.`,
+      message: "Kode OTP dikirim melalui WhatsApp.",
     };
-  } catch {
+  } catch (error) {
+    console.error("Fonnte OTP request failed", {
+      error: error instanceof Error ? error.message : "Unknown fetch error",
+    });
     return {
       delivered: false,
       mode: "provider",
