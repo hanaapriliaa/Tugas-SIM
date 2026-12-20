@@ -933,10 +933,10 @@ export function AdminOrderManagement({
               <div className="mt-5 rounded-2xl border border-cocoa/12 bg-ivory p-5 text-center text-xs leading-relaxed text-muted">
                 <p className="font-medium text-espresso">Belum ada pesanan yang sesuai.</p>
                 <p className="mt-1">
-                  Pesanan yang diajukan melalui halaman Booking Flow akan otomatis muncul di sini.
+                  Pesanan yang diajukan pelanggan melalui halaman Mulai Pesanan akan otomatis muncul di sini.
                 </p>
                 <Link className="link-underline mt-3" href="/orders">
-                  Buka Booking Flow
+                  Buka Halaman Pesanan
                   <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               </div>
@@ -1009,7 +1009,7 @@ export function AdminOrderManagement({
                   Detail Pesanan
                 </p>
                 <h2 className="font-[family-name:var(--font-display)] text-lg text-espresso">
-                  {selectedOrder.id} · {selectedOrder.customer.fullName}
+                  {selectedOrder.orderCode} · {selectedOrder.customer.fullName}
                 </h2>
               </div>
               <button
