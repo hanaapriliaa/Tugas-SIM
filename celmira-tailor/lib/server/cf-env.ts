@@ -7,7 +7,13 @@ export type ChatWorkerEnv = {
   ADMIN_EMAIL?: string;
   ADMIN_PASSWORD_HASH?: string;
   AUTH_SIGNING_SECRET?: string;
-  FONNTE_API_TOKEN?: string;
+  OTP_DELIVERY_WEBHOOK_URL?: string;
+  OTP_DELIVERY_WEBHOOK_TOKEN?: string;
+  FONNTE_TOKEN?: string;
+  TWILIO_ACCOUNT_SID?: string;
+  TWILIO_AUTH_TOKEN?: string;
+  TWILIO_FROM_NUMBER?: string;
+  TWILIO_WHATSAPP_FROM?: string;
 };
 
 export function getChatEnv(): ChatWorkerEnv {

@@ -40,7 +40,7 @@ export function CustomerAccountOtpModal({
 }: Props) {
   const [phase, setPhase] = useState<"request" | "verify">("request");
   const [phone, setPhone] = useState(initialPhone);
-  const channel: OtpChannel = "whatsapp";
+  const [channel, setChannel] = useState<OtpChannel>("whatsapp");
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -50,6 +50,7 @@ export function CustomerAccountOtpModal({
     if (!open) return;
     setPhase("request");
     setPhone(initialPhone);
+    setChannel("whatsapp");
     setCode("");
     setLoading(false);
     setError(null);
@@ -221,9 +222,22 @@ export function CustomerAccountOtpModal({
               />
             </label>
 
-            <p className="rounded-xl border border-cocoa/15 bg-cream/50 px-3 py-2.5 text-xs text-muted">
-              Kode verifikasi dikirim melalui WhatsApp menggunakan Fonnte.
-            </p>
+            <fieldset className="flex flex-col gap-2">
+              <legend className="mb-1 text-xs font-medium text-espresso">Metode Verifikasi</legend>
+              <div className="grid grid-cols-1 gap-2">
+                <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-espresso bg-espresso px-3 py-2.5 text-sm text-ivory transition">
+                  <input
+                    checked
+                    className="sr-only"
+                    name="otp-channel"
+                    onChange={() => setChannel("whatsapp")}
+                    type="radio"
+                    value="whatsapp"
+                  />
+                  WhatsApp
+                </label>
+              </div>
+            </fieldset>
 
             {error ? (
               <p className="rounded-xl border border-rose/35 bg-red-50 px-3 py-2 text-xs text-red-900" role="alert">
@@ -312,7 +326,7 @@ export function CustomerAccountOtpModal({
                 }}
                 type="button"
               >
-                Ubah nomor
+                Ubah nomor / metode
               </button>
             </div>
 
