@@ -14,8 +14,6 @@ export type ChatWorkerEnv = {
   TWILIO_AUTH_TOKEN?: string;
   TWILIO_FROM_NUMBER?: string;
   TWILIO_WHATSAPP_FROM?: string;
-  GOOGLE_CLIENT_ID?: string;
-  GOOGLE_CLIENT_SECRET?: string;
 };
 
 export function getChatEnv(): ChatWorkerEnv {
