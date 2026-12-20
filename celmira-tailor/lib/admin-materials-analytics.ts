@@ -85,13 +85,20 @@ export type MaterialsAnalyticsResult = {
   insights: MaterialBusinessInsight[];
 };
 
-const CANCELLED_STATUSES = new Set(["rejected", "cancelled"]);
+const CANCELLED_STATUSES = new Set(["rejected", "cancelled", "dibatalkan"]);
 const UNPROCESSED_STATUSES = new Set([
   "rejected",
   "cancelled",
+  "dibatalkan",
   "submitted",
   "quoted",
   "awaiting_dp",
+  "menunggu_penawaran",
+  "penawaran_dikirim",
+  "penawaran_ditolak",
+  "menunggu_dp",
+  "menunggu_verifikasi_dp",
+  "perlu_tinjauan_admin",
 ]);
 
 function isValidDemandOrder(order: SubmittedOrder): boolean {

@@ -8,6 +8,7 @@ import {
   type AdditionalMaterialKey,
   type MaterialPeriodFilter,
 } from "@/lib/admin-materials-analytics";
+import { StatusMessage } from "@/components/ui/StatusMessage";
 import { colorPaletteOptions, fabricOptions } from "@/lib/booking-options";
 import { fetchAdminOrdersApi } from "@/lib/orders-client";
 import type { SubmittedOrder } from "@/lib/types/tailor";
@@ -15,6 +16,7 @@ import type { SubmittedOrder } from "@/lib/types/tailor";
 export function AdminMaterialsWorkspace() {
   const [orders, setOrders] = useState<SubmittedOrder[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [period, setPeriod] = useState<MaterialPeriodFilter>("bulanan");
   const [selectedFabric, setSelectedFabric] = useState<string>("semua");
   const [selectedColor, setSelectedColor] = useState<string>("semua");
@@ -27,10 +29,14 @@ export function AdminMaterialsWorkspace() {
       .then((res) => {
         if (!active) return;
         setOrders(res.orders ?? []);
+        setLoadError(null);
       })
       .catch(() => {
         if (!active) return;
         setOrders([]);
+        setLoadError(
+          "Belum terhubung ke sesi admin database. Masuk dengan akun admin untuk memuat data bahan aktual."
+        );
       })
       .finally(() => {
         if (active) setIsLoading(false);
@@ -67,6 +73,18 @@ export function AdminMaterialsWorkspace() {
 
   return (
     <div className="flex flex-col gap-6">
+      {loadError ? (
+        <StatusMessage title="Data bahan aktual belum dimuat" variant="warning">
+          {loadError}
+        </StatusMessage>
+      ) : !isLoading && orders.length === 0 ? (
+        <StatusMessage title="Belum ada data permintaan bahan aktual" variant="info">
+          Data analisis bahan pada halaman ini diturunkan langsung dari pesanan pelanggan yang
+          tersimpan di database D1. Setelah terdapat pesanan masuk, statistik kain, warna, dan
+          bahan tambahan akan tampil secara otomatis.
+        </StatusMessage>
+      ) : null}
+
       {/* Filter Bar */}
       <section className="flex flex-wrap items-center gap-3 rounded-2xl border border-cocoa/15 bg-ivory p-4 shadow-2xs">
         <div className="flex items-center gap-1.5 rounded-xl border border-cocoa/20 bg-cream/40 p-1">
@@ -224,7 +242,11 @@ export function AdminMaterialsWorkspace() {
               Porsi Permintaan
             </p>
             <p className="mt-1 text-2xl font-semibold text-espresso">
-              {activeFabricDetail ? `${activeFabricDetail.percentage}%` : "100%"}
+              {analytics.totalOrdersConsidered === 0
+                ? "0%"
+                : activeFabricDetail
+                  ? `${activeFabricDetail.percentage}%`
+                  : "100%"}
             </p>
             <p className="mt-0.5 text-xs text-muted">Dari seluruh pesanan valid</p>
           </div>
@@ -239,39 +261,45 @@ export function AdminMaterialsWorkspace() {
                 Perbandingan Permintaan Jenis Kain
               </h3>
             </div>
-            <div className="space-y-2.5">
-              {analytics.fabrics.map((item) => {
-                const widthPct = Math.round((item.demandCount / maxFabricDemand) * 100);
-                return (
-                  <div
-                    className="group cursor-pointer"
-                    key={item.fabric}
-                    onClick={() =>
-                      setSelectedFabric(selectedFabric === item.fabric ? "semua" : item.fabric)
-                    }
-                    onMouseEnter={() => setHoveredBar(item.fabric)}
-                    onMouseLeave={() => setHoveredBar(null)}
-                  >
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="truncate font-medium text-espresso">{item.fabric}</span>
-                      <span className="text-cocoa">
-                        {item.demandCount} ({item.percentage}%)
-                      </span>
+            {analytics.totalOrdersConsidered === 0 ? (
+              <p className="py-10 text-center text-xs text-muted">
+                Belum ada data permintaan kain pada filter ini.
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {analytics.fabrics.map((item) => {
+                  const widthPct = Math.round((item.demandCount / maxFabricDemand) * 100);
+                  return (
+                    <div
+                      className="group cursor-pointer"
+                      key={item.fabric}
+                      onClick={() =>
+                        setSelectedFabric(selectedFabric === item.fabric ? "semua" : item.fabric)
+                      }
+                      onMouseEnter={() => setHoveredBar(item.fabric)}
+                      onMouseLeave={() => setHoveredBar(null)}
+                    >
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="truncate font-medium text-espresso">{item.fabric}</span>
+                        <span className="text-cocoa">
+                          {item.demandCount} ({item.percentage}%)
+                        </span>
+                      </div>
+                      <div className="mt-1 h-2.5 w-full overflow-hidden rounded-full bg-cream">
+                        <div
+                          className={`h-full rounded-full transition-all duration-200 ${
+                            selectedFabric === item.fabric || hoveredBar === item.fabric
+                              ? "bg-espresso"
+                              : "bg-cocoa/75"
+                          }`}
+                          style={{ width: `${widthPct}%` }}
+                        />
+                      </div>
                     </div>
-                    <div className="mt-1 h-2.5 w-full overflow-hidden rounded-full bg-cream">
-                      <div
-                        className={`h-full rounded-full transition-all duration-200 ${
-                          selectedFabric === item.fabric || hoveredBar === item.fabric
-                            ? "bg-espresso"
-                            : "bg-cocoa/75"
-                        }`}
-                        style={{ width: `${widthPct}%` }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           <div className="rounded-xl border border-cocoa/12 bg-cream/25 p-4">
@@ -452,29 +480,35 @@ export function AdminMaterialsWorkspace() {
               <h3 className="mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-espresso">
                 Perbandingan Permintaan Bahan Tambahan
               </h3>
-              <div className="space-y-2.5">
-                {analytics.additionalMaterials.map((item) => {
-                  const wPct = Math.round((item.demandCount / maxTrimDemand) * 100);
-                  return (
-                    <div key={item.key}>
-                      <div className="flex justify-between text-xs">
-                        <span className="font-medium text-espresso">{item.label}</span>
-                        <span className="text-cocoa">
-                          {item.demandCount} ({item.percentageOfOrders}%)
-                        </span>
+              {analytics.additionalMaterials.every((m) => m.demandCount === 0) ? (
+                <p className="py-8 text-center text-xs text-muted">
+                  Belum ada data permintaan bahan tambahan pada filter ini.
+                </p>
+              ) : (
+                <div className="space-y-2.5">
+                  {analytics.additionalMaterials.map((item) => {
+                    const wPct = Math.round((item.demandCount / maxTrimDemand) * 100);
+                    return (
+                      <div key={item.key}>
+                        <div className="flex justify-between text-xs">
+                          <span className="font-medium text-espresso">{item.label}</span>
+                          <span className="text-cocoa">
+                            {item.demandCount} ({item.percentageOfOrders}%)
+                          </span>
+                        </div>
+                        <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-ivory">
+                          <div
+                            className={`h-full rounded-full ${
+                              item.key === selectedTrim ? "bg-espresso" : "bg-cocoa/70"
+                            }`}
+                            style={{ width: `${wPct}%` }}
+                          />
+                        </div>
                       </div>
-                      <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-ivory">
-                        <div
-                          className={`h-full rounded-full ${
-                            item.key === selectedTrim ? "bg-espresso" : "bg-cocoa/70"
-                          }`}
-                          style={{ width: `${wPct}%` }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
         ) : null}
