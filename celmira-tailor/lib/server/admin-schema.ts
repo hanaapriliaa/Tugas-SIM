@@ -13,7 +13,7 @@ export const ADMIN_MODULE_SCHEMA_STATEMENTS: readonly string[] = [
     id TEXT PRIMARY KEY CHECK (id = 'default'),
     weekly_order_limit INTEGER NOT NULL DEFAULT 12,
     daily_target_limit INTEGER NOT NULL DEFAULT 3,
-    standard_lead_days INTEGER NOT NULL DEFAULT 14,
+    standard_lead_days INTEGER NOT NULL DEFAULT 7,
     blocked_dates_json TEXT NOT NULL DEFAULT '[]',
     category_lead_days_json TEXT NOT NULL DEFAULT '{}',
     operational_note TEXT NOT NULL DEFAULT '',
