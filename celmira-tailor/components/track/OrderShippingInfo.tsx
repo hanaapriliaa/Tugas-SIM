@@ -1,4 +1,5 @@
 import { TruckIcon } from "@/components/ui/icons";
+import { shouldShowShippingInfo } from "@/lib/order-status-presentation";
 import { site } from "@/lib/site";
 import type { SubmittedOrder } from "@/lib/types/tailor";
 
@@ -11,20 +12,15 @@ type OrderShippingInfoProps = {
  * hanya diisi admin; tidak ada integrasi kurir atau nomor pelacakan palsu.
  */
 export function OrderShippingInfo({ order }: OrderShippingInfoProps) {
-  const shouldShow =
-    Boolean(order.courierName) ||
-    Boolean(order.trackingNumber) ||
-    Boolean(order.pickupReadyNote) ||
-    order.productionStage === "siap_dikirim_atau_diambil" ||
-    order.productionStage === "dalam_pengiriman_atau_siap_diambil" ||
-    order.productionStage === "pesanan_selesai";
+  const shouldShow = shouldShowShippingInfo(order);
 
   if (!shouldShow) return null;
 
   return (
     <section
-      className="rounded-[1.75rem] border border-cocoa/14 bg-ivory p-6 sm:p-7"
+      className="scroll-mt-24 rounded-[1.75rem] border border-cocoa/14 bg-ivory p-6 focus:outline-none sm:p-7"
       id="shipping-panel"
+      tabIndex={-1}
     >
       <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-cocoa">
         <TruckIcon className="h-4 w-4" />

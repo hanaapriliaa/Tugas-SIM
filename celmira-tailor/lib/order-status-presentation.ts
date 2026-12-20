@@ -1,5 +1,10 @@
 import { getProductionStageLabel } from "@/lib/order-journey";
-import { formatDateOnlyId, formatDateTimeId } from "@/lib/order-tracking";
+import {
+  formatDateOnlyId,
+  formatDateTimeId,
+  getLatestPaymentByStage,
+  isPaymentVerified,
+} from "@/lib/order-tracking";
 import type { OrderStatus, SubmittedOrder } from "@/lib/types/tailor";
 
 export type StatusPresentationTone = "info" | "warning" | "success" | "danger";
@@ -127,6 +132,122 @@ export function getOrderStatusPresentation(
   status: OrderStatus
 ): OrderStatusPresentation {
   return STATUS_PRESENTATION_MAP[status];
+}
+
+/**
+ * Panel informasi pengiriman/pengambilan hanya ditampilkan bila datanya relevan.
+ * Dipakai bersama oleh komponen panel dan tombol aksi utama agar target scroll selalu ada.
+ */
+export function shouldShowShippingInfo(order: SubmittedOrder): boolean {
+  return (
+    Boolean(order.courierName) ||
+    Boolean(order.trackingNumber) ||
+    Boolean(order.pickupReadyNote) ||
+    order.productionStage === "siap_dikirim_atau_diambil" ||
+    order.productionStage === "dalam_pengiriman_atau_siap_diambil" ||
+    order.productionStage === "pesanan_selesai" ||
+    order.status === "siap_diambil_atau_dikirim" ||
+    order.status === "dalam_pengiriman" ||
+    order.status === "selesai"
+  );
+}
+
+/**
+ * Aksi utama halaman tracking yang sudah disesuaikan dengan status pembayaran sebenarnya.
+ * - Tidak menampilkan ajakan "Bayar DP"/"Bayar Pelunasan" bila pembayaran sudah terverifikasi
+ *   atau bukti terakhir masih menunggu verifikasi admin.
+ * - Mengembalikan null bila panel target tidak akan dirender.
+ */
+export function getCustomerPrimaryAction(order: SubmittedOrder): PrimaryOrderAction | null {
+  // Bukti sedang diperiksa admin: arahkan ke status verifikasi, bukan ajakan membayar lagi.
+  if (order.status === "menunggu_verifikasi_dp") {
+    return { label: "Lihat Status Verifikasi DP", targetId: "invoice-panel" };
+  }
+  if (order.status === "menunggu_verifikasi_pelunasan") {
+    return { label: "Lihat Status Verifikasi Pelunasan", targetId: "invoice-panel" };
+  }
+
+  const presentation = getOrderStatusPresentation(order.status);
+  const action = presentation.primaryAction;
+  if (!action) return null;
+
+  if (action.targetId === "shipping-panel") {
+    return shouldShowShippingInfo(order) ? action : null;
+  }
+
+  // targetId === "invoice-panel"
+  if (order.status === "penawaran_dikirim") {
+    return order.invoice.quoteStatus === "menunggu_persetujuan" ? action : null;
+  }
+
+  if (order.status === "menunggu_dp") {
+    if (
+      order.invoice.quoteStatus !== "disetujui" ||
+      order.invoice.dpAmount === null ||
+      isPaymentVerified(order, "dp")
+    ) {
+      return null;
+    }
+    const latestDpStatus = getLatestPaymentByStage(order, "dp")?.verificationStatus;
+    if (latestDpStatus === "menunggu_verifikasi_admin") {
+      return { label: "Lihat Status Verifikasi DP", targetId: "invoice-panel" };
+    }
+    return action;
+  }
+
+  if (order.status === "perlu_tinjauan_admin") {
+    if (isPaymentVerified(order, "dp")) return null;
+    if (
+      getLatestPaymentByStage(order, "dp")?.verificationStatus === "menunggu_verifikasi_admin"
+    ) {
+      return { label: "Lihat Status Verifikasi DP", targetId: "invoice-panel" };
+    }
+    return action;
+  }
+
+  if (order.status === "selesai_jahit_menunggu_pelunasan") {
+    if (isPaymentVerified(order, "pelunasan")) return null;
+    const latestSettlementStatus =
+      getLatestPaymentByStage(order, "pelunasan")?.verificationStatus;
+    if (latestSettlementStatus === "menunggu_verifikasi_admin") {
+      return { label: "Lihat Status Verifikasi Pelunasan", targetId: "invoice-panel" };
+    }
+    return order.invoice.settlementInvoiceNumber ? action : null;
+  }
+
+  return action;
+}
+
+/**
+ * Scroll ke panel tujuan dengan memperhitungkan sticky header dan focus untuk aksesibilitas.
+ * Mengembalikan false bila elemen target tidak ditemukan (pemanggil dapat memakai fallback).
+ */
+export function scrollToOrderPanel(targetId: PrimaryOrderAction["targetId"]): boolean {
+  if (typeof document === "undefined") return false;
+  const target = document.getElementById(targetId);
+  if (!target) return false;
+
+  const header = document.querySelector<HTMLElement>("header.sticky");
+  const headerOffset = header ? header.getBoundingClientRect().bottom + 16 : 16;
+  const top = Math.max(0, target.getBoundingClientRect().top + window.scrollY - headerOffset);
+  const prefersReducedMotion =
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  window.scrollTo({ top, behavior: prefersReducedMotion ? "auto" : "smooth" });
+
+  // Pindahkan fokus ke panel agar pembaca layar dan pengguna keyboard langsung berada di tujuan.
+  target.focus({ preventScroll: true });
+
+  // Perbarui hash tanpa melompatkan halaman, sehingga refresh tetap membuka bagian yang sama.
+  try {
+    const url = new URL(window.location.href);
+    url.hash = targetId;
+    window.history.replaceState(null, "", url.toString());
+  } catch {
+    // Abaikan bila history API dibatasi.
+  }
+  return true;
 }
 
 export function formatDpCountdown(

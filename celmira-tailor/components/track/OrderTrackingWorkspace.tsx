@@ -23,7 +23,10 @@ import { buildChatHref } from "@/lib/chat";
 import { startChatRealtime } from "@/lib/chat-realtime";
 import { getMeasurementTemplateById } from "@/lib/measurement-studio";
 import { getOrderJourney } from "@/lib/order-journey";
-import { getOrderStatusPresentation } from "@/lib/order-status-presentation";
+import {
+  getCustomerPrimaryAction,
+  scrollToOrderPanel,
+} from "@/lib/order-status-presentation";
 import {
   createDefaultAdminPaymentConfig,
   formatDateOnlyId,
@@ -405,7 +408,7 @@ export function OrderTrackingWorkspace() {
 
       {/* Konten Tracking Terverifikasi */}
       {activeOrder ? (
-        <div className="mt-8 space-y-4 pb-20 lg:pb-0">
+        <div className="mt-8 space-y-4 pb-28 lg:pb-0" id="order-tracking-content">
           {/* 1. Header status (permukaan) + Stepper 6 langkah ringkas */}
           <section className="rounded-[1.75rem] border border-cocoa/15 bg-ivory p-5 shadow-sm">
             <OrderStatusBadge
@@ -425,25 +428,26 @@ export function OrderTrackingWorkspace() {
 
           {/* 3. Aksi utama (sticky di mobile) hanya jika ada aksi nyata */}
           {(() => {
-            const presentation = getOrderStatusPresentation(activeOrder.status);
-            const primaryAction = presentation.primaryAction;
+            const primaryAction = getCustomerPrimaryAction(activeOrder);
             if (!primaryAction) return null;
 
             return (
-              <div className="fixed inset-x-0 bottom-0 z-30 border-t border-cocoa/15 bg-ivory/95 py-3 pl-4 pr-20 backdrop-blur-sm lg:static lg:rounded-2xl lg:border lg:bg-ivory lg:px-5 lg:py-3.5">
-                <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
+              <div
+                className="fixed inset-x-0 bottom-0 z-30 border-t border-cocoa/15 bg-ivory/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur-sm lg:static lg:rounded-2xl lg:border lg:bg-ivory lg:px-5 lg:py-3.5"
+                data-order-action-bar={primaryAction.targetId}
+              >
+                <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 pr-20 lg:pr-0">
                   <button
+                    aria-controls={primaryAction.targetId}
                     className={`${buttonClass("solid")} min-h-[44px] flex-1 justify-center lg:flex-none`}
+                    data-order-primary-action={primaryAction.label}
+                    data-target-id={primaryAction.targetId}
                     onClick={() => {
-                      const target = document.getElementById(primaryAction.targetId);
-                      target?.scrollIntoView({ behavior: "smooth", block: "start" });
-                      if (primaryAction.targetId === "invoice-panel") {
-                        const uploadInput =
-                          document.getElementById("proof-upload-dp") ??
-                          document.getElementById("proof-upload-pelunasan");
-                        if (uploadInput instanceof HTMLInputElement && !uploadInput.disabled) {
-                          uploadInput.click();
-                        }
+                      const scrolled = scrollToOrderPanel(primaryAction.targetId);
+                      if (!scrolled) {
+                        document
+                          .getElementById("order-tracking-content")
+                          ?.scrollIntoView({ behavior: "smooth", block: "start" });
                       }
                     }}
                     type="button"

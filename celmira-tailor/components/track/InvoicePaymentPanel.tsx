@@ -420,8 +420,9 @@ export function InvoicePaymentPanel({
 
   return (
     <section
-      className="space-y-5 rounded-[1.75rem] border border-cocoa/14 bg-ivory p-6 sm:p-7"
+      className="scroll-mt-24 space-y-5 rounded-[1.75rem] border border-cocoa/14 bg-ivory p-6 focus:outline-none sm:p-7"
       id="invoice-panel"
+      tabIndex={-1}
     >
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-cocoa/10 pb-4">
         <h2 className="font-[family-name:var(--font-display)] text-xl text-espresso sm:text-2xl">
